@@ -1,0 +1,4 @@
+model,vendor,version,cases_passed,cases_total,success_rate,avg_tokens,note
+TLC555IDG4-demo,DeepSeek,,0,4,,待实测（W8）
+TLC555IDG4-demo,通义千问,,0,4,,待实测（W8）
+TLC555IDG4-demo,智谱GLM,,0,4,,待实测（W8）
