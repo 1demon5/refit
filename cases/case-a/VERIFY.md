@@ -110,8 +110,39 @@ python -m src.verify.case_a --offline
 | 5 | 目标器件料号已变（证明确实换了） | C9900002169 → C54176825 ✅ |
 | 6 | 目标器件封装未变（证明确实没换板） | ESOP-8 → ESOP-8 ✅ |
 | 7 | 目标器件引脚数未变（证明物理兼容） | 9 → 9 ✅ |
+| 8 | **原理图 DRC 错误数 = 0** | 0 ✅ |
+| 9 | **DRC 条目前后完全一致（不引入新问题）** | 换芯前后均 2 条同类警告 ✅ |
 
 引脚名 `TEMP → Ts` 是两者对同一功能的命名差异（都是温度检测脚），不构成电气变化，故列出但不算失败项。
+
+---
+
+## DRC 结果（同网格孪生对照）
+
+换芯前用 `BREATH555v10` 对照并不干净——它是 105/72 网格，会额外报 49 条「不在格点」。
+所以我另建了一个**与换芯后完全同网格的孪生基线** `REFITCaseA-base`（同一构建脚本、同一排布、U3 仍是 TP4056），前后才可比。
+
+| 工程 | 角色 | 错误 | 警告 | 警告构成 |
+|---|---|---|---|---|
+| `REFITCaseA-base` | 换芯前（同网格） | **0** | 2 | `ATTRMATCHCODE` ×1、`CHECKFLOATPIN` ×1 |
+| `REFITCaseA` | 换芯后 | **0** | 2 | `ATTRMATCHCODE` ×1、`CHECKFLOATPIN` ×1 |
+| `BREATH555v10` | 旧基线（105/72 网格） | 0 | 51 | 另有 49 条 `NETOBJECTONGRID`（与换芯无关） |
+
+两条警告的性质：
+
+- `ATTRMATCHCODE`：R13/C3/C4 等物料属性未与库同步，导 BOM 前在封装管理器同步一次即可，**不是电气问题**
+- `CHECKFLOATPIN`：`U2.5 (CONT)` 有意悬空——TLC555 内部 5k+5k 分压已给 2/3 VDD，不外接也能工作
+
+自己跑：
+
+```bash
+python -m src.verify.drc "C:/Users/Administrator/Documents/LCEDA-Pro/projects/REFITCaseA-base/REFITCaseA-base.eprj3"
+python -m src.verify.drc "C:/Users/Administrator/Documents/LCEDA-Pro/projects/REFITCaseA/REFITCaseA.eprj3"
+```
+
+判定：**换芯没有引入任何新的 DRC 条目，错误数两侧均为 0。**
+
+> 踩坑记录：`sch_Drc.check` 会把整份原理图的检查结果**按图页重复返回**（3 个图页 → 3 份）。`src/verify/drc.py` 已按 `(类型, 规则, 涉及器件)` 去重，否则会把 2 条误读成 6 条。
 
 ---
 
