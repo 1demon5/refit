@@ -3,6 +3,5 @@ __pycache__/
 node_modules/
 .venv/
 *.log
-evidence/
 _ref/
 .gh_last_pushed

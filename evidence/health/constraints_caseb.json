@@ -1,0 +1,8 @@
+{
+ "rails": {
+  "V33": 3.3
+ },
+ "source": "由网络名推断（RAIL_PATTERNS）",
+ "confirmed": false,
+ "note": "confirmed=false 表示尚未人工确认；确认后把人工核对的值写进 rails 并置 true"
+}

@@ -1,0 +1,2059 @@
+{
+  "schemaVersion": "1.0.0",
+  "source": {
+    "netlistVersion": "2.0.0",
+    "projectId": "74fb16876f1ab7528dfd6f8000e557e50e3c966b637b2ff2e215bac0a845e22d"
+  },
+  "stats": {
+    "componentCount": 37,
+    "netCount": 25,
+    "pinCount": 97,
+    "unconnectedPinCount": 1,
+    "singlePinNetCount": 1
+  },
+  "components": {
+    "J1": {
+      "internalId": "gge1",
+      "designator": "J1",
+      "device": "971c7097d82347ca",
+      "footprint": "900f3f49276591b6",
+      "footprintName": "TYPE-C-SMD_TYPE-C-C9900012652",
+      "supplierFootprint": "TYPE-C-SMD",
+      "symbol": "0b9453b78b9db3e1",
+      "manufacturerPart": "TYPE-C",
+      "supplierPart": "C9900012652",
+      "description": "",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 8,
+      "pins": [
+        "7",
+        "8",
+        "A12",
+        "A5",
+        "A9",
+        "B12",
+        "B5",
+        "B9"
+      ]
+    },
+    "J2": {
+      "internalId": "gge4",
+      "designator": "J2",
+      "device": "9efdc177bbee5844",
+      "footprint": "a381923d1abb3b4d",
+      "footprintName": "CONN-SMD_2P-P2.50-WT",
+      "supplierFootprint": "XH2.54-2PSMD",
+      "symbol": "c4b3f0a4d02e8fdb",
+      "manufacturerPart": "XH2.54-2P",
+      "supplierPart": "C9900004348",
+      "description": "",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 4,
+      "pins": [
+        "1",
+        "2",
+        "3",
+        "4"
+      ]
+    },
+    "R13": {
+      "internalId": "gge5",
+      "designator": "R13",
+      "device": "3762931634642b54",
+      "footprint": "7b12e75460eb9476",
+      "footprintName": "R0603",
+      "supplierFootprint": "0603",
+      "symbol": "9c38151ba56bfd72",
+      "manufacturerPart": "ERA-3ARW122V",
+      "supplierPart": "C2076529",
+      "description": "电阻类型:薄膜电阻;阻值:1.2kΩ;精度:±0.05%;精度:±0.05%;功率:100mW;工作电压:75V;温度系数:±10ppm/℃;温度系数:±10ppm/℃;",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "C3": {
+      "internalId": "gge6",
+      "designator": "C3",
+      "device": "8a9de86b701dd5d5",
+      "footprint": "6486f4c9bd0b73c6",
+      "footprintName": "C0805",
+      "supplierFootprint": "0805",
+      "symbol": "b617ad1aab9b1a1f",
+      "manufacturerPart": "GRM21BC8YA106ME11L",
+      "supplierPart": "C710990",
+      "description": "容值:10uF;精度:±20%;精度:±20%;额定电压:35V;温度系数:X6S;",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "C4": {
+      "internalId": "gge7",
+      "designator": "C4",
+      "device": "471418fa73a68b53",
+      "footprint": "17e53c2fbcba7aaf",
+      "footprintName": "C0603",
+      "supplierFootprint": "0603",
+      "symbol": "f7d5b45abfe31bea",
+      "manufacturerPart": "2F01MC105X3M9D0",
+      "supplierPart": "C54824972",
+      "description": "容值:1uF;精度:±20%;精度:±20%;额定电压:50V;温度系数:X7R;",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "R14": {
+      "internalId": "gge8",
+      "designator": "R14",
+      "device": "e53c2c4826c955ed",
+      "footprint": "7b12e75460eb9476",
+      "footprintName": "R0603",
+      "supplierFootprint": "0603",
+      "symbol": "6b2bec78873d6e0d",
+      "manufacturerPart": "ADD03K1001FT",
+      "supplierPart": "C49238115",
+      "description": "电阻类型:厚膜电阻;阻值:1kΩ;精度:±1%;精度:±1%;功率:100mW;温度系数:±100ppm/℃;温度系数:±100ppm/℃;",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "R15": {
+      "internalId": "gge9",
+      "designator": "R15",
+      "device": "e53c2c4826c955ed",
+      "footprint": "7b12e75460eb9476",
+      "footprintName": "R0603",
+      "supplierFootprint": "0603",
+      "symbol": "6b2bec78873d6e0d",
+      "manufacturerPart": "ADD03K1001FT",
+      "supplierPart": "C49238115",
+      "description": "电阻类型:厚膜电阻;阻值:1kΩ;精度:±1%;精度:±1%;功率:100mW;温度系数:±100ppm/℃;温度系数:±100ppm/℃;",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "D9": {
+      "internalId": "gge10",
+      "designator": "D9",
+      "device": "334b3ca142346498",
+      "footprint": "baa956909f9730b4",
+      "footprintName": "LED-TH_BD4.0-P2.54-FD_RED",
+      "supplierFootprint": "SIP-2P",
+      "symbol": "e5a3a138d92e1855",
+      "manufacturerPart": "LED",
+      "supplierPart": "C9900015665",
+      "description": "",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "D10": {
+      "internalId": "gge11",
+      "designator": "D10",
+      "device": "334b3ca142346498",
+      "footprint": "baa956909f9730b4",
+      "footprintName": "LED-TH_BD4.0-P2.54-FD_RED",
+      "supplierFootprint": "SIP-2P",
+      "symbol": "e5a3a138d92e1855",
+      "manufacturerPart": "LED",
+      "supplierPart": "C9900015665",
+      "description": "",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "R16": {
+      "internalId": "gge12",
+      "designator": "R16",
+      "device": "f1a1948416a2a37e",
+      "footprint": "7b12e75460eb9476",
+      "footprintName": "R0603",
+      "supplierFootprint": "0603",
+      "symbol": "434dc8afd141af96",
+      "manufacturerPart": "TC0350B5101T5F",
+      "supplierPart": "C2989263",
+      "description": "电阻类型:薄膜电阻;阻值:5.1kΩ;精度:±0.1%;精度:±0.1%;功率:100mW;工作电压:75V;温度系数:±50ppm/℃;温度系数:±50ppm/℃;",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "R17": {
+      "internalId": "gge13",
+      "designator": "R17",
+      "device": "f1a1948416a2a37e",
+      "footprint": "7b12e75460eb9476",
+      "footprintName": "R0603",
+      "supplierFootprint": "0603",
+      "symbol": "434dc8afd141af96",
+      "manufacturerPart": "TC0350B5101T5F",
+      "supplierPart": "C2989263",
+      "description": "电阻类型:薄膜电阻;阻值:5.1kΩ;精度:±0.1%;精度:±0.1%;功率:100mW;工作电压:75V;温度系数:±50ppm/℃;温度系数:±50ppm/℃;",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "U2": {
+      "internalId": "gge14",
+      "designator": "U2",
+      "device": "26deff6973159117",
+      "footprint": "3bfe4fb4fc986743",
+      "footprintName": "SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL",
+      "supplierFootprint": "SOIC-8",
+      "symbol": "079d6b533d674a5c",
+      "manufacturerPart": "TLC555IDG4",
+      "supplierPart": "C1520370",
+      "description": "TLC555 2.1MHz、250μA、低功耗计时器",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 8,
+      "pins": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8"
+      ]
+    },
+    "R1": {
+      "internalId": "gge15",
+      "designator": "R1",
+      "device": "4c452ee164d924ca",
+      "footprint": "7b12e75460eb9476",
+      "footprintName": "R0603",
+      "supplierFootprint": "0603",
+      "symbol": "466ef88df5829519",
+      "manufacturerPart": "RC0603FR-0710KP",
+      "supplierPart": "C859094",
+      "description": "电阻类型:厚膜电阻;阻值:10kΩ;精度:±1%;精度:±1%;功率:100mW;温度系数:±150ppm/℃;温度系数:±150ppm/℃;",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "R2": {
+      "internalId": "gge16",
+      "designator": "R2",
+      "device": "118670f38cf6b844",
+      "footprint": "7b12e75460eb9476",
+      "footprintName": "R0603",
+      "supplierFootprint": "0603",
+      "symbol": "a50c48fa2ef9f297",
+      "manufacturerPart": "CRCW0603220KJNEA",
+      "supplierPart": "C2076577",
+      "description": "电阻类型:厚膜电阻;阻值:220kΩ;精度:±5%;功率:100mW;工作电压:100V;温度系数:±200ppm/℃;",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "C1": {
+      "internalId": "gge17",
+      "designator": "C1",
+      "device": "8a9de86b701dd5d5",
+      "footprint": "6486f4c9bd0b73c6",
+      "footprintName": "C0805",
+      "supplierFootprint": "0805",
+      "symbol": "b617ad1aab9b1a1f",
+      "manufacturerPart": "GRM21BC8YA106ME11L",
+      "supplierPart": "C710990",
+      "description": "容值:10uF;精度:±20%;精度:±20%;额定电压:35V;温度系数:X6S;",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "C2": {
+      "internalId": "gge18",
+      "designator": "C2",
+      "device": "4cf1aa3d2a1c8e84",
+      "footprint": "2931fb2608dddb8c",
+      "footprintName": "CAP-SMD_BD8.0-L8.3-W8.3-FD",
+      "supplierFootprint": "SMD,D8xL10.5mm",
+      "symbol": "13a07eb54d0fc07c",
+      "manufacturerPart": "EEE-FK1H101GV",
+      "supplierPart": "C1599106",
+      "description": "容值:100uF;精度:±20%;精度:±20%;额定电压:50V;纹波电流:350mA@100kHz;等效串联电阻(ESR):340mΩ@100kHz;",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "R3": {
+      "internalId": "gge19",
+      "designator": "R3",
+      "device": "4c452ee164d924ca",
+      "footprint": "7b12e75460eb9476",
+      "footprintName": "R0603",
+      "supplierFootprint": "0603",
+      "symbol": "466ef88df5829519",
+      "manufacturerPart": "RC0603FR-0710KP",
+      "supplierPart": "C859094",
+      "description": "电阻类型:厚膜电阻;阻值:10kΩ;精度:±1%;精度:±1%;功率:100mW;温度系数:±150ppm/℃;温度系数:±150ppm/℃;",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "Q1": {
+      "internalId": "gge20",
+      "designator": "Q1",
+      "device": "24d585cafe2e0a51",
+      "footprint": "e817d32be059511b",
+      "footprintName": "SOT-23-3_L2.9-W1.3-P1.90-LS2.4-BR",
+      "supplierFootprint": "SOT-23",
+      "symbol": "fd85e1cc5c4f67d9",
+      "manufacturerPart": "BC847C",
+      "supplierPart": "C9900010419",
+      "description": "",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 3,
+      "pins": [
+        "1",
+        "2",
+        "3"
+      ]
+    },
+    "Q2": {
+      "internalId": "gge21",
+      "designator": "Q2",
+      "device": "24d585cafe2e0a51",
+      "footprint": "e817d32be059511b",
+      "footprintName": "SOT-23-3_L2.9-W1.3-P1.90-LS2.4-BR",
+      "supplierFootprint": "SOT-23",
+      "symbol": "fd85e1cc5c4f67d9",
+      "manufacturerPart": "BC847C",
+      "supplierPart": "C9900010419",
+      "description": "",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 3,
+      "pins": [
+        "1",
+        "2",
+        "3"
+      ]
+    },
+    "R4": {
+      "internalId": "gge22",
+      "designator": "R4",
+      "device": "192cdce11586e3ea",
+      "footprint": "7b12e75460eb9476",
+      "footprintName": "R0603",
+      "supplierFootprint": "0603",
+      "symbol": "c1770eb42c87803d",
+      "manufacturerPart": "TC0350B1000T5F",
+      "supplierPart": "C18186126",
+      "description": "电阻类型:薄膜电阻;阻值:100Ω;精度:±0.1%;精度:±0.1%;功率:100mW;工作电压:75V;温度系数:±50ppm/℃;温度系数:±50ppm/℃;",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "D1": {
+      "internalId": "gge23",
+      "designator": "D1",
+      "device": "334b3ca142346498",
+      "footprint": "baa956909f9730b4",
+      "footprintName": "LED-TH_BD4.0-P2.54-FD_RED",
+      "supplierFootprint": "SIP-2P",
+      "symbol": "e5a3a138d92e1855",
+      "manufacturerPart": "LED",
+      "supplierPart": "C9900015665",
+      "description": "",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "D2": {
+      "internalId": "gge24",
+      "designator": "D2",
+      "device": "334b3ca142346498",
+      "footprint": "baa956909f9730b4",
+      "footprintName": "LED-TH_BD4.0-P2.54-FD_RED",
+      "supplierFootprint": "SIP-2P",
+      "symbol": "e5a3a138d92e1855",
+      "manufacturerPart": "LED",
+      "supplierPart": "C9900015665",
+      "description": "",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "D3": {
+      "internalId": "gge25",
+      "designator": "D3",
+      "device": "334b3ca142346498",
+      "footprint": "baa956909f9730b4",
+      "footprintName": "LED-TH_BD4.0-P2.54-FD_RED",
+      "supplierFootprint": "SIP-2P",
+      "symbol": "e5a3a138d92e1855",
+      "manufacturerPart": "LED",
+      "supplierPart": "C9900015665",
+      "description": "",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "D4": {
+      "internalId": "gge26",
+      "designator": "D4",
+      "device": "334b3ca142346498",
+      "footprint": "baa956909f9730b4",
+      "footprintName": "LED-TH_BD4.0-P2.54-FD_RED",
+      "supplierFootprint": "SIP-2P",
+      "symbol": "e5a3a138d92e1855",
+      "manufacturerPart": "LED",
+      "supplierPart": "C9900015665",
+      "description": "",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "D5": {
+      "internalId": "gge27",
+      "designator": "D5",
+      "device": "334b3ca142346498",
+      "footprint": "baa956909f9730b4",
+      "footprintName": "LED-TH_BD4.0-P2.54-FD_RED",
+      "supplierFootprint": "SIP-2P",
+      "symbol": "e5a3a138d92e1855",
+      "manufacturerPart": "LED",
+      "supplierPart": "C9900015665",
+      "description": "",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "D6": {
+      "internalId": "gge28",
+      "designator": "D6",
+      "device": "334b3ca142346498",
+      "footprint": "baa956909f9730b4",
+      "footprintName": "LED-TH_BD4.0-P2.54-FD_RED",
+      "supplierFootprint": "SIP-2P",
+      "symbol": "e5a3a138d92e1855",
+      "manufacturerPart": "LED",
+      "supplierPart": "C9900015665",
+      "description": "",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "D7": {
+      "internalId": "gge29",
+      "designator": "D7",
+      "device": "334b3ca142346498",
+      "footprint": "baa956909f9730b4",
+      "footprintName": "LED-TH_BD4.0-P2.54-FD_RED",
+      "supplierFootprint": "SIP-2P",
+      "symbol": "e5a3a138d92e1855",
+      "manufacturerPart": "LED",
+      "supplierPart": "C9900015665",
+      "description": "",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "D8": {
+      "internalId": "gge30",
+      "designator": "D8",
+      "device": "334b3ca142346498",
+      "footprint": "baa956909f9730b4",
+      "footprintName": "LED-TH_BD4.0-P2.54-FD_RED",
+      "supplierFootprint": "SIP-2P",
+      "symbol": "e5a3a138d92e1855",
+      "manufacturerPart": "LED",
+      "supplierPart": "C9900015665",
+      "description": "",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "R5": {
+      "internalId": "gge31",
+      "designator": "R5",
+      "device": "2c5f479c19e197cc",
+      "footprint": "7b12e75460eb9476",
+      "footprintName": "R0603",
+      "supplierFootprint": "0603",
+      "symbol": "ab6718207a9f3639",
+      "manufacturerPart": "SC0603F3900F2BNRH",
+      "supplierPart": "C5141003",
+      "description": "电阻类型:厚膜电阻;阻值:390Ω;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "R6": {
+      "internalId": "gge32",
+      "designator": "R6",
+      "device": "2c5f479c19e197cc",
+      "footprint": "7b12e75460eb9476",
+      "footprintName": "R0603",
+      "supplierFootprint": "0603",
+      "symbol": "ab6718207a9f3639",
+      "manufacturerPart": "SC0603F3900F2BNRH",
+      "supplierPart": "C5141003",
+      "description": "电阻类型:厚膜电阻;阻值:390Ω;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "R7": {
+      "internalId": "gge33",
+      "designator": "R7",
+      "device": "2c5f479c19e197cc",
+      "footprint": "7b12e75460eb9476",
+      "footprintName": "R0603",
+      "supplierFootprint": "0603",
+      "symbol": "ab6718207a9f3639",
+      "manufacturerPart": "SC0603F3900F2BNRH",
+      "supplierPart": "C5141003",
+      "description": "电阻类型:厚膜电阻;阻值:390Ω;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "R8": {
+      "internalId": "gge34",
+      "designator": "R8",
+      "device": "2c5f479c19e197cc",
+      "footprint": "7b12e75460eb9476",
+      "footprintName": "R0603",
+      "supplierFootprint": "0603",
+      "symbol": "ab6718207a9f3639",
+      "manufacturerPart": "SC0603F3900F2BNRH",
+      "supplierPart": "C5141003",
+      "description": "电阻类型:厚膜电阻;阻值:390Ω;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "R9": {
+      "internalId": "gge35",
+      "designator": "R9",
+      "device": "2c5f479c19e197cc",
+      "footprint": "7b12e75460eb9476",
+      "footprintName": "R0603",
+      "supplierFootprint": "0603",
+      "symbol": "ab6718207a9f3639",
+      "manufacturerPart": "SC0603F3900F2BNRH",
+      "supplierPart": "C5141003",
+      "description": "电阻类型:厚膜电阻;阻值:390Ω;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "R10": {
+      "internalId": "gge36",
+      "designator": "R10",
+      "device": "2c5f479c19e197cc",
+      "footprint": "7b12e75460eb9476",
+      "footprintName": "R0603",
+      "supplierFootprint": "0603",
+      "symbol": "ab6718207a9f3639",
+      "manufacturerPart": "SC0603F3900F2BNRH",
+      "supplierPart": "C5141003",
+      "description": "电阻类型:厚膜电阻;阻值:390Ω;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "R11": {
+      "internalId": "gge37",
+      "designator": "R11",
+      "device": "2c5f479c19e197cc",
+      "footprint": "7b12e75460eb9476",
+      "footprintName": "R0603",
+      "supplierFootprint": "0603",
+      "symbol": "ab6718207a9f3639",
+      "manufacturerPart": "SC0603F3900F2BNRH",
+      "supplierPart": "C5141003",
+      "description": "电阻类型:厚膜电阻;阻值:390Ω;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "R12": {
+      "internalId": "gge38",
+      "designator": "R12",
+      "device": "2c5f479c19e197cc",
+      "footprint": "7b12e75460eb9476",
+      "footprintName": "R0603",
+      "supplierFootprint": "0603",
+      "symbol": "ab6718207a9f3639",
+      "manufacturerPart": "SC0603F3900F2BNRH",
+      "supplierPart": "C5141003",
+      "description": "电阻类型:厚膜电阻;阻值:390Ω;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "U3": {
+      "internalId": "gge39",
+      "designator": "U3",
+      "device": "5d51c4dab49083ef",
+      "footprint": "86caed562aa3724b",
+      "footprintName": "ESOP-8_L4.9-W3.9-P1.27-LS6.0-BL-EP",
+      "supplierFootprint": "ESOP-8",
+      "symbol": "b5857fb071513270",
+      "manufacturerPart": "TP4056(KTP)",
+      "supplierPart": "C54176825",
+      "description": "工作电压:4.5V~6.5V;工作电压:4.5V~6.5V;最大充电电流:1A;电池类型:锂电池;电池节数:1;电池节数:1;",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "pinCount": 9,
+      "pins": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9"
+      ]
+    }
+  },
+  "pins": {
+    "J1.7": {
+      "designator": "J1",
+      "pinNumber": "7",
+      "pinName": "EH",
+      "net": "GND",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "J1.8": {
+      "designator": "J1",
+      "pinNumber": "8",
+      "pinName": "EH",
+      "net": "GND",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "J1.B12": {
+      "designator": "J1",
+      "pinNumber": "B12",
+      "pinName": "GND",
+      "net": "GND",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "J1.B9": {
+      "designator": "J1",
+      "pinNumber": "B9",
+      "pinName": "VBUS",
+      "net": "VBUS",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "J1.B5": {
+      "designator": "J1",
+      "pinNumber": "B5",
+      "pinName": "CC2",
+      "net": "N_CC2",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "J1.A5": {
+      "designator": "J1",
+      "pinNumber": "A5",
+      "pinName": "CC1",
+      "net": "N_CC1",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "J1.A9": {
+      "designator": "J1",
+      "pinNumber": "A9",
+      "pinName": "VBUS",
+      "net": "VBUS",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "J1.A12": {
+      "designator": "J1",
+      "pinNumber": "A12",
+      "pinName": "GND",
+      "net": "GND",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "J2.1": {
+      "designator": "J2",
+      "pinNumber": "1",
+      "pinName": "1",
+      "net": "VBAT",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "J2.2": {
+      "designator": "J2",
+      "pinNumber": "2",
+      "pinName": "2",
+      "net": "GND",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "J2.3": {
+      "designator": "J2",
+      "pinNumber": "3",
+      "pinName": "3",
+      "net": "GND",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "J2.4": {
+      "designator": "J2",
+      "pinNumber": "4",
+      "pinName": "4",
+      "net": "GND",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R13.1": {
+      "designator": "R13",
+      "pinNumber": "1",
+      "pinName": "1",
+      "net": "GND",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R13.2": {
+      "designator": "R13",
+      "pinNumber": "2",
+      "pinName": "2",
+      "net": "N_PROG",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "C3.1": {
+      "designator": "C3",
+      "pinNumber": "1",
+      "pinName": "1",
+      "net": "VBUS",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "C3.2": {
+      "designator": "C3",
+      "pinNumber": "2",
+      "pinName": "2",
+      "net": "GND",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "C4.1": {
+      "designator": "C4",
+      "pinNumber": "1",
+      "pinName": "1",
+      "net": "VBAT",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "C4.2": {
+      "designator": "C4",
+      "pinNumber": "2",
+      "pinName": "2",
+      "net": "GND",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R14.1": {
+      "designator": "R14",
+      "pinNumber": "1",
+      "pinName": "1",
+      "net": "VBUS",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R14.2": {
+      "designator": "R14",
+      "pinNumber": "2",
+      "pinName": "2",
+      "net": "N_CHGA",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R15.1": {
+      "designator": "R15",
+      "pinNumber": "1",
+      "pinName": "1",
+      "net": "VBUS",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R15.2": {
+      "designator": "R15",
+      "pinNumber": "2",
+      "pinName": "2",
+      "net": "N_STDA",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "D9.1": {
+      "designator": "D9",
+      "pinNumber": "1",
+      "pinName": "+",
+      "net": "N_CHGA",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "D9.2": {
+      "designator": "D9",
+      "pinNumber": "2",
+      "pinName": "-",
+      "net": "N_CHG",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "D10.1": {
+      "designator": "D10",
+      "pinNumber": "1",
+      "pinName": "+",
+      "net": "N_STDA",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "D10.2": {
+      "designator": "D10",
+      "pinNumber": "2",
+      "pinName": "-",
+      "net": "N_STD",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R16.1": {
+      "designator": "R16",
+      "pinNumber": "1",
+      "pinName": "1",
+      "net": "N_CC1",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R16.2": {
+      "designator": "R16",
+      "pinNumber": "2",
+      "pinName": "2",
+      "net": "GND",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R17.1": {
+      "designator": "R17",
+      "pinNumber": "1",
+      "pinName": "1",
+      "net": "N_CC2",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R17.2": {
+      "designator": "R17",
+      "pinNumber": "2",
+      "pinName": "2",
+      "net": "GND",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "U2.1": {
+      "designator": "U2",
+      "pinNumber": "1",
+      "pinName": "GND",
+      "net": "GND",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "U2.2": {
+      "designator": "U2",
+      "pinNumber": "2",
+      "pinName": "TRIG",
+      "net": "N_TIM",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "U2.3": {
+      "designator": "U2",
+      "pinNumber": "3",
+      "pinName": "OUT",
+      "net": "N_PWM",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "U2.4": {
+      "designator": "U2",
+      "pinNumber": "4",
+      "pinName": "RESET",
+      "net": "VBAT",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "U2.5": {
+      "designator": "U2",
+      "pinNumber": "5",
+      "pinName": "CONT",
+      "net": "",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "U2.6": {
+      "designator": "U2",
+      "pinNumber": "6",
+      "pinName": "THRES",
+      "net": "N_TIM",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "U2.7": {
+      "designator": "U2",
+      "pinNumber": "7",
+      "pinName": "DISCH",
+      "net": "N_DIS",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "U2.8": {
+      "designator": "U2",
+      "pinNumber": "8",
+      "pinName": "VDD",
+      "net": "VBAT",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R1.1": {
+      "designator": "R1",
+      "pinNumber": "1",
+      "pinName": "1",
+      "net": "VBAT",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R1.2": {
+      "designator": "R1",
+      "pinNumber": "2",
+      "pinName": "2",
+      "net": "N_DIS",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R2.1": {
+      "designator": "R2",
+      "pinNumber": "1",
+      "pinName": "1",
+      "net": "N_DIS",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R2.2": {
+      "designator": "R2",
+      "pinNumber": "2",
+      "pinName": "2",
+      "net": "N_TIM",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "C1.1": {
+      "designator": "C1",
+      "pinNumber": "1",
+      "pinName": "1",
+      "net": "N_TIM",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "C1.2": {
+      "designator": "C1",
+      "pinNumber": "2",
+      "pinName": "2",
+      "net": "GND",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "C2.1": {
+      "designator": "C2",
+      "pinNumber": "1",
+      "pinName": "1",
+      "net": "N_F",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "C2.2": {
+      "designator": "C2",
+      "pinNumber": "2",
+      "pinName": "2",
+      "net": "GND",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R3.1": {
+      "designator": "R3",
+      "pinNumber": "1",
+      "pinName": "1",
+      "net": "N_PWM",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R3.2": {
+      "designator": "R3",
+      "pinNumber": "2",
+      "pinName": "2",
+      "net": "N_F",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "Q1.1": {
+      "designator": "Q1",
+      "pinNumber": "1",
+      "pinName": "B",
+      "net": "N_F",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "Q1.2": {
+      "designator": "Q1",
+      "pinNumber": "2",
+      "pinName": "E",
+      "net": "N_CTRL",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "Q1.3": {
+      "designator": "Q1",
+      "pinNumber": "3",
+      "pinName": "C",
+      "net": "VBAT",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "Q2.1": {
+      "designator": "Q2",
+      "pinNumber": "1",
+      "pinName": "B",
+      "net": "N_CTRL",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "Q2.2": {
+      "designator": "Q2",
+      "pinNumber": "2",
+      "pinName": "E",
+      "net": "N_SINK",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "Q2.3": {
+      "designator": "Q2",
+      "pinNumber": "3",
+      "pinName": "C",
+      "net": "N_LK",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R4.1": {
+      "designator": "R4",
+      "pinNumber": "1",
+      "pinName": "1",
+      "net": "N_SINK",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R4.2": {
+      "designator": "R4",
+      "pinNumber": "2",
+      "pinName": "2",
+      "net": "GND",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "D1.1": {
+      "designator": "D1",
+      "pinNumber": "1",
+      "pinName": "+",
+      "net": "VBAT",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "D1.2": {
+      "designator": "D1",
+      "pinNumber": "2",
+      "pinName": "-",
+      "net": "N_L1",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "D2.1": {
+      "designator": "D2",
+      "pinNumber": "1",
+      "pinName": "+",
+      "net": "VBAT",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "D2.2": {
+      "designator": "D2",
+      "pinNumber": "2",
+      "pinName": "-",
+      "net": "N_L2",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "D3.1": {
+      "designator": "D3",
+      "pinNumber": "1",
+      "pinName": "+",
+      "net": "VBAT",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "D3.2": {
+      "designator": "D3",
+      "pinNumber": "2",
+      "pinName": "-",
+      "net": "N_L3",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "D4.1": {
+      "designator": "D4",
+      "pinNumber": "1",
+      "pinName": "+",
+      "net": "VBAT",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "D4.2": {
+      "designator": "D4",
+      "pinNumber": "2",
+      "pinName": "-",
+      "net": "N_L4",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "D5.1": {
+      "designator": "D5",
+      "pinNumber": "1",
+      "pinName": "+",
+      "net": "VBAT",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "D5.2": {
+      "designator": "D5",
+      "pinNumber": "2",
+      "pinName": "-",
+      "net": "N_L5",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "D6.1": {
+      "designator": "D6",
+      "pinNumber": "1",
+      "pinName": "+",
+      "net": "VBAT",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "D6.2": {
+      "designator": "D6",
+      "pinNumber": "2",
+      "pinName": "-",
+      "net": "N_L6",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "D7.1": {
+      "designator": "D7",
+      "pinNumber": "1",
+      "pinName": "+",
+      "net": "VBAT",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "D7.2": {
+      "designator": "D7",
+      "pinNumber": "2",
+      "pinName": "-",
+      "net": "N_L7",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "D8.1": {
+      "designator": "D8",
+      "pinNumber": "1",
+      "pinName": "+",
+      "net": "VBAT",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "D8.2": {
+      "designator": "D8",
+      "pinNumber": "2",
+      "pinName": "-",
+      "net": "N_L8",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R5.1": {
+      "designator": "R5",
+      "pinNumber": "1",
+      "pinName": "1",
+      "net": "N_L1",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R5.2": {
+      "designator": "R5",
+      "pinNumber": "2",
+      "pinName": "2",
+      "net": "N_LK",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R6.1": {
+      "designator": "R6",
+      "pinNumber": "1",
+      "pinName": "1",
+      "net": "N_L2",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R6.2": {
+      "designator": "R6",
+      "pinNumber": "2",
+      "pinName": "2",
+      "net": "N_LK",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R7.1": {
+      "designator": "R7",
+      "pinNumber": "1",
+      "pinName": "1",
+      "net": "N_L3",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R7.2": {
+      "designator": "R7",
+      "pinNumber": "2",
+      "pinName": "2",
+      "net": "N_LK",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R8.1": {
+      "designator": "R8",
+      "pinNumber": "1",
+      "pinName": "1",
+      "net": "N_L4",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R8.2": {
+      "designator": "R8",
+      "pinNumber": "2",
+      "pinName": "2",
+      "net": "N_LK",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R9.1": {
+      "designator": "R9",
+      "pinNumber": "1",
+      "pinName": "1",
+      "net": "N_L5",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R9.2": {
+      "designator": "R9",
+      "pinNumber": "2",
+      "pinName": "2",
+      "net": "N_LK",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R10.1": {
+      "designator": "R10",
+      "pinNumber": "1",
+      "pinName": "1",
+      "net": "N_L6",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R10.2": {
+      "designator": "R10",
+      "pinNumber": "2",
+      "pinName": "2",
+      "net": "N_LK",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R11.1": {
+      "designator": "R11",
+      "pinNumber": "1",
+      "pinName": "1",
+      "net": "N_L7",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R11.2": {
+      "designator": "R11",
+      "pinNumber": "2",
+      "pinName": "2",
+      "net": "N_LK",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R12.1": {
+      "designator": "R12",
+      "pinNumber": "1",
+      "pinName": "1",
+      "net": "N_L8",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R12.2": {
+      "designator": "R12",
+      "pinNumber": "2",
+      "pinName": "2",
+      "net": "N_LK",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "U3.1": {
+      "designator": "U3",
+      "pinNumber": "1",
+      "pinName": "Ts",
+      "net": "N_CC1",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "U3.2": {
+      "designator": "U3",
+      "pinNumber": "2",
+      "pinName": "PROG",
+      "net": "VBUS",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "U3.3": {
+      "designator": "U3",
+      "pinNumber": "3",
+      "pinName": "GND",
+      "net": "GND",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "U3.4": {
+      "designator": "U3",
+      "pinNumber": "4",
+      "pinName": "VCC",
+      "net": "VBUS",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "U3.5": {
+      "designator": "U3",
+      "pinNumber": "5",
+      "pinName": "BAT",
+      "net": "VBAT",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "U3.6": {
+      "designator": "U3",
+      "pinNumber": "6",
+      "pinName": "STDBY",
+      "net": "N_STD",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "U3.7": {
+      "designator": "U3",
+      "pinNumber": "7",
+      "pinName": "CHRG",
+      "net": "N_CHG",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "U3.8": {
+      "designator": "U3",
+      "pinNumber": "8",
+      "pinName": "CE",
+      "net": "VBUS",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "U3.9": {
+      "designator": "U3",
+      "pinNumber": "9",
+      "pinName": "EP",
+      "net": "GND",
+      "pinClass": "",
+      "diffPairClass": ""
+    }
+  },
+  "nets": {
+    "GND": [
+      {
+        "designator": "C1",
+        "pinNumber": "2",
+        "pinName": "2"
+      },
+      {
+        "designator": "C2",
+        "pinNumber": "2",
+        "pinName": "2"
+      },
+      {
+        "designator": "C3",
+        "pinNumber": "2",
+        "pinName": "2"
+      },
+      {
+        "designator": "C4",
+        "pinNumber": "2",
+        "pinName": "2"
+      },
+      {
+        "designator": "J1",
+        "pinNumber": "7",
+        "pinName": "EH"
+      },
+      {
+        "designator": "J1",
+        "pinNumber": "8",
+        "pinName": "EH"
+      },
+      {
+        "designator": "J1",
+        "pinNumber": "A12",
+        "pinName": "GND"
+      },
+      {
+        "designator": "J1",
+        "pinNumber": "B12",
+        "pinName": "GND"
+      },
+      {
+        "designator": "J2",
+        "pinNumber": "2",
+        "pinName": "2"
+      },
+      {
+        "designator": "J2",
+        "pinNumber": "3",
+        "pinName": "3"
+      },
+      {
+        "designator": "J2",
+        "pinNumber": "4",
+        "pinName": "4"
+      },
+      {
+        "designator": "R4",
+        "pinNumber": "2",
+        "pinName": "2"
+      },
+      {
+        "designator": "R13",
+        "pinNumber": "1",
+        "pinName": "1"
+      },
+      {
+        "designator": "R16",
+        "pinNumber": "2",
+        "pinName": "2"
+      },
+      {
+        "designator": "R17",
+        "pinNumber": "2",
+        "pinName": "2"
+      },
+      {
+        "designator": "U2",
+        "pinNumber": "1",
+        "pinName": "GND"
+      },
+      {
+        "designator": "U3",
+        "pinNumber": "3",
+        "pinName": "GND"
+      },
+      {
+        "designator": "U3",
+        "pinNumber": "9",
+        "pinName": "EP"
+      }
+    ],
+    "VBUS": [
+      {
+        "designator": "C3",
+        "pinNumber": "1",
+        "pinName": "1"
+      },
+      {
+        "designator": "J1",
+        "pinNumber": "A9",
+        "pinName": "VBUS"
+      },
+      {
+        "designator": "J1",
+        "pinNumber": "B9",
+        "pinName": "VBUS"
+      },
+      {
+        "designator": "R14",
+        "pinNumber": "1",
+        "pinName": "1"
+      },
+      {
+        "designator": "R15",
+        "pinNumber": "1",
+        "pinName": "1"
+      },
+      {
+        "designator": "U3",
+        "pinNumber": "2",
+        "pinName": "PROG"
+      },
+      {
+        "designator": "U3",
+        "pinNumber": "4",
+        "pinName": "VCC"
+      },
+      {
+        "designator": "U3",
+        "pinNumber": "8",
+        "pinName": "CE"
+      }
+    ],
+    "N_CC2": [
+      {
+        "designator": "J1",
+        "pinNumber": "B5",
+        "pinName": "CC2"
+      },
+      {
+        "designator": "R17",
+        "pinNumber": "1",
+        "pinName": "1"
+      }
+    ],
+    "N_CC1": [
+      {
+        "designator": "J1",
+        "pinNumber": "A5",
+        "pinName": "CC1"
+      },
+      {
+        "designator": "R16",
+        "pinNumber": "1",
+        "pinName": "1"
+      },
+      {
+        "designator": "U3",
+        "pinNumber": "1",
+        "pinName": "Ts"
+      }
+    ],
+    "VBAT": [
+      {
+        "designator": "C4",
+        "pinNumber": "1",
+        "pinName": "1"
+      },
+      {
+        "designator": "D1",
+        "pinNumber": "1",
+        "pinName": "+"
+      },
+      {
+        "designator": "D2",
+        "pinNumber": "1",
+        "pinName": "+"
+      },
+      {
+        "designator": "D3",
+        "pinNumber": "1",
+        "pinName": "+"
+      },
+      {
+        "designator": "D4",
+        "pinNumber": "1",
+        "pinName": "+"
+      },
+      {
+        "designator": "D5",
+        "pinNumber": "1",
+        "pinName": "+"
+      },
+      {
+        "designator": "D6",
+        "pinNumber": "1",
+        "pinName": "+"
+      },
+      {
+        "designator": "D7",
+        "pinNumber": "1",
+        "pinName": "+"
+      },
+      {
+        "designator": "D8",
+        "pinNumber": "1",
+        "pinName": "+"
+      },
+      {
+        "designator": "J2",
+        "pinNumber": "1",
+        "pinName": "1"
+      },
+      {
+        "designator": "Q1",
+        "pinNumber": "3",
+        "pinName": "C"
+      },
+      {
+        "designator": "R1",
+        "pinNumber": "1",
+        "pinName": "1"
+      },
+      {
+        "designator": "U2",
+        "pinNumber": "4",
+        "pinName": "RESET"
+      },
+      {
+        "designator": "U2",
+        "pinNumber": "8",
+        "pinName": "VDD"
+      },
+      {
+        "designator": "U3",
+        "pinNumber": "5",
+        "pinName": "BAT"
+      }
+    ],
+    "N_PROG": [
+      {
+        "designator": "R13",
+        "pinNumber": "2",
+        "pinName": "2"
+      }
+    ],
+    "N_CHGA": [
+      {
+        "designator": "D9",
+        "pinNumber": "1",
+        "pinName": "+"
+      },
+      {
+        "designator": "R14",
+        "pinNumber": "2",
+        "pinName": "2"
+      }
+    ],
+    "N_STDA": [
+      {
+        "designator": "D10",
+        "pinNumber": "1",
+        "pinName": "+"
+      },
+      {
+        "designator": "R15",
+        "pinNumber": "2",
+        "pinName": "2"
+      }
+    ],
+    "N_CHG": [
+      {
+        "designator": "D9",
+        "pinNumber": "2",
+        "pinName": "-"
+      },
+      {
+        "designator": "U3",
+        "pinNumber": "7",
+        "pinName": "CHRG"
+      }
+    ],
+    "N_STD": [
+      {
+        "designator": "D10",
+        "pinNumber": "2",
+        "pinName": "-"
+      },
+      {
+        "designator": "U3",
+        "pinNumber": "6",
+        "pinName": "STDBY"
+      }
+    ],
+    "N_TIM": [
+      {
+        "designator": "C1",
+        "pinNumber": "1",
+        "pinName": "1"
+      },
+      {
+        "designator": "R2",
+        "pinNumber": "2",
+        "pinName": "2"
+      },
+      {
+        "designator": "U2",
+        "pinNumber": "2",
+        "pinName": "TRIG"
+      },
+      {
+        "designator": "U2",
+        "pinNumber": "6",
+        "pinName": "THRES"
+      }
+    ],
+    "N_PWM": [
+      {
+        "designator": "R3",
+        "pinNumber": "1",
+        "pinName": "1"
+      },
+      {
+        "designator": "U2",
+        "pinNumber": "3",
+        "pinName": "OUT"
+      }
+    ],
+    "N_DIS": [
+      {
+        "designator": "R1",
+        "pinNumber": "2",
+        "pinName": "2"
+      },
+      {
+        "designator": "R2",
+        "pinNumber": "1",
+        "pinName": "1"
+      },
+      {
+        "designator": "U2",
+        "pinNumber": "7",
+        "pinName": "DISCH"
+      }
+    ],
+    "N_F": [
+      {
+        "designator": "C2",
+        "pinNumber": "1",
+        "pinName": "1"
+      },
+      {
+        "designator": "Q1",
+        "pinNumber": "1",
+        "pinName": "B"
+      },
+      {
+        "designator": "R3",
+        "pinNumber": "2",
+        "pinName": "2"
+      }
+    ],
+    "N_CTRL": [
+      {
+        "designator": "Q1",
+        "pinNumber": "2",
+        "pinName": "E"
+      },
+      {
+        "designator": "Q2",
+        "pinNumber": "1",
+        "pinName": "B"
+      }
+    ],
+    "N_SINK": [
+      {
+        "designator": "Q2",
+        "pinNumber": "2",
+        "pinName": "E"
+      },
+      {
+        "designator": "R4",
+        "pinNumber": "1",
+        "pinName": "1"
+      }
+    ],
+    "N_LK": [
+      {
+        "designator": "Q2",
+        "pinNumber": "3",
+        "pinName": "C"
+      },
+      {
+        "designator": "R5",
+        "pinNumber": "2",
+        "pinName": "2"
+      },
+      {
+        "designator": "R6",
+        "pinNumber": "2",
+        "pinName": "2"
+      },
+      {
+        "designator": "R7",
+        "pinNumber": "2",
+        "pinName": "2"
+      },
+      {
+        "designator": "R8",
+        "pinNumber": "2",
+        "pinName": "2"
+      },
+      {
+        "designator": "R9",
+        "pinNumber": "2",
+        "pinName": "2"
+      },
+      {
+        "designator": "R10",
+        "pinNumber": "2",
+        "pinName": "2"
+      },
+      {
+        "designator": "R11",
+        "pinNumber": "2",
+        "pinName": "2"
+      },
+      {
+        "designator": "R12",
+        "pinNumber": "2",
+        "pinName": "2"
+      }
+    ],
+    "N_L1": [
+      {
+        "designator": "D1",
+        "pinNumber": "2",
+        "pinName": "-"
+      },
+      {
+        "designator": "R5",
+        "pinNumber": "1",
+        "pinName": "1"
+      }
+    ],
+    "N_L2": [
+      {
+        "designator": "D2",
+        "pinNumber": "2",
+        "pinName": "-"
+      },
+      {
+        "designator": "R6",
+        "pinNumber": "1",
+        "pinName": "1"
+      }
+    ],
+    "N_L3": [
+      {
+        "designator": "D3",
+        "pinNumber": "2",
+        "pinName": "-"
+      },
+      {
+        "designator": "R7",
+        "pinNumber": "1",
+        "pinName": "1"
+      }
+    ],
+    "N_L4": [
+      {
+        "designator": "D4",
+        "pinNumber": "2",
+        "pinName": "-"
+      },
+      {
+        "designator": "R8",
+        "pinNumber": "1",
+        "pinName": "1"
+      }
+    ],
+    "N_L5": [
+      {
+        "designator": "D5",
+        "pinNumber": "2",
+        "pinName": "-"
+      },
+      {
+        "designator": "R9",
+        "pinNumber": "1",
+        "pinName": "1"
+      }
+    ],
+    "N_L6": [
+      {
+        "designator": "D6",
+        "pinNumber": "2",
+        "pinName": "-"
+      },
+      {
+        "designator": "R10",
+        "pinNumber": "1",
+        "pinName": "1"
+      }
+    ],
+    "N_L7": [
+      {
+        "designator": "D7",
+        "pinNumber": "2",
+        "pinName": "-"
+      },
+      {
+        "designator": "R11",
+        "pinNumber": "1",
+        "pinName": "1"
+      }
+    ],
+    "N_L8": [
+      {
+        "designator": "D8",
+        "pinNumber": "2",
+        "pinName": "-"
+      },
+      {
+        "designator": "R12",
+        "pinNumber": "1",
+        "pinName": "1"
+      }
+    ]
+  },
+  "unconnectedPins": [
+    "U2.5"
+  ],
+  "singlePinNets": {
+    "N_PROG": 1
+  },
+  "problems": []
+}

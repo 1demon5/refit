@@ -1,0 +1,100 @@
+[
+ {
+  "src": "1",
+  "srcName": "VBAT",
+  "signal": "VBAT",
+  "dst": "1",
+  "net": "V33"
+ },
+ {
+  "src": "7",
+  "srcName": "NRST",
+  "signal": "NRST",
+  "dst": "7",
+  "net": "N_RST"
+ },
+ {
+  "src": "8",
+  "srcName": "VSSA",
+  "signal": "VSSA",
+  "dst": "8",
+  "net": "GND"
+ },
+ {
+  "src": "9",
+  "srcName": "VDDA",
+  "signal": "VDDA",
+  "dst": "9",
+  "net": "V33"
+ },
+ {
+  "src": "10",
+  "srcName": "PA0/WKUP/ADC0",
+  "signal": "PA0",
+  "dst": "10",
+  "net": "N_LED"
+ },
+ {
+  "src": "23",
+  "srcName": "VSS_1",
+  "signal": "VSS",
+  "dst": "23",
+  "net": "GND"
+ },
+ {
+  "src": "24",
+  "srcName": "VDD_VIO_1",
+  "signal": "VDD",
+  "dst": "24",
+  "net": "V33"
+ },
+ {
+  "src": "34",
+  "srcName": "PA13/SWDIO",
+  "signal": "PA13",
+  "dst": "34",
+  "net": "N_SWDIO"
+ },
+ {
+  "src": "35",
+  "srcName": "VSS_2",
+  "signal": "VSS",
+  "dst": "35",
+  "net": "GND"
+ },
+ {
+  "src": "36",
+  "srcName": "VDD_2",
+  "signal": "VDD",
+  "dst": "36",
+  "net": "V33"
+ },
+ {
+  "src": "37",
+  "srcName": "PA14/SWCLK",
+  "signal": "PA14",
+  "dst": "37",
+  "net": "N_SWCLK"
+ },
+ {
+  "src": "44",
+  "srcName": "BOOT0",
+  "signal": "BOOT0",
+  "dst": "44",
+  "net": "N_BOOT"
+ },
+ {
+  "src": "47",
+  "srcName": "VSS_3",
+  "signal": "VSS",
+  "dst": "47",
+  "net": "GND"
+ },
+ {
+  "src": "48",
+  "srcName": "VDD_VIO_3",
+  "signal": "VDD",
+  "dst": "48",
+  "net": "V33"
+ }
+]

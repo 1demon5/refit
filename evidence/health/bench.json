@@ -1,0 +1,153 @@
+{
+ "total": 12,
+ "hit": 12,
+ "rate": 100.0,
+ "rows": [
+  {
+   "id": "D01",
+   "expect_rule": "CAP_VOLTAGE_DERATING",
+   "target": "C3",
+   "desc": "VBUS(5V) 上的 10uF 用了 4V 耐压",
+   "applied": true,
+   "file": "evidence\\health\\defects\\D01.raw",
+   "detected": true,
+   "got": "CAP_VOLTAGE_DERATING@C3"
+  },
+  {
+   "id": "D02",
+   "expect_rule": "CAP_VOLTAGE_DERATING",
+   "target": "C3",
+   "desc": "VBUS(5V) 上用 5V 耐压，无降额",
+   "applied": true,
+   "file": "evidence\\health\\defects\\D02.raw",
+   "detected": true,
+   "got": "CAP_VOLTAGE_DERATING@C3"
+  },
+  {
+   "id": "D03",
+   "expect_rule": "CAP_VOLTAGE_DERATING",
+   "target": "C4",
+   "desc": "VBAT(3.7V) 上的 1uF 用了 2.5V 耐压",
+   "applied": true,
+   "file": "evidence\\health\\defects\\D03.raw",
+   "detected": true,
+   "got": "CAP_VOLTAGE_DERATING@C4"
+  },
+  {
+   "id": "D04",
+   "expect_rule": "CAP_VOLTAGE_DERATING",
+   "target": "C4",
+   "desc": "VBAT(3.7V) 上用 4V 耐压，降额不足",
+   "applied": true,
+   "file": "evidence\\health\\defects\\D04.raw",
+   "detected": true,
+   "got": "CAP_VOLTAGE_DERATING@C4"
+  },
+  {
+   "id": "D05",
+   "expect_rule": "SUPPLY_OUT_OF_RANGE",
+   "target": "U2",
+   "desc": "3.3V 专用型号代 3.7V 锂电（上限 3.6V）",
+   "applied": true,
+   "file": "evidence\\health\\defects\\D05.raw",
+   "detected": true,
+   "got": "SUPPLY_OUT_OF_RANGE@U2"
+  },
+  {
+   "id": "D06",
+   "expect_rule": "SUPPLY_OUT_OF_RANGE",
+   "target": "U2",
+   "desc": "5V 型号代 3.7V 锂电（下限 4V，欠压）",
+   "applied": true,
+   "file": "evidence\\health\\defects\\D06.raw",
+   "detected": true,
+   "got": "SUPPLY_OUT_OF_RANGE@U2"
+  },
+  {
+   "id": "D07",
+   "expect_rule": "SUPPLY_OUT_OF_RANGE",
+   "target": "U2",
+   "desc": "低压型号代 3.7V 锂电（上限 3V）",
+   "applied": true,
+   "file": "evidence\\health\\defects\\D07.raw",
+   "detected": true,
+   "got": "SUPPLY_OUT_OF_RANGE@U2"
+  },
+  {
+   "id": "D08",
+   "expect_rule": "MISSING_DECOUPLING",
+   "target": "U2",
+   "desc": "删掉 555 的 VBAT 去耦电容 C4",
+   "applied": true,
+   "file": "evidence\\health\\defects\\D08.raw",
+   "detected": true,
+   "got": "MISSING_DECOUPLING@U2"
+  },
+  {
+   "id": "D09",
+   "expect_rule": "MISSING_DECOUPLING",
+   "target": "U3",
+   "desc": "删掉充电 IC 的 VBUS 去耦电容 C3",
+   "applied": true,
+   "file": "evidence\\health\\defects\\D09.raw",
+   "detected": true,
+   "got": "MISSING_DECOUPLING@U3"
+  },
+  {
+   "id": "D10",
+   "expect_rule": "MISSING_DECOUPLING",
+   "target": "U2",
+   "desc": "去耦电容容值降到 47nF",
+   "applied": true,
+   "file": "evidence\\health\\defects\\D10.raw",
+   "detected": true,
+   "got": "MISSING_DECOUPLING@U2"
+  },
+  {
+   "id": "D11",
+   "expect_rule": "PULLUP_DOMAIN_MISMATCH",
+   "target": "R1",
+   "desc": "R1 上拉改到 VBUS(5V)，超过 555 输入耐压 4.5V",
+   "applied": true,
+   "file": "evidence\\health\\defects\\D11.raw",
+   "detected": true,
+   "got": "PULLUP_DOMAIN_MISMATCH@R1"
+  },
+  {
+   "id": "D12",
+   "expect_rule": "PULLUP_DOMAIN_MISMATCH",
+   "target": "R2",
+   "desc": "R2 上拉改到 VBUS(5V)，超过 555 输入耐压 4.5V",
+   "applied": true,
+   "file": "evidence\\health\\defects\\D12.raw",
+   "detected": true,
+   "got": "PULLUP_DOMAIN_MISMATCH@R2"
+  }
+ ],
+ "clean": [
+  {
+   "board": "555 呼吸灯板（37 器件）",
+   "error": 0,
+   "warn": 1,
+   "by_rule": {
+    "INPUT_PROTECTION": 1
+   }
+  },
+  {
+   "board": "Case A 换芯后（37 器件）",
+   "error": 0,
+   "warn": 1,
+   "by_rule": {
+    "INPUT_PROTECTION": 1
+   }
+  },
+  {
+   "board": "Case B 换主控后（11 器件）",
+   "error": 0,
+   "warn": 0,
+   "by_rule": {}
+  }
+ ],
+ "false_errors": 0,
+ "pass": true
+}

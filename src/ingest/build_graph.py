@@ -60,6 +60,12 @@ def build_graph(netlist: dict[str, Any]) -> dict[str, Any]:
             "description": props.get("Description", ""),
             "addIntoBom": props.get("Add into BOM", ""),
             "convertToPcb": props.get("Convert to PCB", ""),
+            # 电气参数（体检层 R1–R4 的输入）。库里字段名不统一，这里统一成扁平键。
+            "value": props.get("Value", ""),
+            "voltageRating": props.get("Voltage Rating", ""),
+            "voltageSupply": props.get("Voltage - Supply", ""),
+            "powerWatts": props.get("Power(Watts)", ""),
+            "manufacturer": props.get("Manufacturer", ""),
             "pinCount": len(pin_map),
             "pins": sorted(pin_map.keys(), key=_pin_sort_key),
         }

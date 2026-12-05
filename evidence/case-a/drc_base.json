@@ -1,0 +1,103 @@
+{
+ "raw": {
+  "project": "REFITCaseA-base",
+  "pages": [
+   {
+    "page": "P1",
+    "count": 2
+   },
+   {
+    "page": "P2",
+    "count": 2
+   },
+   {
+    "page": "P3",
+    "count": 2
+   }
+  ],
+  "items": [
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "ATTRMATCHCODE",
+    "message": "",
+    "primitives": [
+     "R13($1I6)",
+     "C3($1I7)",
+     "C4($1I8)",
+     "R14($1I9)",
+     "R15($1I10)",
+     "R16($1I13)"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "CHECKFLOATPIN",
+    "message": "",
+    "primitives": [
+     "U2"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "ATTRMATCHCODE",
+    "message": "",
+    "primitives": [
+     "R13($1I6)",
+     "C3($1I7)",
+     "C4($1I8)",
+     "R14($1I9)",
+     "R15($1I10)",
+     "R16($1I13)"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "CHECKFLOATPIN",
+    "message": "",
+    "primitives": [
+     "U2"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "ATTRMATCHCODE",
+    "message": "",
+    "primitives": [
+     "R13($1I6)",
+     "C3($1I7)",
+     "C4($1I8)",
+     "R14($1I9)",
+     "R15($1I10)",
+     "R16($1I13)"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "CHECKFLOATPIN",
+    "message": "",
+    "primitives": [
+     "U2"
+    ]
+   }
+  ]
+ },
+ "summary": {
+  "total": 2,
+  "errors": 0,
+  "warnings": 2,
+  "other": 0,
+  "by_type": {
+   "warn": 2
+  },
+  "by_pair": {
+   "warn/ATTRMATCHCODE": 1,
+   "warn/CHECKFLOATPIN": 1
+  }
+ }
+}

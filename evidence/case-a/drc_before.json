@@ -1,0 +1,2318 @@
+{
+ "raw": {
+  "project": "BREATH555v10",
+  "pages": [
+   {
+    "page": "P1",
+    "count": 84
+   },
+   {
+    "page": "P2",
+    "count": 84
+   },
+   {
+    "page": "P3",
+    "count": 84
+   }
+  ],
+  "items": [
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "C1"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R14"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R15"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D9"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D10"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D1"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D2"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D3"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D4"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D5"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D6"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D7"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D8"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R16"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R17"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "U2"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R1"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R3"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R2"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "C2"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "Q1"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "Q2"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R4"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R5"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R12"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBUS"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBUS"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "GND"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "GND"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "GND"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "GND"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "GND"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "GND"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_DIS"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_DIS"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_DIS"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_TIM"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_TIM"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_TIM"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_TIM"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_PWM"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_PWM"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_F"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_F"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_F"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_CTRL"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_CTRL"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_SINK"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_SINK"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_LK"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_LK"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_LK"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_CHG"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_CHGA"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_CHGA"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_STD"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_STDA"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_STDA"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_CC1"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_CC2"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L1"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L1"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L2"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L3"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L4"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L5"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L6"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L7"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L8"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L8"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "ATTRMATCHCODE",
+    "message": "",
+    "primitives": [
+     "R13($1I5)",
+     "C3($1I6)",
+     "C4($1I7)",
+     "R14($1I8)",
+     "R15($1I9)",
+     "R16($1I12)"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "CHECKFLOATPIN",
+    "message": "",
+    "primitives": [
+     "U2"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "C1"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R14"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R15"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D9"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D10"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D1"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D2"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D3"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D4"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D5"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D6"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D7"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D8"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R16"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R17"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "U2"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R1"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R3"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R2"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "C2"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "Q1"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "Q2"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R4"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R5"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R12"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBUS"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBUS"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "GND"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "GND"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "GND"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "GND"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "GND"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "GND"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_DIS"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_DIS"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_DIS"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_TIM"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_TIM"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_TIM"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_TIM"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_PWM"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_PWM"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_F"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_F"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_F"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_CTRL"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_CTRL"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_SINK"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_SINK"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_LK"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_LK"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_LK"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_CHG"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_CHGA"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_CHGA"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_STD"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_STDA"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_STDA"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_CC1"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_CC2"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L1"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L1"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L2"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L3"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L4"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L5"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L6"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L7"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L8"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L8"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "ATTRMATCHCODE",
+    "message": "",
+    "primitives": [
+     "R13($1I5)",
+     "C3($1I6)",
+     "C4($1I7)",
+     "R14($1I8)",
+     "R15($1I9)",
+     "R16($1I12)"
+    ]
+   },
+   {
+    "page": "P2",
+    "type": "warn",
+    "rule": "CHECKFLOATPIN",
+    "message": "",
+    "primitives": [
+     "U2"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "C1"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R14"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R15"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D9"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D10"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D1"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D2"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D3"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D4"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D5"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D6"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D7"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "D8"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R16"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R17"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "U2"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R1"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R3"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R2"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "C2"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "Q1"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "Q2"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R4"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R5"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "R12"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBUS"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBUS"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "GND"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "GND"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "GND"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "GND"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "GND"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "GND"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "VBAT"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_DIS"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_DIS"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_DIS"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_TIM"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_TIM"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_TIM"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_TIM"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_PWM"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_PWM"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_F"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_F"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_F"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_CTRL"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_CTRL"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_SINK"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_SINK"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_LK"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_LK"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_LK"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_CHG"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_CHGA"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_CHGA"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_STD"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_STDA"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_STDA"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_CC1"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_CC2"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L1"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L1"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L2"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L3"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L4"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L5"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L6"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L7"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L8"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "NETOBJECTONGRID",
+    "message": "",
+    "primitives": [
+     "N_L8"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "ATTRMATCHCODE",
+    "message": "",
+    "primitives": [
+     "R13($1I5)",
+     "C3($1I6)",
+     "C4($1I7)",
+     "R14($1I8)",
+     "R15($1I9)",
+     "R16($1I12)"
+    ]
+   },
+   {
+    "page": "P3",
+    "type": "warn",
+    "rule": "CHECKFLOATPIN",
+    "message": "",
+    "primitives": [
+     "U2"
+    ]
+   }
+  ]
+ },
+ "summary": {
+  "total": 252,
+  "errors": 0,
+  "warnings": 252,
+  "other": 0,
+  "by_type": {
+   "warn": 252
+  },
+  "by_pair": {
+   "warn/NETOBJECTONGRID": 246,
+   "warn/ATTRMATCHCODE": 3,
+   "warn/CHECKFLOATPIN": 3
+  }
+ }
+}

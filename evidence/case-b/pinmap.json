@@ -1,0 +1,499 @@
+{
+ "a": {
+  "name": "CH32V203C8T6",
+  "footprint": "LQFP-48_L7.0-W7.0-P0.50-LS9.0-BL",
+  "lcsc": "C3001172"
+ },
+ "b": {
+  "name": "GD32F303CCT6",
+  "footprint": "LQFP-48_L7.0-W7.0-P0.50-LS9.0-BL",
+  "lcsc": "C116151"
+ },
+ "footprint_same": true,
+ "pin_count": {
+  "a": 48,
+  "b": 48
+ },
+ "rows": [
+  {
+   "pin": "1",
+   "a": "VBAT",
+   "b": "VBAT",
+   "a_main": "VBAT",
+   "b_main": "VBAT",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "2",
+   "a": "PC13/TAMPER_RTC",
+   "b": "PC13-TAMPER-RTC",
+   "a_main": "PC13",
+   "b_main": "PC13",
+   "a_af": "TAMPER_RTC",
+   "b_af": "TAMPER/RTC",
+   "verdict": "NAME_ONLY"
+  },
+  {
+   "pin": "3",
+   "a": "PC14/OSC32IN",
+   "b": "PC14-OSC32IN",
+   "a_main": "PC14",
+   "b_main": "PC14",
+   "a_af": "OSC32IN",
+   "b_af": "OSC32IN",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "4",
+   "a": "PC15/OSC32OUT",
+   "b": "PC15-OSC32OUT",
+   "a_main": "PC15",
+   "b_main": "PC15",
+   "a_af": "OSC32OUT",
+   "b_af": "OSC32OUT",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "5",
+   "a": "OSC_IN/PD0",
+   "b": "PD0-OSCIN",
+   "a_main": "PD0",
+   "b_main": "PD0",
+   "a_af": "OSC_IN",
+   "b_af": "OSCIN",
+   "verdict": "NAME_ONLY"
+  },
+  {
+   "pin": "6",
+   "a": "OSC_OUT/PD1",
+   "b": "PD1-OSCOUT",
+   "a_main": "PD1",
+   "b_main": "PD1",
+   "a_af": "OSC_OUT",
+   "b_af": "OSCOUT",
+   "verdict": "NAME_ONLY"
+  },
+  {
+   "pin": "7",
+   "a": "NRST",
+   "b": "NRST",
+   "a_main": "NRST",
+   "b_main": "NRST",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "8",
+   "a": "VSSA",
+   "b": "VSSA",
+   "a_main": "VSSA",
+   "b_main": "VSSA",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "9",
+   "a": "VDDA",
+   "b": "VDDA",
+   "a_main": "VDDA",
+   "b_main": "VDDA",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "10",
+   "a": "PA0/WKUP/ADC0",
+   "b": "PA0-WKUP",
+   "a_main": "PA0",
+   "b_main": "PA0",
+   "a_af": "WKUP/ADC0",
+   "b_af": "WKUP",
+   "verdict": "NAME_ONLY"
+  },
+  {
+   "pin": "11",
+   "a": "PA1/ADC1",
+   "b": "PA1",
+   "a_main": "PA1",
+   "b_main": "PA1",
+   "a_af": "ADC1",
+   "b_af": "",
+   "verdict": "NAME_ONLY"
+  },
+  {
+   "pin": "12",
+   "a": "PA2/ADC2",
+   "b": "PA2",
+   "a_main": "PA2",
+   "b_main": "PA2",
+   "a_af": "ADC2",
+   "b_af": "",
+   "verdict": "NAME_ONLY"
+  },
+  {
+   "pin": "13",
+   "a": "PA3/ADC3",
+   "b": "PA3",
+   "a_main": "PA3",
+   "b_main": "PA3",
+   "a_af": "ADC3",
+   "b_af": "",
+   "verdict": "NAME_ONLY"
+  },
+  {
+   "pin": "14",
+   "a": "PA4/ADC4/DAC0",
+   "b": "PA4",
+   "a_main": "PA4",
+   "b_main": "PA4",
+   "a_af": "ADC4/DAC0",
+   "b_af": "",
+   "verdict": "NAME_ONLY"
+  },
+  {
+   "pin": "15",
+   "a": "PA5/ADC5/DAC1",
+   "b": "PA5",
+   "a_main": "PA5",
+   "b_main": "PA5",
+   "a_af": "ADC5/DAC1",
+   "b_af": "",
+   "verdict": "NAME_ONLY"
+  },
+  {
+   "pin": "16",
+   "a": "PA6/ADC6",
+   "b": "PA6",
+   "a_main": "PA6",
+   "b_main": "PA6",
+   "a_af": "ADC6",
+   "b_af": "",
+   "verdict": "NAME_ONLY"
+  },
+  {
+   "pin": "17",
+   "a": "PA7/ADC7",
+   "b": "PA7",
+   "a_main": "PA7",
+   "b_main": "PA7",
+   "a_af": "ADC7",
+   "b_af": "",
+   "verdict": "NAME_ONLY"
+  },
+  {
+   "pin": "18",
+   "a": "PB0/ADC8",
+   "b": "PB0",
+   "a_main": "PB0",
+   "b_main": "PB0",
+   "a_af": "ADC8",
+   "b_af": "",
+   "verdict": "NAME_ONLY"
+  },
+  {
+   "pin": "19",
+   "a": "PB1/ADC9",
+   "b": "PB1",
+   "a_main": "PB1",
+   "b_main": "PB1",
+   "a_af": "ADC9",
+   "b_af": "",
+   "verdict": "NAME_ONLY"
+  },
+  {
+   "pin": "20",
+   "a": "PB2/BOOT1",
+   "b": "PB2",
+   "a_main": "PB2",
+   "b_main": "PB2",
+   "a_af": "BOOT1",
+   "b_af": "",
+   "verdict": "NAME_ONLY"
+  },
+  {
+   "pin": "21",
+   "a": "PB10",
+   "b": "PB10",
+   "a_main": "PB10",
+   "b_main": "PB10",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "22",
+   "a": "PB11",
+   "b": "PB11",
+   "a_main": "PB11",
+   "b_main": "PB11",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "23",
+   "a": "VSS_1",
+   "b": "VSS_1",
+   "a_main": "VSS",
+   "b_main": "VSS",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "24",
+   "a": "VDD_VIO_1",
+   "b": "VDD_1",
+   "a_main": "VDD",
+   "b_main": "VDD",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "25",
+   "a": "PB12",
+   "b": "PB12",
+   "a_main": "PB12",
+   "b_main": "PB12",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "26",
+   "a": "PB13",
+   "b": "PB13",
+   "a_main": "PB13",
+   "b_main": "PB13",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "27",
+   "a": "PB14",
+   "b": "PB14",
+   "a_main": "PB14",
+   "b_main": "PB14",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "28",
+   "a": "PB15",
+   "b": "PB15",
+   "a_main": "PB15",
+   "b_main": "PB15",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "29",
+   "a": "PA8",
+   "b": "PA8",
+   "a_main": "PA8",
+   "b_main": "PA8",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "30",
+   "a": "PA9",
+   "b": "PA9",
+   "a_main": "PA9",
+   "b_main": "PA9",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "31",
+   "a": "PA10",
+   "b": "PA10",
+   "a_main": "PA10",
+   "b_main": "PA10",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "32",
+   "a": "PA11/USB1DM",
+   "b": "PA11",
+   "a_main": "PA11",
+   "b_main": "PA11",
+   "a_af": "USB1DM",
+   "b_af": "",
+   "verdict": "NAME_ONLY"
+  },
+  {
+   "pin": "33",
+   "a": "PA12/USB1DP",
+   "b": "PA12",
+   "a_main": "PA12",
+   "b_main": "PA12",
+   "a_af": "USB1DP",
+   "b_af": "",
+   "verdict": "NAME_ONLY"
+  },
+  {
+   "pin": "34",
+   "a": "PA13/SWDIO",
+   "b": "PA13",
+   "a_main": "PA13",
+   "b_main": "PA13",
+   "a_af": "SWDIO",
+   "b_af": "",
+   "verdict": "NAME_ONLY"
+  },
+  {
+   "pin": "35",
+   "a": "VSS_2",
+   "b": "VSS_2",
+   "a_main": "VSS",
+   "b_main": "VSS",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "36",
+   "a": "VDD_2",
+   "b": "VDD_2",
+   "a_main": "VDD",
+   "b_main": "VDD",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "37",
+   "a": "PA14/SWCLK",
+   "b": "PA14",
+   "a_main": "PA14",
+   "b_main": "PA14",
+   "a_af": "SWCLK",
+   "b_af": "",
+   "verdict": "NAME_ONLY"
+  },
+  {
+   "pin": "38",
+   "a": "PA15",
+   "b": "PA15",
+   "a_main": "PA15",
+   "b_main": "PA15",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "39",
+   "a": "PB3",
+   "b": "PB3",
+   "a_main": "PB3",
+   "b_main": "PB3",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "40",
+   "a": "PB4",
+   "b": "PB4",
+   "a_main": "PB4",
+   "b_main": "PB4",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "41",
+   "a": "PB5",
+   "b": "PB5",
+   "a_main": "PB5",
+   "b_main": "PB5",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "42",
+   "a": "PB6",
+   "b": "PB6",
+   "a_main": "PB6",
+   "b_main": "PB6",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "43",
+   "a": "PB7",
+   "b": "PB7",
+   "a_main": "PB7",
+   "b_main": "PB7",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "44",
+   "a": "BOOT0",
+   "b": "BOOT0",
+   "a_main": "BOOT0",
+   "b_main": "BOOT0",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "45",
+   "a": "PB8",
+   "b": "PB8",
+   "a_main": "PB8",
+   "b_main": "PB8",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "46",
+   "a": "PB9",
+   "b": "PB9",
+   "a_main": "PB9",
+   "b_main": "PB9",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "47",
+   "a": "VSS_3",
+   "b": "VSS_3",
+   "a_main": "VSS",
+   "b_main": "VSS",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  },
+  {
+   "pin": "48",
+   "a": "VDD_VIO_3",
+   "b": "VDD_3",
+   "a_main": "VDD",
+   "b_main": "VDD",
+   "a_af": "",
+   "b_af": "",
+   "verdict": "SAME_SIGNAL"
+  }
+ ]
+}
