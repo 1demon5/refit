@@ -1,0 +1,49 @@
+{
+ "source": "由 design.graph.json 自动提取",
+ "rails": {
+  "V33": 3.3
+ },
+ "count": 4,
+ "constraints": [
+  {
+   "id": "K01",
+   "kind": "rail",
+   "nets": [
+    "V33"
+   ],
+   "note": "电源域 V33 = 3.3V，必须仍接电源脚"
+  },
+  {
+   "id": "K02",
+   "kind": "rail",
+   "nets": [
+    "GND"
+   ],
+   "note": "地网络 GND"
+  },
+  {
+   "id": "K03",
+   "kind": "locked",
+   "nets": [
+    "N_BOOT"
+   ],
+   "members": [
+    "R2.1",
+    "U1.44"
+   ],
+   "note": "锁定：除被换器件外成员必须逐一不变"
+  },
+  {
+   "id": "K04",
+   "kind": "locked",
+   "nets": [
+    "N_RST"
+   ],
+   "members": [
+    "R1.2",
+    "U1.7"
+   ],
+   "note": "锁定：除被换器件外成员必须逐一不变"
+  }
+ ]
+}

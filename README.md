@@ -65,6 +65,7 @@ refit/
 | **C** 异引脚换主控 | `CH32V203C8T6` → `GD32E230C8T6`，目标 35/36 脚是 GPIO → V33 5→4、GND 4→3 | ✅ PASS（5 项） | `cases/case-c/ECO.md` |
 | **D** 外围重算 | 晶体 CL 8pF → 负载电容 `15pF → 5.6pF`，真换料落地 | ✅ PASS（3 项，BOM/DRC 未采集已标注） | `cases/case-d/ECO.md` |
 | **E** 接口换代 | `Micro-USB` → `Type-C-16P`，新增 2 颗 5.1k CC 下拉、2 个网络 | ✅ PASS（5 项）· 原理图侧 | `cases/case-e/ECO.md` |
+| **F** 总线语义 | CH32V203 + AT24C02 + 4.7k 上拉，换芯后 I²C 挂载关系与上拉归属全等价 | ✅ PASS（含 3 个负例） | `docs/case-f.md` |
 
 > 每个案例目录含 `VERIFY.md`（怎么做、怎么判）与 `ECO.md`（五类证据合一）。
 > 证据原始文件在 `evidence/case-*/`，已入库，可直接打开核对。
@@ -96,9 +97,10 @@ python -m src.demo
 【五案例 ECO】      case-a PASS · case-b PASS · case-c PASS · case-e PASS · case-d PASS
 【体检】            注入缺陷检出 12/12（100%）；正常板误报 0 项 error
 【约束保全】        五案例违反均为 0
+【总线语义】        2 条 I²C 总线等价；3 个负例均被判 FAIL
 【Case A 换芯自证】  零意外差异
 
-判项 17（未判 2）　失败 0
+判项 20（未判 2）　失败 0
 总判定　PASS
 ```
 

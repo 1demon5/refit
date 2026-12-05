@@ -123,6 +123,37 @@ def sec_case_a(live: bool) -> Section:
     return s
 
 
+def sec_bus() -> Section:
+    """A7：总线挂载关系与上下拉归属。同时验证「正向等价」与「负向会报错」。"""
+    from src.verify.buscheck import compare as bus_compare
+
+    s = Section("总线语义（A7：挂载关系 / 上下拉归属）")
+    try:
+        gb = _load("evidence/case-f/g_before.json")
+        ga = _load("evidence/case-f/g_after.json")
+    except FileNotFoundError:
+        s.add("Case F 夹具数据", None, "未找到 evidence/case-f/*.json")
+        return s
+
+    ok, fails, detail = bus_compare(gb, ga)
+    buses = "、".join(sorted(detail)) or "无"
+    s.add(f"正向：{len(detail)} 条总线（{buses}）", ok,
+          "等价" if ok else "; ".join(fails[:2]))
+
+    # 负例：每一条都必须被判 FAIL。若某个返回 PASS，说明判据退化了。
+    for i, label in ((1, "上拉换到另一个电压域"), (2, "从设备脱离总线"), (3, "整条总线消失")):
+        rel = f"tests/fixtures/buscheck/neg{i}.json"
+        try:
+            ng = _load(rel)
+        except FileNotFoundError:
+            s.add(f"负例 {i}：{label}", None, "夹具缺失")
+            continue
+        nok, nfails, _ = bus_compare(gb, ng)
+        s.add(f"负例 {i}：{label}（应被判 FAIL）", not nok,
+              (nfails[0] if nfails else "竟然判 PASS —— 判据退化")[:60])
+    return s
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Refit 全量自检")
     ap.add_argument("--live", action="store_true", help="追加现场项（需运行中的 EDA 客户端）")
@@ -130,7 +161,8 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
 
     t0 = time.time()
-    sections = [sec_env(), sec_eco(), sec_health(), sec_constraints(), sec_case_a(a.live)]
+    sections = [sec_env(), sec_eco(), sec_health(), sec_constraints(), sec_bus(),
+                sec_case_a(a.live)]
 
     print("=" * 68)
     print("Refit 全量自检" + ("（含现场项）" if a.live else "（离线）"))

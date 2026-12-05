@@ -48,11 +48,17 @@ Refit 全量自检（离线）
   [PASS] case-e  账本 2 条    违反 0
   [PASS] case-d  账本 10 条   违反 0
 
+【总线语义（A7：挂载关系 / 上下拉归属）】
+  [PASS] 正向：2 条总线（I2C1_SCL、I2C1_SDA）   等价
+  [PASS] 负例 1：上拉换到另一个电压域（应被判 FAIL）   I2C1_SCL 上下拉归属变化：['R4@V33'] → ['R4@VBAT']
+  [PASS] 负例 2：从设备脱离总线（应被判 FAIL）      I2C1_SCL 从设备变化：['U2'] → []
+  [PASS] 负例 3：整条总线消失（应被判 FAIL）        总线消失：['I2C1_SDA']
+
 【Case A 换芯自证（仓库存证）】
   [PASS] 网表逐网络比对   零意外差异
 
 ====================================================================
-判项 17（未判 2）　失败 0　耗时 0.2s
+判项 20（未判 2）　失败 0　耗时 0.1s
 总判定　PASS
 ```
 
@@ -73,6 +79,7 @@ Refit 全量自检（离线）
 | 把 `case-c` 换芯后网表里 `U1.23` 的 net 由 `GND` 清空 | 拓扑 FAIL | **FAIL**（拓扑×） |
 | 把 `case-c` 换芯后图里整个 `GND` 网络删掉 | 约束 FAIL | **FAIL**（约束×，违反 1） |
 | 把 `case-a` 的 BOM 里 `U3` 封装 `ESOP-8` 改成 `SOP-8` | 物料 FAIL | **FAIL**（物料×） |
+| 把 `case-f` 的上拉 R4 另一端由 `V33` 挪到 `VBAT` | 总线 FAIL | **FAIL**（`R4@V33 → R4@VBAT`） |
 
 复现方式（任选一条）：
 
@@ -144,6 +151,7 @@ set REFIT_EDA_EXE=D:\eda\lceda-pro\lceda-pro.exe
 | `REFITCaseC` | Case C 换芯后（CH32V203 → GD32E230，异引脚） |
 | `REFITCaseD` / `REFITCaseD2` | Case D 含晶振夹具 / 干净复现（负载电容 15pF → 5.6pF） |
 | `REFITCaseE0` / `REFITCaseE` | Case E 换前 / 换后（Micro-USB → Type-C） |
+| `REFITCaseF` | Case F（CH32V203 + AT24C02 + 4.7k 上拉），换芯后已落盘为 GD32F303；换前网表存 `evidence/case-f/before.raw` |
 | `BREATH555v4`–`v12` | 布局与连接方案的迭代过程（v10 为最终版） |
 
 > 工程本身未入库（`.eprj3` 是目录型工程、含二进制源文件，且体积会随迭代膨胀）。

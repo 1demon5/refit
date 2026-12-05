@@ -1,0 +1,178 @@
+{
+ "ok": true,
+ "fails": [],
+ "buses": {
+  "I2C1_SCL": {
+   "net": "I2C1_SCL",
+   "signal": "SCL",
+   "master": [
+    [
+     "U1"
+    ],
+    [
+     "U1"
+    ]
+   ],
+   "slaves": [
+    [
+     "U2"
+    ],
+    [
+     "U2"
+    ]
+   ],
+   "pullups": [
+    [
+     "R4@V33"
+    ],
+    [
+     "R4@V33"
+    ]
+   ]
+  },
+  "I2C1_SDA": {
+   "net": "I2C1_SDA",
+   "signal": "SDA",
+   "master": [
+    [
+     "U1"
+    ],
+    [
+     "U1"
+    ]
+   ],
+   "slaves": [
+    [
+     "U2"
+    ],
+    [
+     "U2"
+    ]
+   ],
+   "pullups": [
+    [
+     "R5@V33"
+    ],
+    [
+     "R5@V33"
+    ]
+   ]
+  }
+ },
+ "before": {
+  "I2C1_SCL": {
+   "net": "I2C1_SCL",
+   "signal": "SCL",
+   "master": [
+    {
+     "ref": "U1",
+     "pin": "42",
+     "pinName": "PB6"
+    }
+   ],
+   "slaves": [
+    {
+     "ref": "U2",
+     "pin": "6",
+     "pinName": "SCL"
+    }
+   ],
+   "pullups": [
+    {
+     "ref": "R4",
+     "pin": "2",
+     "pinName": "2",
+     "rail": "V33",
+     "kind": "pull-up"
+    }
+   ],
+   "floating": []
+  },
+  "I2C1_SDA": {
+   "net": "I2C1_SDA",
+   "signal": "SDA",
+   "master": [
+    {
+     "ref": "U1",
+     "pin": "43",
+     "pinName": "PB7"
+    }
+   ],
+   "slaves": [
+    {
+     "ref": "U2",
+     "pin": "5",
+     "pinName": "SDA"
+    }
+   ],
+   "pullups": [
+    {
+     "ref": "R5",
+     "pin": "2",
+     "pinName": "2",
+     "rail": "V33",
+     "kind": "pull-up"
+    }
+   ],
+   "floating": []
+  }
+ },
+ "after": {
+  "I2C1_SDA": {
+   "net": "I2C1_SDA",
+   "signal": "SDA",
+   "master": [
+    {
+     "ref": "U1",
+     "pin": "43",
+     "pinName": "PB7"
+    }
+   ],
+   "slaves": [
+    {
+     "ref": "U2",
+     "pin": "5",
+     "pinName": "SDA"
+    }
+   ],
+   "pullups": [
+    {
+     "ref": "R5",
+     "pin": "2",
+     "pinName": "2",
+     "rail": "V33",
+     "kind": "pull-up"
+    }
+   ],
+   "floating": []
+  },
+  "I2C1_SCL": {
+   "net": "I2C1_SCL",
+   "signal": "SCL",
+   "master": [
+    {
+     "ref": "U1",
+     "pin": "42",
+     "pinName": "PB6"
+    }
+   ],
+   "slaves": [
+    {
+     "ref": "U2",
+     "pin": "6",
+     "pinName": "SCL"
+    }
+   ],
+   "pullups": [
+    {
+     "ref": "R4",
+     "pin": "2",
+     "pinName": "2",
+     "rail": "V33",
+     "kind": "pull-up"
+    }
+   ],
+   "floating": []
+  }
+ }
+}

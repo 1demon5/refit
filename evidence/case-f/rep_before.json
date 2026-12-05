@@ -1,0 +1,22 @@
+{
+ "rails": {
+  "V33": 3.3
+ },
+ "findings": [],
+ "summary": {
+  "total": 0,
+  "error": 0,
+  "warn": 0,
+  "by_rule": {}
+ },
+ "unsupported": [
+  {
+   "rule": "MOS_SOA",
+   "reason": "库中三极管/MOS 无 Vds/Vce/Id 参数（实测 BC847C 仅有型号名）"
+  },
+  {
+   "rule": "DC_BIAS_DERATING",
+   "reason": "库中无 DC-Bias 曲线，只能用耐压×0.8 近似；已在 R1 中以 1.2 降额覆盖"
+  }
+ ]
+}
