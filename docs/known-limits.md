@@ -38,6 +38,8 @@
 | 4 | 界面显示器件 | 只在内存，未落盘 | 查磁盘文件大小与时间戳 |
 | 5 | `pcb_Document.save` 返回 `true` | 文件未变化（无内容可写） | 对比 mtime |
 
+| 6 | `sch_ManufactureData.getBomFile({fileName,fileType})` | 不报错，返回 9 字节、内容 `"undefined"`、名为 `[object Object].xlsx` 的**假文件** | 该接口是**位置参数**：`getBomFile('bom','csv')`；且必须校验 `size` 与文本内容 |
+
 **结论**：`API 说成功` → `内存有` → `磁盘有` 是三件独立的事，必须三角验证（返回值 / 回读 / 文件体积与时间戳）。
 
 ## 三、截图与取景（4.1.126 实测，均为不稳定接口）

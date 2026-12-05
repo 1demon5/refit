@@ -7,7 +7,7 @@
 
 | 编号 | 验收项 | 通过判据 | 状态 | 证据 |
 |---|---|---|---|---|
-| A1 | 同封装换芯 | BOM 料号变更；网表零差异；DRC = 0 | ✅ 三项全过 | `cases/case-a/VERIFY.md` · `evidence/case-a/drc_*.json` |
+| A1 | 同封装换芯 | BOM 料号变更；网表零差异；DRC = 0 | ✅ 三项全过 | `cases/case-a/VERIFY.md` · `evidence/case-a/bom/*.csv` · `evidence/case-a/drc_*.json` |
 | A2 | 异封装/异引脚换芯 | 引脚重映射完成；受影响阻容 100% 重算；DRC = 0 | ⬜ | — |
 | A3 | 接口换代 | 新增器件入 BOM；网络重命名；板框开孔更新；坐标文件同步 | ⬜ | — |
 | A4 | **零意外差异** | 网表 diff 中非预期差异条目数 = 0 | ⬜ | — |

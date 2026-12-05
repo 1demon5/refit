@@ -91,7 +91,29 @@ Refit 的核心承诺第一次被验证：
 
 踩坑：`sch_Drc.check` 按图页重复返回同一份结果（3 页 → 3 份），必须去重，见 `src/verify/drc.py`。
 
-## 七、遗留
+## 七、BOM 导出（料号变更的文件级证据）
+
+用 `sch_ManufactureData.getBomFile('bom','csv')` 导出两侧原理图 BOM：
+
+| 项 | 换芯前 | 换芯后 |
+|---|---|---|
+| 行数 | 16 | 16 |
+| 位号数 | 37 | 37 |
+| 位号集合 | — | 完全一致 |
+| 变化字段 | — | 仅 `U3`：Comment / Manufacturer Part / Manufacturer / Supplier Part |
+
+U3 原始行（tab 分隔）：
+
+```
+16  1  TP4056      U3  ESOP-8_L4.9-W3.9-P1.27-LS6.0-BL-EP            TP4056      C9900002169  LCSC
+16  1  TP4056(KTP) U3  ESOP-8_L4.9-W3.9-P1.27-LS6.0-BL-EP  TP4056(KTP) KTP(科泰普)  C54176825  LCSC
+```
+
+封装串一字未改，立创编号已变——这就是「料换了、板没换」。
+
+踩坑：`getBomFile` 用位置参数；传对象会得到一个 9 字节、内容 `"undefined"`、名为 `[object Object].xlsx` 的假文件，且**不报错**。
+
+## 八、遗留
 
 - 未做电气降额校验（新料 V/I 余量未纳入）
 - 未处理"引脚功能不匹配"的情形——本期只换到同型号族变体，属最简单的 Case A
