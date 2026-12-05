@@ -81,6 +81,14 @@
   "new": [],
   "gone": []
  },
+ "constraints": {
+  "ok": true,
+  "total": 3,
+  "violations": [],
+  "kinds": [
+   "rail"
+  ]
+ },
  "verdict": "PASS",
- "checked": 4
+ "checked": 5
 }

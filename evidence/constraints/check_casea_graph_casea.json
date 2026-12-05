@@ -1,0 +1,37 @@
+{
+ "ok": true,
+ "total": 3,
+ "violations": [],
+ "results": [
+  {
+   "id": "K01",
+   "kind": "rail",
+   "nets": [
+    "VBAT"
+   ],
+   "ok": true,
+   "reasons": [],
+   "note": "电源域 VBAT = 3.7V，必须仍接电源脚"
+  },
+  {
+   "id": "K02",
+   "kind": "rail",
+   "nets": [
+    "VBUS"
+   ],
+   "ok": true,
+   "reasons": [],
+   "note": "电源域 VBUS = 5V，必须仍接电源脚"
+  },
+  {
+   "id": "K03",
+   "kind": "rail",
+   "nets": [
+    "GND"
+   ],
+   "ok": true,
+   "reasons": [],
+   "note": "地网络 GND"
+  }
+ ]
+}

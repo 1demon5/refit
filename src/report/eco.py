@@ -26,6 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
+from src.constraints.ledger import check as check_ledger  # noqa: E402
 from src.health.delta import key as find_key  # noqa: E402
 from src.ingest.build_graph import build_graph  # noqa: E402
 from src.verify.bom import KEY_COLS, by_designator, parse  # noqa: E402
@@ -40,6 +41,8 @@ CASES = {
         "bom": ("evidence/case-a/bom/before.csv", "evidence/case-a/bom/after.csv"),
         "drc": ("evidence/case-a/drc_base.json", "evidence/case-a/drc_after.json"),
         "health": ("evidence/health/rep_graph_clean.json", "evidence/health/rep_graph_casea.json"),
+        "ledger": "evidence/constraints/casea.json",
+        "after_graph": "evidence/health/graph_casea.json",
     },
     "case-b": {
         "label": "Case B｜换主控：CH32V203C8T6 → GD32F303CCT6",
@@ -48,6 +51,8 @@ CASES = {
         "bom": ("evidence/case-b/bom/before.csv", "evidence/case-b/bom/after.csv"),
         "drc": ("evidence/case-b/drc_before.json", "evidence/case-b/drc_after.json"),
         "health": ("evidence/health/rep_caseb_before.json", "evidence/health/rep_graph_caseb.json"),
+        "ledger": "evidence/constraints/caseb.json",
+        "after_graph": "evidence/case-b/b2_after.json",
     },
     "case-c": {
         "label": "Case C｜异引脚换主控：CH32V203C8T6 → GD32E230C8T6",
@@ -56,6 +61,8 @@ CASES = {
         "bom": ("evidence/case-c/bom/before.csv", "evidence/case-c/bom/after.csv"),
         "drc": ("evidence/case-b/drc_before.json", "evidence/case-c/drc_after.json"),
         "health": ("evidence/case-c/rep_before.json", "evidence/case-c/rep_after.json"),
+        "ledger": "evidence/constraints/caseb.json",
+        "after_graph": "evidence/case-c/g_after.json",
     },
     "case-d": {
         "label": "Case D｜外围重算：负载电容 15pF → 5.6pF（晶体 CL 8pF）",
@@ -65,6 +72,8 @@ CASES = {
         "drc": (None, "evidence/case-d/drc_after.json"),
         "health": ("evidence/case-d/rep_before.json", "evidence/case-d/rep_after.json"),
         "peripheral": ("evidence/case-d/peripheral_cl12.json", "evidence/case-d/peripheral_cl8.json"),
+        "ledger": "evidence/constraints/cased.json",
+        "after_graph": "evidence/case-d/g2_after.json",
     },
 }
 
@@ -177,15 +186,33 @@ def check_health(cfg) -> dict:
             "new": [f"{n[0]} {n[1]} {n[2]}" for n in new], "gone": [f"{n[0]} {n[1]} {n[2]}" for n in sorted(kb - ka)]}
 
 
+def check_constraints(cfg) -> dict:
+    led = _load(cfg.get("ledger"))
+    gpath = cfg.get("after_graph")
+    if not led or not gpath:
+        return {"ok": None, "note": "未建立约束账本"}
+    raw = json.loads(_read(gpath))
+    # 该路径可能已是 design.graph.json（我们自己的产物），也可能还是原始网表。
+    # 不区分就会把「图」再当网表建一次，结果网络全空、全部约束报"已消失"。
+    graph = raw if ("nets" in raw and "components" in raw and "pins" in raw) else build_graph(raw)
+    r = check_ledger(led, graph, cfg["target"])
+    return {"ok": r["ok"], "total": r["total"],
+            "violations": [f"{v['id']} {v['kind']} {','.join(v['nets'])}：{'；'.join(v['reasons'])}"
+                           for v in r["violations"]],
+            "kinds": sorted({i["kind"] for i in led["constraints"]})}
+
+
 def build(case: str) -> dict:
     cfg = CASES[case]
     res = {"case": case, "label": cfg["label"], "target": cfg["target"],
            "topology": check_topology(cfg), "bom": check_bom(cfg),
-           "drc": check_drc(cfg), "health": check_health(cfg)}
+           "drc": check_drc(cfg), "health": check_health(cfg),
+           "constraints": check_constraints(cfg)}
     if cfg.get("peripheral"):
         pb, pa = cfg["peripheral"]
         res["peripheral"] = {"before": _load(pb), "after": _load(pa)}
-    checks = [res[k]["ok"] for k in ("topology", "bom", "drc", "health") if res[k]["ok"] is not None]
+    checks = [res[k]["ok"] for k in ("topology", "bom", "drc", "health", "constraints")
+              if res[k]["ok"] is not None]
     res["verdict"] = ("PASS" if checks and all(checks) else "FAIL") if checks else "UNKNOWN"
     res["checked"] = len(checks)
     return res
@@ -220,6 +247,12 @@ def to_md(res: dict) -> str:
     else:
         L.append(f"| 语法 | EDA 自己的检查过不过 | {'PASS' if d['ok'] else 'FAIL'}　"
                  f"错误 {d['errors_before']}→{d['errors_after']}，条目 {d['items_before']}→{d['items_after']} |")
+    cs = res["constraints"]
+    if cs["ok"] is None:
+        L.append(f"| 约束 | 不可动的东西有没有被碰 | 未采集：{cs.get('note')} |")
+    else:
+        L.append(f"| 约束 | 不可动的东西有没有被碰 | {'PASS' if cs['ok'] else 'FAIL'}　"
+                 f"账本 {cs['total']} 条（{'/'.join(cs['kinds'])}），违反 {len(cs['violations'])} |")
     if h["ok"] is None:
         L.append(f"| 语义 | 电气裕量有没有被破坏 | 未采集：{h.get('note')} |")
     else:
@@ -305,6 +338,17 @@ def to_md(res: dict) -> str:
             for n in h["gone"]:
                 L.append(f"  - {n}")
 
+    if cs["ok"] is not None:
+        L += ["", H("约束保全"), ""]
+        L.append(f"账本条目：**{cs['total']}** 条　类别：{'、'.join(cs['kinds'])}")
+        L.append("")
+        if cs["violations"]:
+            L.append("违反：")
+            for v in cs["violations"]:
+                L.append(f"  - {v}")
+        else:
+            L.append("违反：**0**（差分对/调试口/晶振/电源域/锁定网络 全部保持）")
+
     L += ["", "---", "",
           "> 生成方式：`python -m src.report.eco --case " + res["case"] + "`。"
           "四类证据均从原始文件重算，不读缓存结论。"]
@@ -328,7 +372,8 @@ def main(argv=None) -> int:
         print(f"{c:<8} {res['verdict']:<7} 拓扑{'√' if t['ok'] else ('×' if t['ok'] is False else '-')} "
               f"物料{'√' if res['bom']['ok'] else ('×' if res['bom']['ok'] is False else '-')} "
               f"DRC{'√' if res['drc']['ok'] else ('×' if res['drc']['ok'] is False else '-')} "
-              f"体检{'√' if res['health']['ok'] else ('×' if res['health']['ok'] is False else '-')}"
+              f"体检{'√' if res['health']['ok'] else ('×' if res['health']['ok'] is False else '-')} "
+              f"约束{'√' if res['constraints']['ok'] else ('×' if res['constraints']['ok'] is False else '-')}"
               f"　→ cases/{c}/ECO.md")
     return 0
 

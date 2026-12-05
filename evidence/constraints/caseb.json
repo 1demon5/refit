@@ -1,0 +1,83 @@
+{
+ "source": "由 design.graph.json 自动提取",
+ "rails": {
+  "V33": 3.3
+ },
+ "count": 7,
+ "constraints": [
+  {
+   "id": "K01",
+   "kind": "debug_if",
+   "nets": [
+    "N_SWCLK",
+    "N_SWDIO"
+   ],
+   "note": "调试口，改版不能丢（否则无法返修/烧录）"
+  },
+  {
+   "id": "K02",
+   "kind": "rail",
+   "nets": [
+    "V33"
+   ],
+   "note": "电源域 V33 = 3.3V，必须仍接电源脚"
+  },
+  {
+   "id": "K03",
+   "kind": "rail",
+   "nets": [
+    "GND"
+   ],
+   "note": "地网络 GND"
+  },
+  {
+   "id": "K04",
+   "kind": "locked",
+   "nets": [
+    "N_BOOT"
+   ],
+   "members": [
+    "R2.1",
+    "U1.44"
+   ],
+   "note": "锁定：除被换器件外成员必须逐一不变"
+  },
+  {
+   "id": "K05",
+   "kind": "locked",
+   "nets": [
+    "N_RST"
+   ],
+   "members": [
+    "C5.1",
+    "R1.2",
+    "U1.7"
+   ],
+   "note": "锁定：除被换器件外成员必须逐一不变"
+  },
+  {
+   "id": "K06",
+   "kind": "locked",
+   "nets": [
+    "N_SWCLK"
+   ],
+   "members": [
+    "J1.4",
+    "U1.37"
+   ],
+   "note": "锁定：除被换器件外成员必须逐一不变"
+  },
+  {
+   "id": "K07",
+   "kind": "locked",
+   "nets": [
+    "N_SWDIO"
+   ],
+   "members": [
+    "J1.3",
+    "U1.34"
+   ],
+   "note": "锁定：除被换器件外成员必须逐一不变"
+  }
+ ]
+}

@@ -110,6 +110,16 @@
   "new": [],
   "gone": []
  },
+ "constraints": {
+  "ok": true,
+  "total": 7,
+  "violations": [],
+  "kinds": [
+   "debug_if",
+   "locked",
+   "rail"
+  ]
+ },
  "verdict": "PASS",
- "checked": 4
+ "checked": 5
 }

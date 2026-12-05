@@ -64,7 +64,12 @@ return out;
 """
 
 GPIO_RE = re.compile(r"^P[A-D]\d{1,2}$")
-POWER_ROLES = ("VDDA", "VSSA", "VBAT", "VDD", "VSS")
+POWER_ROLES = ("VDDIO", "IOVDD", "VDDA", "VSSA", "VBAT", "VDD", "VCC",
+               "AGND", "DGND", "PGND", "GND", "VSS", "VEE")
+
+# 电气等价的电源角色归一表（只归确定等价的）
+ROLE_ALIAS = {"VCC": "VDD", "VEE": "VSS", "GND": "VSS", "AGND": "VSS",
+              "DGND": "VSS", "PGND": "VSS"}
 
 # 同义名归一：不同厂家对同一功能用不同缩写。只收「确定等价」的，宁可少收不可错收。
 SYNONYMS = {
@@ -89,7 +94,9 @@ def canon(pin_name: str) -> tuple[str, str]:
     for role in POWER_ROLES:              # 先长后短，避免 VDDA 被 VDD 吃掉
         for t in ts:
             if t == role or t.startswith(role + "_"):
-                return role, "power"
+                # 电气角色归一：VCC→VDD、各种 GND→VSS、VEE→VSS
+                # 不归一的话「GND」和「VSS」会被判成两种角色，比对时产生假冲突
+                return ROLE_ALIAS.get(role, role), "power"
     return (ts[0] if ts else ""), "raw"
 
 

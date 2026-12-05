@@ -1,0 +1,78 @@
+{
+ "ok": true,
+ "total": 7,
+ "violations": [],
+ "results": [
+  {
+   "id": "K01",
+   "kind": "debug_if",
+   "nets": [
+    "N_SWCLK",
+    "N_SWDIO"
+   ],
+   "ok": true,
+   "reasons": [],
+   "note": "调试口，改版不能丢（否则无法返修/烧录）"
+  },
+  {
+   "id": "K02",
+   "kind": "rail",
+   "nets": [
+    "V33"
+   ],
+   "ok": true,
+   "reasons": [],
+   "note": "电源域 V33 = 3.3V，必须仍接电源脚"
+  },
+  {
+   "id": "K03",
+   "kind": "rail",
+   "nets": [
+    "GND"
+   ],
+   "ok": true,
+   "reasons": [],
+   "note": "地网络 GND"
+  },
+  {
+   "id": "K04",
+   "kind": "locked",
+   "nets": [
+    "N_BOOT"
+   ],
+   "ok": true,
+   "reasons": [],
+   "note": "锁定：除被换器件外成员必须逐一不变"
+  },
+  {
+   "id": "K05",
+   "kind": "locked",
+   "nets": [
+    "N_RST"
+   ],
+   "ok": true,
+   "reasons": [],
+   "note": "锁定：除被换器件外成员必须逐一不变"
+  },
+  {
+   "id": "K06",
+   "kind": "locked",
+   "nets": [
+    "N_SWCLK"
+   ],
+   "ok": true,
+   "reasons": [],
+   "note": "锁定：除被换器件外成员必须逐一不变"
+  },
+  {
+   "id": "K07",
+   "kind": "locked",
+   "nets": [
+    "N_SWDIO"
+   ],
+   "ok": true,
+   "reasons": [],
+   "note": "锁定：除被换器件外成员必须逐一不变"
+  }
+ ]
+}

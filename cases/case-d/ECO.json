@@ -37,6 +37,17 @@
   "new": [],
   "gone": []
  },
+ "constraints": {
+  "ok": true,
+  "total": 10,
+  "violations": [],
+  "kinds": [
+   "crystal",
+   "debug_if",
+   "locked",
+   "rail"
+  ]
+ },
  "peripheral": {
   "before": {
    "spec": {
@@ -170,5 +181,5 @@
   }
  },
  "verdict": "PASS",
- "checked": 2
+ "checked": 3
 }
