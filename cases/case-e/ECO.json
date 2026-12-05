@@ -19,6 +19,7 @@
  },
  "bom": {
   "ok": true,
+  "fails": [],
   "added": [
    "R4",
    "R5"
@@ -46,7 +47,16 @@
     "from": "C9900018929",
     "to": "C9900216560"
    }
-  ]
+  ],
+  "footprint_changed": [
+   {
+    "ref": "J1",
+    "col": "Footprint",
+    "from": "MICRO-USB-SMD_MICRO-21-P2-T3",
+    "to": "USB-C-SMD_GT-USB-7010E"
+   }
+  ],
+  "footprint_allowed": true
  },
  "drc": {
   "ok": true,

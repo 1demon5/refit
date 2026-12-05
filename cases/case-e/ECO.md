@@ -25,6 +25,9 @@
 | J1 | Manufacturer Part | MICRO5P | Type-C-16P |
 | J1 | Supplier Part | C9900018929 | C9900216560 |
 
+封装变化（单独判定：接口换代，允许）：
+  - J1　MICRO-USB-SMD_MICRO-21-P2-T3 → USB-C-SMD_GT-USB-7010E
+
 ## 三、DRC
 
 错误数：0 → **0**　条目数：4 → 2

@@ -127,12 +127,17 @@ def fetch(keywords: list[str]) -> dict:
 
 
 def _any_project() -> str:
-    base = Path(r"C:\Users\Administrator\Documents\LCEDA-Pro\projects")
+    """挑一个可用工程做库查询（不需要特定工程，只要有个打开的工程即可）。"""
+    from src.config import projects_dir
+
+    base = projects_dir()
+    if base is None:
+        raise FileNotFoundError("找不到 EDA 工程目录，请设置环境变量 REFIT_PROJECTS")
     for name in ("REFITCaseA", "BREATH555v10"):
         p = base / name / f"{name}.eprj3"
         if p.exists():
             return str(p)
-    raise FileNotFoundError("找不到可用的 EDA 工程")
+    raise FileNotFoundError(f"在 {base} 下找不到 REFITCaseA 或 BREATH555v10 工程")
 
 
 def compare(a: dict, b: dict) -> dict:

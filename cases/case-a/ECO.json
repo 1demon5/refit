@@ -14,6 +14,7 @@
  },
  "bom": {
   "ok": true,
+  "fails": [],
   "added": [],
   "rows_before": 16,
   "rows_after": 16,
@@ -44,7 +45,9 @@
     "from": "C9900002169",
     "to": "C54176825"
    }
-  ]
+  ],
+  "footprint_changed": [],
+  "footprint_allowed": false
  },
  "drc": {
   "ok": true,

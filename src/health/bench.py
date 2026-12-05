@@ -5,6 +5,8 @@
     - 误报：正常板上出现的 error 级条目（warn 不计，因为正常板上的 INPUT_PROTECTION
             是真实缺失，不是误报；它的存在与数量单独列出）
 
+所有路径以仓库根为基准，不依赖当前工作目录。
+
 用法：
     python -m src.health.bench
     python -m src.health.bench --json-out evidence/health/bench.json
@@ -29,25 +31,28 @@ CLEAN = [
     ("Case B 换主控后（11 器件）", "evidence/health/graph_caseb.json"),
 ]
 
+RATE_TARGET = 90.0      # 检出率下限（%）
+FP_TARGET = 1           # 每块正常板允许的 error 级误报数
+
 
 def run_graph(graph: dict) -> dict:
     rails = infer_rails(list(graph["nets"]))
     return inspect(graph, rails)
 
 
-def main(argv=None) -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--defects", default="evidence/health/defects")
-    ap.add_argument("--json-out", default=None)
-    a = ap.parse_args(argv)
-
-    ddir = Path(a.defects)
+def evaluate(ddir: Path | None = None) -> dict:
+    """跑缺陷集与正常板，返回结构化结果。供 bench CLI 与 src.demo 共用。"""
+    ddir = ddir or (ROOT / "evidence" / "health" / "defects")
     manifest = json.loads((ddir / "manifest.json").read_text(encoding="utf-8"))
 
     rows = []
     hit = 0
     for m in manifest:
-        nl = json.loads(Path(m["file"]).read_text(encoding="utf-8"))
+        # manifest 里记的是相对路径（相对仓库根），不能依赖 cwd
+        f = Path(m["file"])
+        if not f.is_absolute():
+            f = ROOT / f
+        nl = json.loads(f.read_text(encoding="utf-8"))
         try:
             g = build_graph(nl)
         except Exception as e:                      # 注入导致图不合法也记为未检出
@@ -66,51 +71,74 @@ def main(argv=None) -> int:
     total = len(rows)
     rate = hit / total * 100 if total else 0.0
 
-    print(f"注入缺陷集：{total} 个　　检出 {hit} 个　　检出率 {rate:.1f}%")
-    print()
-    print(f"{'ID':<5}{'期望规则':<26}{'器件':<6}{'结果':<6}说明")
-    for r in rows:
-        print(f"{r['id']:<5}{r['expect_rule']:<26}{r['target']:<6}"
-              f"{'✅' if r['detected'] else '❌':<6}{r['got']}")
-
-    print()
-    print("正常板误报（只算 error 级）：")
-    falses = 0
     clean_rows = []
-    for label, path in CLEAN:
-        p = Path(path)
+    falses = 0
+    for label, rel in CLEAN:
+        p = ROOT / rel
         if not p.exists():
-            print(f"  {label:<26} 图不存在，跳过")
+            clean_rows.append({"board": label, "error": None, "warn": None,
+                               "by_rule": {}, "note": "图不存在"})
             continue
         res = run_graph(json.loads(p.read_text(encoding="utf-8")))
         s = res["summary"]
         es = [f for f in res["findings"] if f["severity"] == "error"]
         falses += len(es)
         clean_rows.append({"board": label, "error": s["error"], "warn": s["warn"],
-                           "by_rule": s["by_rule"]})
-        print(f"  {label:<26} error {s['error']}　warn {s['warn']}　{s['by_rule'] or ''}")
-        for f in es:
-            print(f"      ! {f['rule']} {f['ref']} {f['detail']}")
+                           "by_rule": s["by_rule"], "errors": es})
+
+    ok_rate = rate >= RATE_TARGET
+    ok_fp = falses <= FP_TARGET
+    return {
+        "total": total, "hit": hit, "rate": rate, "rows": rows,
+        "clean": [{k: v for k, v in c.items() if k != "errors"} for c in clean_rows],
+        "false_errors": falses,
+        "targets": {"rate_min": RATE_TARGET, "false_positive_max": FP_TARGET},
+        "pass_rate": ok_rate, "pass_fp": ok_fp,
+        "pass": ok_rate and ok_fp,
+    }
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--defects", default=None, help="缺陷集目录（默认 evidence/health/defects）")
+    ap.add_argument("--json-out", default=None)
+    a = ap.parse_args(argv)
+
+    r = evaluate(Path(a.defects) if a.defects else None)
+    rows, total, hit, rate = r["rows"], r["total"], r["hit"], r["rate"]
+
+    print(f"注入缺陷集：{total} 个　　检出 {hit} 个　　检出率 {rate:.1f}%")
+    print()
+    print(f"{'ID':<5}{'期望规则':<26}{'器件':<6}{'结果':<6}说明")
+    for x in rows:
+        print(f"{x['id']:<5}{x['expect_rule']:<26}{x['target']:<6}"
+              f"{'✅' if x['detected'] else '❌':<6}{x['got']}")
+
+    print()
+    print("正常板误报（只算 error 级）：")
+    for c in r["clean"]:
+        if c.get("note"):
+            print(f"  {c['board']:<26} {c['note']}，跳过")
+            continue
+        print(f"  {c['board']:<26} error {c['error']}　warn {c['warn']}　{c['by_rule'] or ''}")
 
     print()
     print("=" * 56)
-    ok_rate = rate >= 90.0
-    ok_fp = falses <= 1
-    print(f"检出率　　 {rate:.1f}%  （目标 ≥90%）　{'PASS' if ok_rate else 'FAIL'}")
-    print(f"误报数　　 {falses} 项 error（目标 ≤1 项/工程）　{'PASS' if ok_fp else 'FAIL'}")
-    print(f"总判定　　 {'PASS' if ok_rate and ok_fp else 'FAIL'}")
+    print(f"检出率　　 {rate:.1f}%  （目标 ≥{RATE_TARGET:.0f}%）　{'PASS' if r['pass_rate'] else 'FAIL'}")
+    print(f"误报数　　 {r['false_errors']} 项 error（目标 ≤{FP_TARGET} 项/工程）　"
+          f"{'PASS' if r['pass_fp'] else 'FAIL'}")
+    print(f"总判定　　 {'PASS' if r['pass'] else 'FAIL'}")
 
     if a.json_out:
-        Path(a.json_out).parent.mkdir(parents=True, exist_ok=True)
-        Path(a.json_out).write_text(json.dumps({
-            "total": total, "hit": hit, "rate": rate,
-            "rows": rows, "clean": clean_rows, "false_errors": falses,
-            "pass": ok_rate and ok_fp,
-        }, ensure_ascii=False, indent=1), encoding="utf-8")
+        out = Path(a.json_out)
+        if not out.is_absolute():
+            out = ROOT / out
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(r, ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"\n已写出 {a.json_out}")
 
-    return 0 if (ok_rate and ok_fp) else 1
+    return 0 if r["pass"] else 1
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())

@@ -20,6 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
+from src.config import project  # noqa: E402
 from src.eda import bridge  # noqa: E402
 
 BODY = r"""
@@ -155,8 +156,8 @@ def main(argv=None) -> int:
     import argparse
 
     ap = argparse.ArgumentParser(description="BOM 导出与前后比对")
-    ap.add_argument("--before", default=r"C:\Users\Administrator\Documents\LCEDA-Pro\projects\REFITCaseA-base\REFITCaseA-base.eprj3")
-    ap.add_argument("--after", default=r"C:\Users\Administrator\Documents\LCEDA-Pro\projects\REFITCaseA\REFITCaseA.eprj3")
+    ap.add_argument("--before", default=None, help="换前工程名或 .eprj3 路径（默认 REFITCaseA-base）")
+    ap.add_argument("--after", default=None, help="换后工程名或 .eprj3 路径（默认 REFITCaseA）")
     ap.add_argument("--offline", action="store_true", help="用仓库内已存 BOM 文本")
     ap.add_argument("--target", default="U3")
     ap.add_argument("--out-dir", default=None, help="证据输出目录，默认 evidence/case-a/bom")
@@ -166,6 +167,10 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
 
     ev = Path(a.out_dir) if a.out_dir else ROOT / "evidence" / "case-a" / "bom"
+    if not a.offline:
+        # 工程名 → 路径；换机器只设 REFIT_PROJECTS，不改代码
+        a.before = a.before or str(project("REFITCaseA-base"))
+        a.after = a.after or str(project("REFITCaseA"))
     if a.offline:
         ta = (ev / "before.csv").read_text(encoding="utf-8")
         tb = (ev / "after.csv").read_text(encoding="utf-8")

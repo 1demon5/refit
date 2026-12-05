@@ -1,0 +1,128 @@
+{
+ "live": true,
+ "sections": [
+  {
+   "title": "环境",
+   "rows": [
+    {
+     "item": "Python",
+     "ok": true,
+     "detail": "3.13.14"
+    },
+    {
+     "item": "依赖 numpy",
+     "ok": true,
+     "detail": "已装"
+    },
+    {
+     "item": "依赖 pillow",
+     "ok": true,
+     "detail": "已装"
+    },
+    {
+     "item": "lceda-pro",
+     "ok": null,
+     "detail": "D:\\eda\\lceda-pro\\lceda-pro.exe（现场项，离线不判）"
+    },
+    {
+     "item": "工程目录",
+     "ok": null,
+     "detail": "C:\\Users\\Administrator\\Documents\\LCEDA-Pro\\projects（现场项，离线不判）"
+    },
+    {
+     "item": "证据文件",
+     "ok": true,
+     "detail": "4/4"
+    }
+   ]
+  },
+  {
+   "title": "五案例 ECO（拓扑/物料/语法/约束/语义）",
+   "rows": [
+    {
+     "item": "case-a  同封装换芯：TP4056 → TP4056(KTP)",
+     "ok": true,
+     "detail": "拓扑√ 物料√ 语法√ 约束√ 语义√　5 项可判"
+    },
+    {
+     "item": "case-b  换主控：CH32V203C8T6 → GD32F30",
+     "ok": true,
+     "detail": "拓扑√ 物料√ 语法√ 约束√ 语义√　5 项可判"
+    },
+    {
+     "item": "case-c  异引脚换主控：CH32V203C8T6 → GD32",
+     "ok": true,
+     "detail": "拓扑√ 物料√ 语法√ 约束√ 语义√　5 项可判"
+    },
+    {
+     "item": "case-e  接口换代：Micro-USB → Type-C（新增",
+     "ok": true,
+     "detail": "拓扑√ 物料√ 语法√ 约束√ 语义√　5 项可判"
+    },
+    {
+     "item": "case-d  外围重算：负载电容 15pF → 5.6pF（晶体 ",
+     "ok": true,
+     "detail": "拓扑√ 物料- 语法- 约束√ 语义√　3 项可判"
+    }
+   ]
+  },
+  {
+   "title": "体检（缺陷检出率 / 误报）",
+   "rows": [
+    {
+     "item": "注入缺陷检出 12/12",
+     "ok": true,
+     "detail": "100.0%（≥90%）"
+    },
+    {
+     "item": "正常板误报 0 项 error",
+     "ok": true,
+     "detail": "（≤1/工程）"
+    }
+   ]
+  },
+  {
+   "title": "约束保全（不可动项逐条校验）",
+   "rows": [
+    {
+     "item": "case-a  账本 3 条",
+     "ok": true,
+     "detail": "违反 0"
+    },
+    {
+     "item": "case-b  账本 7 条",
+     "ok": true,
+     "detail": "违反 0"
+    },
+    {
+     "item": "case-c  账本 7 条",
+     "ok": true,
+     "detail": "违反 0"
+    },
+    {
+     "item": "case-e  账本 2 条",
+     "ok": true,
+     "detail": "违反 0"
+    },
+    {
+     "item": "case-d  账本 10 条",
+     "ok": true,
+     "detail": "违反 0"
+    }
+   ]
+  },
+  {
+   "title": "Case A 换芯自证（现场导出）",
+   "rows": [
+    {
+     "item": "网表逐网络比对",
+     "ok": true,
+     "detail": "零意外差异"
+    }
+   ]
+  }
+ ],
+ "judged": 17,
+ "failed": [],
+ "pass": true
+}

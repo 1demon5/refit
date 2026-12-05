@@ -29,12 +29,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
+from src.config import project
 from src.eda import bridge  # noqa: E402
 from src.ingest.build_graph import build_graph  # noqa: E402
 
-PROJ = Path(r"C:\Users\Administrator\Documents\LCEDA-Pro\projects")
-DEFAULT_BEFORE = PROJ / "BREATH555v10" / "BREATH555v10.eprj3"
-DEFAULT_AFTER = PROJ / "REFITCaseA" / "REFITCaseA.eprj3"
+DEFAULT_BEFORE_NAME = "BREATH555v10"
+DEFAULT_AFTER_NAME = "REFITCaseA"
 EV = ROOT / "evidence" / "case-a"
 TARGET = "U3"
 
@@ -115,10 +115,15 @@ def run(before_netlist: dict, after_netlist: dict) -> tuple[bool, list[str]]:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Case A 换芯不换板 自证")
-    ap.add_argument("--before", default=str(DEFAULT_BEFORE))
-    ap.add_argument("--after", default=str(DEFAULT_AFTER))
+    ap.add_argument("--before", default=None, help="换芯前工程（默认按 DEFAULT_BEFORE_NAME 自动定位）")
+    ap.add_argument("--after", default=None, help="换芯后工程（默认按 DEFAULT_AFTER_NAME 自动定位）")
     ap.add_argument("--offline", action="store_true", help="不连 EDA，用仓库内已存网表")
     a = ap.parse_args(argv)
+
+    # 工程名 → 路径（换机器不用改代码，只设 REFIT_PROJECTS）
+    if not a.offline:
+        a.before = a.before or str(project(DEFAULT_BEFORE_NAME))
+        a.after = a.after or str(project(DEFAULT_AFTER_NAME))
 
     if a.offline:
         nb = json.loads((EV / "netlist_before.raw").read_text(encoding="utf-8"))

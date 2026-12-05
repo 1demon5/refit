@@ -195,23 +195,45 @@ def check_bom(cfg) -> dict:
     _, ia = parse(ta)
     db, da = by_designator(ib), by_designator(ia)
     allow = set(cfg.get("bom_allow_add") or [])
-    changed = []
+    allow_fp = bool(cfg.get("bom_allow_fp"))
+    changed, fp_changed = [], []
     for d in sorted(set(db) & set(da)):
         for col in KEY_COLS:
-            if db[d].get(col, "") != da[d].get(col, ""):
-                if col == "Footprint" and cfg.get("bom_allow_fp") and d == cfg["target"]:
-                    continue
-                changed.append({"ref": d, "col": col,
-                                "from": db[d].get(col, ""), "to": da[d].get(col, "")})
+            if db[d].get(col, "") == da[d].get(col, ""):
+                continue
+            item = {"ref": d, "col": col,
+                    "from": db[d].get(col, ""), "to": da[d].get(col, "")}
+            if col == "Footprint":
+                # 封装变化必须单独判：**换芯的"不换板"就体现在封装一字不改**。
+                # 若混进 changed，只要 ref==target 就放过——那等于换芯换封装也算通过。
+                # （负向测试抓到的真实漏洞：把 U3 封装从 ESOP-8 改成 SOP-8，原实现判 PASS）
+                fp_changed.append(item)
+            else:
+                changed.append(item)
+
     only_b = sorted(set(da) - set(db))
-    ok_bom = (not (set(db) - set(da))                      # 不许丢位号
-              and all(d in allow for d in only_b)          # 新增必须是声明过的
-              and all(c["ref"] == cfg["target"] or c["ref"] in allow for c in changed))
-    return {"ok": ok_bom,
+    fails = []
+    if set(db) - set(da):
+        fails.append(f"位号丢失：{sorted(set(db) - set(da))}")
+    unexpected_add = [d for d in only_b if d not in allow]
+    if unexpected_add:
+        fails.append(f"出现未声明的新位号：{unexpected_add}")
+    off_target = [c["ref"] for c in changed if c["ref"] != cfg["target"] and c["ref"] not in allow]
+    if off_target:
+        fails.append(f"除目标器件与声明新增项外还有字段变化：{sorted(set(off_target))}")
+    if fp_changed and not allow_fp:
+        fails.append("封装发生变化：" + "；".join(
+            f"{c['ref']} {c['from']} → {c['to']}" for c in fp_changed))
+    elif fp_changed and any(c["ref"] != cfg["target"] for c in fp_changed):
+        fails.append("非目标器件封装变化：" + "；".join(
+            f"{c['ref']}" for c in fp_changed if c["ref"] != cfg["target"]))
+    return {"ok": not fails, "fails": fails,
             "added": only_b,
             "rows_before": len(ib), "rows_after": len(ia),
             "refs_before": len(db), "refs_after": len(da),
-            "changed": changed}
+            "changed": changed,
+            "footprint_changed": fp_changed,
+            "footprint_allowed": allow_fp}
 
 
 def check_drc(cfg) -> dict:
@@ -395,6 +417,17 @@ def to_md(res: dict) -> str:
         L += ["", H("物料变更"), "", "| 位号 | 字段 | 换前 | 换后 |", "|---|---|---|---|"]
         for c in bo["changed"]:
             L.append(f"| {c['ref']} | {c['col']} | {c['from'] or '（空）'} | {c['to'] or '（空）'} |")
+        if bo.get("footprint_changed"):
+            L.append("")
+            verdict = "接口换代，允许" if bo.get("footprint_allowed") else "**不允许（换芯必须封装不变）**"
+            L.append("封装变化（单独判定：" + verdict + "）：")
+            for c in bo["footprint_changed"]:
+                L.append(f"  - {c['ref']}　{c['from']} → {c['to']}")
+        if bo.get("fails"):
+            L.append("")
+            L.append("物料判定失败原因：")
+            for f in bo["fails"]:
+                L.append(f"  - {f}")
 
     if d["ok"] is not None:
         L += ["", H("DRC"), ""]

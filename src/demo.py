@@ -1,0 +1,177 @@
+"""一条命令跑完 Refit 的全部可验证项。
+
+    python -m src.demo            # 离线全套（读仓库内已存证据，不连 EDA，约 10 秒）
+    python -m src.demo --live     # 追加现场项（连 EDA 客户端重新导出网表，慢）
+
+离线模式验证的是**判定逻辑本身**：给定仓库里已存的原始数据，
+所有判据是否都得出正确结论。评委拿到仓库就能跑，不需要 EDA 环境。
+
+现场模式额外验证**数据管道**：从运行中的客户端重新导出网表，与存证比对。
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from src import config  # noqa: E402
+from src.constraints.ledger import check as ledger_check  # noqa: E402
+from src.health.bench import evaluate as health_bench  # noqa: E402
+from src.ingest.build_graph import build_graph  # noqa: E402
+from src.report.eco import CASES, build as eco_build  # noqa: E402
+from src.verify import case_a  # noqa: E402
+
+
+def _load(rel: str) -> dict:
+    p = Path(rel)
+    if not p.is_absolute():
+        p = ROOT / p
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def _as_graph(raw: dict) -> dict:
+    """既接受原始网表，也接受已建好的 design.graph.json。"""
+    return raw if {"nets", "components", "pins"} <= set(raw) else build_graph(raw)
+
+
+class Section:
+    def __init__(self, title: str):
+        self.title = title
+        self.rows: list[tuple[str, bool | None, str]] = []
+
+    def add(self, name: str, ok: bool | None, detail: str = ""):
+        self.rows.append((name, ok, detail))
+
+    @property
+    def failed(self) -> list[str]:
+        return [n for n, ok, _ in self.rows if ok is False]
+
+    @property
+    def all_ok(self) -> bool:
+        return not self.failed
+
+
+def sec_env() -> Section:
+    s = Section("环境")
+    h = config.health()
+    for c in h["checks"]:
+        # 离线自检不要求 EDA 与工程目录存在
+        critical = c["item"] not in ("lceda-pro", "工程目录")
+        s.add(c["item"], c["ok"] if critical else None,
+              c["value"] + ("（现场项，离线不判）" if not critical else ""))
+    return s
+
+
+def sec_eco() -> Section:
+    s = Section("五案例 ECO（拓扑/物料/语法/约束/语义）")
+    for c in CASES:
+        r = eco_build(c)
+        parts = []
+        for k, label in (("topology", "拓扑"), ("bom", "物料"), ("drc", "语法"),
+                         ("constraints", "约束"), ("health", "语义")):
+            ok = r[k]["ok"]
+            parts.append(f"{label}{'√' if ok else ('×' if ok is False else '-')}")
+        s.add(f"{c}  {r['label'].split('｜')[-1][:26]}", r["verdict"] == "PASS",
+              f"{' '.join(parts)}　{r['checked']} 项可判")
+    return s
+
+
+def sec_health() -> Section:
+    s = Section("体检（缺陷检出率 / 误报）")
+    r = health_bench()
+    s.add(f"注入缺陷检出 {r['hit']}/{r['total']}", r["pass_rate"], f"{r['rate']:.1f}%（≥90%）")
+    s.add(f"正常板误报 {r['false_errors']} 项 error", r["pass_fp"], "（≤1/工程）")
+    return s
+
+
+def sec_constraints() -> Section:
+    s = Section("约束保全（不可动项逐条校验）")
+    for c in CASES:
+        cfg = CASES[c]
+        led_rel, g_rel = cfg.get("ledger"), cfg.get("after_graph")
+        if not led_rel or not g_rel:
+            continue
+        led = _load(led_rel)
+        g = _as_graph(_load(g_rel))
+        r = ledger_check(led, g, cfg["target"])
+        s.add(f"{c}  账本 {r['total']} 条", r["ok"],
+              "违反 0" if r["ok"] else f"违反 {len(r['violations'])}")
+    return s
+
+
+def sec_case_a(live: bool) -> Section:
+    s = Section("Case A 换芯自证（" + ("现场导出" if live else "仓库存证") + "）")
+    if live:
+        try:
+            nb = case_a.fetch_netlist(config.project(case_a.DEFAULT_BEFORE_NAME))
+            na = case_a.fetch_netlist(config.project(case_a.DEFAULT_AFTER_NAME))
+        except Exception as e:
+            s.add("现场导出网表", False, f"{type(e).__name__}: {str(e)[:80]}")
+            return s
+    else:
+        ev = ROOT / "evidence" / "case-a"
+        nb = _load(str(ev / "netlist_before.raw"))
+        na = _load(str(ev / "netlist_live.raw"))
+    ok, fails, _report = case_a.run(nb, na)
+    s.add("网表逐网络比对", ok, "零意外差异" if ok else "; ".join(fails[:3]))
+    return s
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="Refit 全量自检")
+    ap.add_argument("--live", action="store_true", help="追加现场项（需运行中的 EDA 客户端）")
+    ap.add_argument("--json-out", default=None)
+    a = ap.parse_args(argv)
+
+    t0 = time.time()
+    sections = [sec_env(), sec_eco(), sec_health(), sec_constraints(), sec_case_a(a.live)]
+
+    print("=" * 68)
+    print("Refit 全量自检" + ("（含现场项）" if a.live else "（离线）"))
+    print("=" * 68)
+    for sec in sections:
+        print(f"\n【{sec.title}】")
+        w = max(len(n) for n, _, _ in sec.rows) + 2 if sec.rows else 10
+        for name, ok, detail in sec.rows:
+            mark = {True: "PASS", False: "FAIL", None: " -- "}[ok]
+            print(f"  [{mark}] {name.ljust(w)} {detail}")
+
+    total = sum(len(s.rows) for s in sections)
+    judged = sum(1 for s in sections for _, ok, _ in s.rows if ok is not None)
+    failed = [f"{s.title} / {n}" for s in sections for n in s.failed]
+
+    print("\n" + "=" * 68)
+    print(f"判项 {judged}（未判 {total - judged}）　失败 {len(failed)}　耗时 {time.time() - t0:.1f}s")
+    if failed:
+        for f in failed:
+            print(f"  × {f}")
+        print("总判定　FAIL")
+    else:
+        print("总判定　PASS")
+
+    if a.json_out:
+        out = Path(a.json_out)
+        if not out.is_absolute():
+            out = ROOT / out
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps({
+            "live": a.live,
+            "sections": [{"title": s.title,
+                          "rows": [{"item": n, "ok": ok, "detail": d} for n, ok, d in s.rows]}
+                         for s in sections],
+            "judged": judged, "failed": failed,
+            "pass": not failed,
+        }, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"已写出 {a.json_out}")
+
+    return 0 if not failed else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

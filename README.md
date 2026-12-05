@@ -80,18 +80,77 @@ refit/
 
 ## 快速开始
 
-> 开发中。W2 完成后本节将补齐安装步骤、运行命令与各案例预期结果。
+**核心模块只用 Python 标准库，跑离线自检不需要安装任何依赖。**
 
-当前已验证的环境：
+### 第一步 · 一条命令跑完全部可验证项
 
 ```bash
-# 1. 安装嘉立创EDA 专业版客户端（必须客户端，浏览器版无 CLI）
-# 2. 确认 CLI 与编辑器桥接
-lceda-pro doctor        # 期望 ok:true, connected:true, versionMatch:true
-lceda-pro mode query    # 半离线模式：HALF_OFFLINE
+git clone https://github.com/1demon5/refit && cd refit
+python -m src.demo
 ```
 
-实测环境：`lceda-pro 4.1.126` / Windows / 半离线模式。
+期望输出（约 10 秒）：
+
+```
+【环境】            Python 3.13 / pillow 已装 / 证据文件 4/4
+【五案例 ECO】      case-a PASS · case-b PASS · case-c PASS · case-e PASS · case-d PASS
+【体检】            注入缺陷检出 12/12（100%）；正常板误报 0 项 error
+【约束保全】        五案例违反均为 0
+【Case A 换芯自证】  零意外差异
+
+判项 17（未判 2）　失败 0
+总判定　PASS
+```
+
+> 离线模式读的是仓库内已存的原始数据（`evidence/`），验证的是**判定逻辑本身**。
+> 评委拿到仓库就能跑，不需要 EDA 环境。
+
+### 第二步 · 环境体检（可选，为现场模式准备）
+
+```bash
+python -m src.config
+```
+
+```
+  [OK  ] Python      3.13.14
+  [OK  ] lceda-pro   D://eda//lceda-pro//lceda-pro.exe
+  [OK  ] 工程目录      ...\Documents\LCEDA-Pro\projects
+```
+
+缺哪项它会直接给出要设的环境变量：
+
+```bash
+set REFIT_PROJECTS=C://Users//<你>//Documents//LCEDA-Pro//projects
+set REFIT_EDA_EXE=D://eda//lceda-pro//lceda-pro.exe
+```
+
+### 第三步 · 现场模式（需要运行中的 EDA 客户端）
+
+```bash
+# 先装嘉立创EDA 专业版客户端（必须客户端，浏览器版无 CLI），确认桥接：
+lceda-pro doctor        # 期望 ok:true, connected:true, versionMatch:true
+
+# 然后追加现场项：从客户端重新导出网表，与仓库存证比对
+python -m src.demo --live
+```
+
+实测环境：`lceda-pro 4.1.126` / Windows / 半离线模式（`HALF_OFFLINE`）／耗时 20 秒。
+
+### 单模块用法
+
+```bash
+python -m src.verify.case_a            # Case A 自证（网表逐网络比对）
+python -m src.verify.bom               # BOM 位号级比对
+python -m src.verify.drc <工程.eprj3>   # 分页 DRC + 去重 + 错误/警告分类
+python -m src.decide.pinmap            # 两颗料的引脚功能比对（48 脚）
+python -m src.decide.peripheral --graph <图.json> --spec '{"crystal":{"cl_pf":8}}'
+python -m src.health.inspect --graph <图.json>   # 电气裕量体检
+python -m src.constraints.ledger build --graph <图.json> --out <账本.json>
+python -m src.report.eco --all         # 重算五个案例的 ECO 变更单
+```
+
+完整复现步骤与预期结果见 [`docs/reproduce.md`](docs/reproduce.md)。
+
 
 ---
 

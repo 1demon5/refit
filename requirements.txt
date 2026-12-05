@@ -1,0 +1,4 @@
+# 核心模块（src/）只用 Python 标准库，跑自检不需要装任何东西。
+# 下面这个只有生成「换芯前后对比图」时才用到（tools/make_casea_figure.py）。
+
+pillow>=10.0

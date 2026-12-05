@@ -19,10 +19,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from src.config import project  # noqa: E402
 from src.eda import bridge  # noqa: E402
 
-PROJECTS = Path(r"C:\Users\Administrator\Documents\LCEDA-Pro\projects")
-DEFAULT_PROJECT = PROJECTS / "BREATH555v10" / "BREATH555v10.eprj3"
+DEFAULT_PROJECT_NAME = "BREATH555v10"
 
 
 def target_signature(graph: dict, designator: str) -> dict:
@@ -48,7 +48,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="同封装替代料匹配")
     ap.add_argument("--graph", default="evidence/w1/design.graph.json")
     ap.add_argument("--designator", required=True)
-    ap.add_argument("--project", default=str(DEFAULT_PROJECT))
+    ap.add_argument("--project", default=DEFAULT_PROJECT_NAME,
+                    help="工程名（如 REFITCaseA）或 .eprj3 完整路径")
     ap.add_argument("--limit", type=int, default=10)
     ap.add_argument("--session", default="", help="复用已有 sessionId，不传则自动打开工程")
     args = ap.parse_args(argv)
@@ -60,7 +61,9 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  封装 {sig['footprint']}")
     print(f"  引脚 {len(sig['pins'])} 个：" + " ".join(f"{p['number']}:{p['name']}" for p in sig["pins"]))
 
-    session = args.session or bridge.open_project(args.project)
+    proj_path = Path(args.project) if str(args.project).lower().endswith(".eprj3") \
+        else project(args.project)
+    session = args.session or bridge.open_project(str(proj_path))
     own = not args.session
     try:
         js = Path(__file__).with_name("match_parts.js").read_text(encoding="utf-8")

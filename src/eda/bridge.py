@@ -14,15 +14,12 @@
 from __future__ import annotations
 
 import json
-import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 
-DEFAULT_EXE_CANDIDATES = [
-    r"D:\eda\lceda-pro\lceda-pro.exe",
-    r"C:\Program Files\lceda-pro\lceda-pro.exe",
-]
+# 可执行文件探测统一交给 src/config.py —— 全仓库仅此一处机器相关路径。
+# 换机器只设 REFIT_EDA_EXE，不改代码。
 
 # 已验证可用的 JS 原语。业务脚本只需拼接自己的逻辑。
 PRELUDE = r"""
@@ -138,12 +135,14 @@ const __EDA__ = (() => {
 def _resolve_exe(exe: str | None) -> str:
     if exe:
         return exe
-    for cand in DEFAULT_EXE_CANDIDATES:
-        if Path(cand).exists():
-            return cand
-    found = shutil.which("lceda-pro") or shutil.which("easyeda-pro")
+    from src.config import eda_exe
+
+    found = eda_exe()
     if not found:
-        raise FileNotFoundError("找不到 lceda-pro 可执行文件，请用 exe= 指定路径")
+        raise FileNotFoundError(
+            "找不到 lceda-pro 可执行文件。请设环境变量 REFIT_EDA_EXE，"
+            r"例如 set REFIT_EDA_EXE=D:\eda\lceda-pro\lceda-pro.exe"
+        )
     return found
 
 
