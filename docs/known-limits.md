@@ -40,7 +40,10 @@
 
 | 6 | `sch_ManufactureData.getBomFile({fileName,fileType})` | 不报错，返回 9 字节、内容 `"undefined"`、名为 `[object Object].xlsx` 的**假文件** | 该接口是**位置参数**：`getBomFile('bom','csv')`；且必须校验 `size` 与文本内容 |
 
+| 7 | `sch_SourcePrimitiveComponent.add` 后**立刻** `sch_SourcePin.getGeometry` | 坐标可能未稳定，据此画的线落到错位置；`connectPin` 仍返回 `ok`，但落盘后引脚悬空 | 先 `waitForPersistReady`，**重读一次引脚几何**再连线；必要时重画 |
+
 **结论**：`API 说成功` → `内存有` → `磁盘有` 是三件独立的事，必须三角验证（返回值 / 回读 / 文件体积与时间戳）。
+**共同根因都是「异步结构没就绪就取了数据」**——写操作后一律「等就绪 → 重读 → 校验」。
 
 ## 三、截图与取景（4.1.126 实测，均为不稳定接口）
 

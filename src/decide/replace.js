@@ -51,8 +51,20 @@ for (const [dx, dy] of OFFS) {
 }
 if (!placedPins) throw new Error('找不到无碰撞的放置位置（新器件引脚与现有器件冲突）');
 out.offset = usedOff;
-const newPins = placedPins;
-out.steps.push('new pins: ' + newPins.length + '@offset ' + usedOff.join(','));
+out.steps.push('placed @offset ' + usedOff.join(','));
+
+// 等落盘后【重新读一次引脚几何】再连线。
+// 实测坑：刚 add 完立刻读 getGeometry，坐标可能还没稳定，线会画到错位置，
+// 落盘后表现为"引脚悬空"——而 connectPin 依然返回 ok（第 9 个假成功）。
+await __EDA__.persist(projectId);
+let newPins = await __EDA__.pinsOf(ctx, A.designator);
+const moved = newPins.filter(p => {
+  const q = placedPins.find(x => String(x.pinNumber) === String(p.pinNumber));
+  return !q || q.x !== p.x || q.y !== p.y;
+});
+if (!newPins.length) throw new Error('放置后读不到引脚几何');
+out.steps.push('pin geometry re-read: ' + newPins.length + '，位置有变化 ' + moved.length);
+out.pinsMoved = moved.length;
 
 // 3) 按「原网络的引脚号」逐脚重连 —— 引脚号对不上就记冲突，不猜
 const byNumber = {};
