@@ -58,15 +58,23 @@ refit/
 
 ## 测试案例
 
-| 案例 | 内容 | 状态 |
-|---|---|---|
-| **A** 同封装换芯 | 换同封装 LDO：BOM 变、网表零差异、DRC=0 | ✅ 已过（`cases/case-a/`） |
-| **B** 主控换型 | CH32V203 → GD32F303：48 脚同名映射、网表零差异、封装不同则拒绝 | ✅ 同封装场景已过（`cases/case-b/`） |
-| **C** 异引脚换主控 | CH32V203 → GD32E230（35/36 脚为 GPIO）：电源脚重分配，计划外差异 0 | ✅ 已过（`cases/case-c/`） |
-| **E** 接口换代 | Micro-USB → Type-C：16 脚连接器 + 新增 2 颗 5.1k CC 下拉，未声明变化 0 | 🟨 原理图侧已过（`docs/case-e.md`），PCB 开孔未做 |
-| **D** 外围重算 | 晶体 CL 变化 → 负载电容 15pF→5.6pF，真换料落地、网表零差异 | ✅ 已过（`docs/peripheral.md`） |
+| 案例 | 改版形态 | 结论 | 证据 |
+|---|---|---|---|
+| **A** 同封装换芯 | `TP4056` → `TP4056(KTP)`，封装不变 | ✅ PASS（5 项判据） | `cases/case-a/ECO.md` |
+| **B** 同封装换主控 | `CH32V203C8T6` → `GD32F303CCT6`，48/48 脚同名映射 | ✅ PASS（5 项） | `cases/case-b/ECO.md` |
+| **C** 异引脚换主控 | `CH32V203C8T6` → `GD32E230C8T6`，目标 35/36 脚是 GPIO → V33 5→4、GND 4→3 | ✅ PASS（5 项） | `cases/case-c/ECO.md` |
+| **D** 外围重算 | 晶体 CL 8pF → 负载电容 `15pF → 5.6pF`，真换料落地 | ✅ PASS（3 项，BOM/DRC 未采集已标注） | `cases/case-d/ECO.md` |
+| **E** 接口换代 | `Micro-USB` → `Type-C-16P`，新增 2 颗 5.1k CC 下拉、2 个网络 | ✅ PASS（5 项）· 原理图侧 | `cases/case-e/ECO.md` |
 
-> 每个案例目录内含 `input/`、`expected/`、`run.sh`，可按 README 复现。
+> 每个案例目录含 `VERIFY.md`（怎么做、怎么判）与 `ECO.md`（五类证据合一）。
+> 证据原始文件在 `evidence/case-*/`，已入库，可直接打开核对。
+
+---
+
+## 当前进度
+
+验收表见 [`ACCEPTANCE.md`](ACCEPTANCE.md)：**6 项通过（A1/A2/A4/A5/A10/A11）、2 项部分（A3/A8）、4 项未做（A6/A7/A9/A12）**。
+每日进展见 [`docs/DAILY-2026-12-05.md`](docs/DAILY-2026-12-05.md)。
 
 ---
 
