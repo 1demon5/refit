@@ -1,0 +1,9 @@
+const pid = (await eda.dmt_Project.getCurrentProjectInfo()).uuid;
+const sInfos = await eda.dmt_Schematic.getAllSchematicsInfo();
+const identity = { projectId: pid, schematicName: sInfos[0].name, pageName: sInfos[0].page[0].name };
+const g = await eda.sch_SourcePrimitiveComponent.get({ ...identity, designator: 'U3' });
+const c = g && g.ok ? g.value : g;
+const c0 = Array.isArray(c) ? c[0] : c;
+const geo = await eda.sch_SourcePin.getGeometry({ ...identity, primitiveId: c0.primitiveId });
+const pins = (Array.isArray(geo) ? geo : (geo && geo.ok ? geo.value : [])) || [];
+return { primId: c0.primitiveId, pins: pins.map(p => `${p.pinNumber}:${p.pinName}@${p.x},${p.y}:${p.side}`) };
