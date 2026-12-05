@@ -42,9 +42,18 @@ const __EDA__ = (() => {
       await new Promise(r => setTimeout(r, 1000));
     }
     if (!info || !info.uuid) throw new Error('会话中没有打开的工程');
-    const sInfos = await eda.dmt_Schematic.getAllSchematicsInfo();
-    const arr = Array.isArray(sInfos) ? sInfos : (sInfos && sInfos.value) || [];
-    if (!arr.length) throw new Error('工程内没有原理图');
+    // 工程树是异步建起来的：刚 open 完 getAllSchematicsInfo 可能还是空，必须轮询
+    let arr = [];
+    for (let i = 0; i < 30; i++) {
+      try {
+        const sInfos = await eda.dmt_Schematic.getAllSchematicsInfo();
+        arr = Array.isArray(sInfos) ? sInfos : (sInfos && sInfos.value) || [];
+      } catch (e) { arr = []; }
+      if (arr.length && arr[0].page && arr[0].page.length) break;
+      await new Promise(r => setTimeout(r, 1000));
+    }
+    if (!arr.length) throw new Error('工程内没有原理图（轮询 30s 仍为空）');
+    if (!arr[0].page || !arr[0].page.length) throw new Error('原理图内没有图页（轮询 30s 仍为空）');
     const sch = arr[0];
     const pages = (sch.page || []).map(p => p.name);
     if (!pages.length) throw new Error('原理图内没有图页');
@@ -98,8 +107,22 @@ const __EDA__ = (() => {
   }
 
   async function exportNetlist() {
-    const sInfos = await eda.dmt_Schematic.getAllSchematicsInfo();
-    const arr = Array.isArray(sInfos) ? sInfos : (sInfos && sInfos.value) || [];
+    // 复用 context()（内含工程树轮询），避免刚 open 完拿到空列表
+    let info = null;
+    for (let i = 0; i < 30; i++) {
+      try { info = await eda.dmt_Project.getCurrentProjectInfo(); } catch (e) {}
+      if (info && info.uuid) break;
+      await new Promise(r => setTimeout(r, 1000));
+    }
+    let arr = [];
+    for (let i = 0; i < 30; i++) {
+      const r = await eda.dmt_Schematic.getAllSchematicsInfo();
+      arr = Array.isArray(r) ? r : (r && r.value) || [];
+      if (arr.length && arr[0].page && arr[0].page.length) break;
+      await new Promise(r => setTimeout(r, 1000));
+    }
+    if (!arr.length || !arr[0].page || !arr[0].page.length) throw new Error('原理图或图页未就绪，无法导出网表');
+    await eda.dmt_Project.waitForReady(undefined, 30000).catch(() => {});
     const pg = arr[0].page[0];
     await eda.dmt_EditorControl.openDocument(pg.uuid);
     await eda.dmt_EditorControl.waitForDocumentReady(pg.uuid, 30000);
