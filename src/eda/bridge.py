@@ -46,9 +46,28 @@ const __EDA__ = (() => {
     const arr = Array.isArray(sInfos) ? sInfos : (sInfos && sInfos.value) || [];
     if (!arr.length) throw new Error('工程内没有原理图');
     const sch = arr[0];
-    const pg = sch.page && sch.page[0];
-    if (!pg) throw new Error('原理图内没有图页');
-    return { projectId: info.uuid, schematicName: sch.name, pageName: pg.name, ctx: identityOf({ projectId: info.uuid, schematicName: sch.name, pageName: pg.name }) };
+    const pages = (sch.page || []).map(p => p.name);
+    if (!pages.length) throw new Error('原理图内没有图页');
+    return {
+      projectId: info.uuid, schematicName: sch.name, pages,
+      pageName: pages[0],
+      ctx: identityOf({ projectId: info.uuid, schematicName: sch.name, pageName: pages[0] }),
+      ctxOf(pageName) { return identityOf({ projectId: info.uuid, schematicName: sch.name, pageName }); }
+    };
+  }
+
+  // 定位器件实际所在图页（图页顺序可能被重排，不能假设首页）
+  async function locate(ctxInfo, designator) {
+    for (const pg of ctxInfo.pages) {
+      const c = ctxInfo.ctxOf(pg);
+      try {
+        const g = await eda.sch_SourcePrimitiveComponent.get({ ...c, designator });
+        const v = g && g.ok ? g.value : g;
+        const v0 = Array.isArray(v) ? v[0] : v;
+        if (v0 && v0.primitiveId) return { ctx: c, pageName: pg, comp: v0 };
+      } catch (e) {}
+    }
+    return null;
   }
 
   // 取器件引脚（含连接点坐标与 side）
@@ -88,7 +107,7 @@ const __EDA__ = (() => {
     return nl || '';
   }
 
-  return { out, context, pinsOf, connectPin, persist, exportNetlist };
+  return { out, context, locate, pinsOf, connectPin, persist, exportNetlist };
 })();
 """
 
