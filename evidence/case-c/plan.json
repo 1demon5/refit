@@ -1,0 +1,183 @@
+{
+ "mcu": "U1",
+ "source": "CH32V203C8T6",
+ "target": "GD32E230C8T6",
+ "target_footprint": "LQFP-48_L7.0-W7.0-P0.50-LS9.0-BL",
+ "footprint_same": true,
+ "plan": {
+  "V33": [
+   {
+    "number": "1",
+    "name": "VDD",
+    "net": "V33"
+   },
+   {
+    "number": "9",
+    "name": "VDDA",
+    "net": "V33"
+   },
+   {
+    "number": "24",
+    "name": "VDD",
+    "net": "V33"
+   },
+   {
+    "number": "48",
+    "name": "VDD",
+    "net": "V33"
+   }
+  ],
+  "N_RST": [
+   {
+    "number": "7",
+    "name": "NRST",
+    "net": "N_RST"
+   }
+  ],
+  "GND": [
+   {
+    "number": "8",
+    "name": "VSSA",
+    "net": "GND"
+   },
+   {
+    "number": "23",
+    "name": "VSS",
+    "net": "GND"
+   },
+   {
+    "number": "47",
+    "name": "VSS",
+    "net": "GND"
+   }
+  ],
+  "N_LED": [
+   {
+    "number": "10",
+    "name": "PA0",
+    "net": "N_LED"
+   }
+  ],
+  "N_SWDIO": [
+   {
+    "number": "34",
+    "name": "PA13",
+    "net": "N_SWDIO"
+   }
+  ],
+  "N_SWCLK": [
+   {
+    "number": "37",
+    "name": "PA14",
+    "net": "N_SWCLK"
+   }
+  ],
+  "N_BOOT": [
+   {
+    "number": "44",
+    "name": "BOOT0",
+    "net": "N_BOOT"
+   }
+  ]
+ },
+ "eco": [
+  {
+   "net": "V33",
+   "action": "reallocate_power",
+   "from": [
+    "1(VBAT)",
+    "9(VDDA)",
+    "24(VDD_VIO_1)",
+    "36(VDD_2)",
+    "48(VDD_VIO_3)"
+   ],
+   "to": [
+    "1(VDD)",
+    "9(VDDA)",
+    "24(VDD)",
+    "48(VDD)"
+   ],
+   "note": "按目标电源脚重新分配（源为 VBAT/VDDA/VDD_2/VDD_VIO_1/VDD_VIO_3）"
+  },
+  {
+   "net": "N_RST",
+   "action": "keep",
+   "from": "7(NRST)",
+   "to": "7(NRST)",
+   "note": "同信号同脚号"
+  },
+  {
+   "net": "GND",
+   "action": "reallocate_power",
+   "from": [
+    "8(VSSA)",
+    "23(VSS_1)",
+    "35(VSS_2)",
+    "47(VSS_3)"
+   ],
+   "to": [
+    "8(VSSA)",
+    "23(VSS)",
+    "47(VSS)"
+   ],
+   "note": "按目标电源脚重新分配（源为 VSSA/VSS_1/VSS_2/VSS_3）"
+  },
+  {
+   "net": "N_LED",
+   "action": "keep",
+   "from": "10(PA0/WKUP/ADC0)",
+   "to": "10(PA0)",
+   "note": "同信号同脚号"
+  },
+  {
+   "net": "N_SWDIO",
+   "action": "keep",
+   "from": "34(PA13/SWDIO)",
+   "to": "34(PA13)",
+   "note": "同信号同脚号"
+  },
+  {
+   "net": "N_SWCLK",
+   "action": "keep",
+   "from": "37(PA14/SWCLK)",
+   "to": "37(PA14)",
+   "note": "同信号同脚号"
+  },
+  {
+   "net": "N_BOOT",
+   "action": "keep",
+   "from": "44(BOOT0)",
+   "to": "44(BOOT0)",
+   "note": "同信号同脚号"
+  }
+ ],
+ "dropped": [
+  {
+   "net": "V33",
+   "pin": "36",
+   "name": "VDD_2",
+   "targetThatPin": "PF7",
+   "why": "目标该脚位不是电源脚，连接撤销后由其它电源脚承接"
+  },
+  {
+   "net": "GND",
+   "pin": "35",
+   "name": "VSS_2",
+   "targetThatPin": "PF6",
+   "why": "目标该脚位不是电源脚，连接撤销后由其它电源脚承接"
+  }
+ ],
+ "conflicts": [],
+ "peripheral": {
+  "target_vdd_pins": [
+   "1",
+   "9",
+   "24",
+   "48"
+  ],
+  "decoupling_needed": 4,
+  "decoupling_present": 4,
+  "verdict": "足够"
+ },
+ "refused": false
+}

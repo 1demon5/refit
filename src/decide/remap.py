@@ -1,0 +1,209 @@
+"""异引脚重映射：目标器件脚位与源器件不一致时，重新计算「每个网络该接目标哪些脚」。
+
+与 pinmap.py 的分工：
+    pinmap  回答「两个型号能不能换」——逐脚比对，给出 CONFLICT / REFUSE
+    remap   回答「换了以后线怎么走」——产出 net → [目标脚号] 的计划，可直接喂给 replace.js
+
+两条分配规则（刻意不同）：
+
+    电源网（VDD 家族 / VSS 家族）
+        不看源脚号，直接连到目标**全部**同角色电源脚。
+        理由：电源脚是冗余的，位置本来就因厂家而异；按源脚号硬搬会把 VDD 接到目标的 GPIO 上。
+
+    信号网（NRST / PAx / BOOT0 …）
+        按主信号名匹配目标脚号。匹配不上就是硬冲突，拒绝执行。
+
+输出：plan.json（net → 目标脚号列表）+ ECO 列表（新增/移除/保持）+ 冲突。
+
+用法：
+    python -m src.decide.remap --graph evidence/health/graph_caseb_before.json \
+        --mcu U1 --source CH32V203C8T6 --target GD32E230C8T6 \
+        --mcu-json evidence/case-b/mcus.json --out evidence/case-c/plan.json
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from src.decide.pinmap import canon  # noqa: E402
+from src.health.inspect import infer_rails, is_gnd  # noqa: E402
+
+VDD_FAMILY = ("VDD", "VDDA", "VDDIO", "IOVDD")
+VSS_FAMILY = ("VSS", "VSSA")
+
+
+def role_of(name: str) -> str:
+    m, kind = canon(name)
+    if kind != "power":
+        return "signal"
+    if m in VSS_FAMILY:
+        return "vss"
+    if m in VDD_FAMILY or m == "VBAT":
+        return "vdd"
+    return "signal"
+
+
+def target_pins_by_role(pins: list[dict]) -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {"vdd": [], "vss": []}
+
+    def num(p):
+        return int(p["n"]) if str(p["n"]).isdigit() else 9999
+
+    for p in sorted(pins, key=num):
+        r = role_of(p["name"])
+        if r in out:
+            out[r].append((p["n"], p["name"]))
+    return out
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="异引脚重映射计划")
+    ap.add_argument("--graph", required=True)
+    ap.add_argument("--mcu", default="U1")
+    ap.add_argument("--source", required=True)
+    ap.add_argument("--target", required=True)
+    ap.add_argument("--mcu-json", required=True, help="型号→引脚表 的 JSON（含 name/pins）")
+    ap.add_argument("--out", default=None)
+    a = ap.parse_args(argv)
+
+    graph = json.loads(Path(a.graph).read_text(encoding="utf-8"))
+    mcus = json.loads(Path(a.mcu_json).read_text(encoding="utf-8"))
+    src = mcus[a.source]
+    tgt = mcus[a.target]
+    tgt_pins = tgt["pins"]
+    tgt_by_role = target_pins_by_role(tgt_pins)
+
+    # 目标脚号 → 主信号
+    tgt_sig: dict[str, str] = {}
+    tgt_name: dict[str, str] = {}
+    for p in tgt_pins:
+        m, _ = canon(p["name"])
+        tgt_sig.setdefault(m, p["n"])
+        tgt_name[p["n"]] = p["name"]
+
+    # 源器件：每个网络的引脚
+    mcu_pins = [p for p in graph["pins"].values() if p["designator"] == a.mcu]
+    nets: dict[str, list[dict]] = {}
+    for p in mcu_pins:
+        if p.get("net"):
+            nets.setdefault(p["net"], []).append(p)
+
+    plan: dict[str, list[dict]] = {}
+    conflicts: list[dict] = []
+    eco: list[dict] = []
+
+    # 判定每个网络属于电源网还是信号网：看源引脚的角色
+    for net, pins in nets.items():
+        roles = {role_of(p["pinName"]) for p in pins}
+        if roles == {"vdd"} or roles == {"vss"}:
+            role = roles.pop()
+            tps = tgt_by_role[role]
+            if not tps:
+                conflicts.append({"net": net, "reason": f"目标没有 {role.upper()} 脚"})
+                continue
+            plan[net] = [{"number": n, "name": nm, "net": net} for n, nm in tps]
+            src_roles = sorted({p["pinName"] for p in pins})
+            eco.append({"net": net, "action": "reallocate_power",
+                        "from": [f"{p['pinNumber']}({p['pinName']})" for p in pins],
+                        "to": [f"{n}({nm})" for n, nm in tps],
+                        "note": f"按目标电源脚重新分配（源为 {'/'.join(src_roles)}）"})
+        else:
+            for p in pins:
+                m, _ = canon(p["pinName"])
+                tn = tgt_sig.get(m)
+                if tn is None:
+                    conflicts.append({"net": net, "pin": p["pinNumber"],
+                                      "signal": m, "reason": f"目标无同信号脚（源 {p['pinName']}）"})
+                    continue
+                plan.setdefault(net, []).append({"number": tn, "name": tgt_name[tn], "net": net})
+                if tn != p["pinNumber"]:
+                    eco.append({"net": net, "action": "move",
+                                "from": f"{p['pinNumber']}({p['pinName']})",
+                                "to": f"{tn}({tgt_name[tn]})", "note": "同信号不同脚号"})
+                else:
+                    eco.append({"net": net, "action": "keep",
+                                "from": f"{p['pinNumber']}({p['pinName']})",
+                                "to": f"{tn}({tgt_name[tn]})", "note": "同信号同脚号"})
+
+    # 掉队的源电源脚：目标在那些脚上是 GPIO，连接必须撤掉
+    dropped = []
+    for net, pins in nets.items():
+        for p in pins:
+            if role_of(p["pinName"]) in ("vdd", "vss"):
+                if p["pinNumber"] not in [x["number"] for x in plan.get(net, [])]:
+                    dropped.append({"net": net, "pin": p["pinNumber"], "name": p["pinName"],
+                                    "targetThatPin": tgt_name.get(p["pinNumber"], "?"),
+                                    "why": "目标该脚位不是电源脚，连接撤销后由其它电源脚承接"})
+
+    # 外围核对：每颗 VDD 脚一颗 ≥100nF 去耦
+    vdd_pins = [n for n, nm in tgt_by_role["vdd"] if role_of(nm) == "vdd" and canon(nm)[0] in VDD_FAMILY]
+    # 统计「一端接电源网、另一端接地」的电容颗数（去耦电容）。
+    # 注意：电源网要按电压域账本判，不能拿 role_of 去判网络名——那只对引脚名有效。
+    rails = infer_rails(list(graph["nets"]))
+    caps = 0
+    for d, c in graph["components"].items():
+        if not re.search(r"(nF|uF|µF|pF)", str(c.get("value") or "")):
+            continue
+        cnets = {p["net"] for p in graph["pins"].values()
+                 if p["designator"] == d and p.get("net")}
+        if any(is_gnd(n) for n in cnets) and any(n in rails for n in cnets):
+            caps += 1
+    peripheral = {
+        "target_vdd_pins": vdd_pins,
+        "decoupling_needed": len(vdd_pins),
+        "decoupling_present": caps,
+        "verdict": "足够" if caps >= len(vdd_pins) else f"少 {len(vdd_pins)-caps} 颗",
+    }
+
+    result = {
+        "mcu": a.mcu, "source": a.source, "target": a.target,
+        "target_footprint": tgt.get("fp") or tgt.get("footprint"),
+        "footprint_same": (src.get("fp") or src.get("footprint")) == (tgt.get("fp") or tgt.get("footprint")),
+        "plan": {k: v for k, v in plan.items()},
+        "eco": eco, "dropped": dropped, "conflicts": conflicts,
+        "peripheral": peripheral,
+        "refused": bool(conflicts) or not [x for x in [ (src.get("fp") or src.get("footprint")) == (tgt.get("fp") or tgt.get("footprint")) ] if x],
+    }
+
+    print(f"{a.source} → {a.target}　封装：{'同' if result['footprint_same'] else '异'}")
+    print(f"网络 {len(nets)} 个，计划 {len(plan)} 个，冲突 {len(conflicts)}")
+    print()
+    for item in eco:
+        mark = {"reallocate_power": "⟳", "move": "→", "keep": "="}[item["action"]]
+        print(f"  {mark} {item['net']:<8} {item['from'] if isinstance(item['from'], str) else ','.join(item['from'])}"
+              f"  ⇒  {item['to'] if isinstance(item['to'], str) else ','.join(item['to'])}")
+    if dropped:
+        print("\n  撤销的源电源脚（目标该脚位是 GPIO）：")
+        for d in dropped:
+            print(f"    - {d['net']} 的 {d['pin']}({d['name']})　目标该脚是 {d['targetThatPin']}")
+    if conflicts:
+        print("\n  硬冲突：")
+        for c in conflicts:
+            print(f"    ! {c}")
+    print(f"\n  外围：目标 VDD 脚 {len(vdd_pins)} 个，去耦需求 {peripheral['decoupling_needed']} 颗，"
+          f"现有 {peripheral['decoupling_present']} 颗 → {peripheral['verdict']}")
+
+    print("\n" + "=" * 52)
+    if result["refused"]:
+        print("判定：REFUSE　存在硬冲突，拒绝执行")
+        rc = 2
+    else:
+        print("判定：GO　可执行重映射")
+        rc = 0
+
+    if a.out:
+        Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(a.out).write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"已写出 {a.out}")
+    return rc
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

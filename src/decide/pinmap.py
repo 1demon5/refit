@@ -66,6 +66,13 @@ return out;
 GPIO_RE = re.compile(r"^P[A-D]\d{1,2}$")
 POWER_ROLES = ("VDDA", "VSSA", "VBAT", "VDD", "VSS")
 
+# 同义名归一：不同厂家对同一功能用不同缩写。只收「确定等价」的，宁可少收不可错收。
+SYNONYMS = {
+    "NRES": "NRST", "NRST_1": "NRST", "RESET": "NRST",
+    "OSCIN": "OSC_IN", "OSCOUT": "OSC_OUT",
+    "TAMPER": "TAMPER_RTC", "RTC": "TAMPER_RTC",
+}
+
 
 def tokens(pin_name: str) -> list[str]:
     raw = re.split(r"[/\-]", pin_name or "")
@@ -78,6 +85,7 @@ def canon(pin_name: str) -> tuple[str, str]:
     for t in ts:
         if GPIO_RE.match(t):
             return t, "gpio"
+    ts = [SYNONYMS.get(t, t) for t in ts]
     for role in POWER_ROLES:              # 先长后短，避免 VDDA 被 VDD 吃掉
         for t in ts:
             if t == role or t.startswith(role + "_"):
