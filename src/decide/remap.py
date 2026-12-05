@@ -19,6 +19,8 @@
     python -m src.decide.remap --graph evidence/health/graph_caseb_before.json \
         --mcu U1 --source CH32V203C8T6 --target GD32E230C8T6 \
         --mcu-json evidence/case-b/mcus.json --out evidence/case-c/plan.json
+
+核心逻辑单独抽成 make_plan()，供 A9 多模型矩阵复用（矩阵需要一个不受模型影响的参照实现）。
 """
 
 from __future__ import annotations
@@ -63,33 +65,24 @@ def target_pins_by_role(pins: list[dict]) -> dict[str, list[str]]:
     return out
 
 
-def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="异引脚重映射计划")
-    ap.add_argument("--graph", required=True)
-    ap.add_argument("--mcu", default="U1")
-    ap.add_argument("--source", required=True)
-    ap.add_argument("--target", required=True)
-    ap.add_argument("--mcu-json", required=True, help="型号→引脚表 的 JSON（含 name/pins）")
-    ap.add_argument("--out", default=None)
-    a = ap.parse_args(argv)
+def make_plan(graph: dict, mcu: str, target_pins: list[dict], *,
+              source_footprint: str = "", target_footprint: str = "") -> dict:
+    """给定图 + 目标主控引脚表，产出重映射计划。
 
-    graph = json.loads(Path(a.graph).read_text(encoding="utf-8"))
-    mcus = json.loads(Path(a.mcu_json).read_text(encoding="utf-8"))
-    src = mcus[a.source]
-    tgt = mcus[a.target]
-    tgt_pins = tgt["pins"]
-    tgt_by_role = target_pins_by_role(tgt_pins)
+    纯函数：不读写磁盘、不连 EDA。A9 矩阵用它做「参照实现」，与模型输出对照。
+    """
+    tgt_by_role = target_pins_by_role(target_pins)
 
     # 目标脚号 → 主信号
     tgt_sig: dict[str, str] = {}
     tgt_name: dict[str, str] = {}
-    for p in tgt_pins:
+    for p in target_pins:
         m, _ = canon(p["name"])
         tgt_sig.setdefault(m, p["n"])
         tgt_name[p["n"]] = p["name"]
 
     # 源器件：每个网络的引脚
-    mcu_pins = [p for p in graph["pins"].values() if p["designator"] == a.mcu]
+    mcu_pins = [p for p in graph["pins"].values() if p["designator"] == mcu]
     nets: dict[str, list[dict]] = {}
     for p in mcu_pins:
         if p.get("net"):
@@ -162,33 +155,63 @@ def main(argv=None) -> int:
         "verdict": "足够" if caps >= len(vdd_pins) else f"少 {len(vdd_pins)-caps} 颗",
     }
 
-    result = {
-        "mcu": a.mcu, "source": a.source, "target": a.target,
-        "target_footprint": tgt.get("fp") or tgt.get("footprint"),
-        "footprint_same": (src.get("fp") or src.get("footprint")) == (tgt.get("fp") or tgt.get("footprint")),
-        "plan": {k: v for k, v in plan.items()},
+    footprint_same = source_footprint == target_footprint
+    return {
+        "mcu": mcu,
+        "target_footprint": target_footprint,
+        "footprint_same": footprint_same,
+        "plan": plan,
         "eco": eco, "dropped": dropped, "conflicts": conflicts,
         "peripheral": peripheral,
-        "refused": bool(conflicts) or not [x for x in [ (src.get("fp") or src.get("footprint")) == (tgt.get("fp") or tgt.get("footprint")) ] if x],
+        "refused": bool(conflicts) or not footprint_same,
     }
 
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="异引脚重映射计划")
+    ap.add_argument("--graph", required=True)
+    ap.add_argument("--mcu", default="U1")
+    ap.add_argument("--source", required=True)
+    ap.add_argument("--target", required=True)
+    ap.add_argument("--mcu-json", required=True, help="型号→引脚表 的 JSON（含 name/pins）")
+    ap.add_argument("--out", default=None)
+    a = ap.parse_args(argv)
+
+    graph = json.loads(Path(a.graph).read_text(encoding="utf-8"))
+    mcus = json.loads(Path(a.mcu_json).read_text(encoding="utf-8"))
+    src = mcus[a.source]
+    tgt = mcus[a.target]
+
+    result = make_plan(
+        graph, a.mcu, tgt["pins"],
+        source_footprint=(src.get("fp") or src.get("footprint") or ""),
+        target_footprint=(tgt.get("fp") or tgt.get("footprint") or ""),
+    )
+    result["source"] = a.source
+    result["target"] = a.target
+    plan, eco = result["plan"], result["eco"]
+
+    nets = {p["net"] for p in graph["pins"].values()
+            if p["designator"] == a.mcu and p.get("net")}
+
     print(f"{a.source} → {a.target}　封装：{'同' if result['footprint_same'] else '异'}")
-    print(f"网络 {len(nets)} 个，计划 {len(plan)} 个，冲突 {len(conflicts)}")
+    print(f"网络 {len(nets)} 个，计划 {len(plan)} 个，冲突 {len(result['conflicts'])}")
     print()
     for item in eco:
         mark = {"reallocate_power": "⟳", "move": "→", "keep": "="}[item["action"]]
         print(f"  {mark} {item['net']:<8} {item['from'] if isinstance(item['from'], str) else ','.join(item['from'])}"
               f"  ⇒  {item['to'] if isinstance(item['to'], str) else ','.join(item['to'])}")
-    if dropped:
+    if result["dropped"]:
         print("\n  撤销的源电源脚（目标该脚位是 GPIO）：")
-        for d in dropped:
+        for d in result["dropped"]:
             print(f"    - {d['net']} 的 {d['pin']}({d['name']})　目标该脚是 {d['targetThatPin']}")
-    if conflicts:
+    if result["conflicts"]:
         print("\n  硬冲突：")
-        for c in conflicts:
+        for c in result["conflicts"]:
             print(f"    ! {c}")
-    print(f"\n  外围：目标 VDD 脚 {len(vdd_pins)} 个，去耦需求 {peripheral['decoupling_needed']} 颗，"
-          f"现有 {peripheral['decoupling_present']} 颗 → {peripheral['verdict']}")
+    pf = result["peripheral"]
+    print(f"\n  外围：目标 VDD 脚 {len(pf['target_vdd_pins'])} 个，去耦需求 {pf['decoupling_needed']} 颗，"
+          f"现有 {pf['decoupling_present']} 颗 → {pf['verdict']}")
 
     print("\n" + "=" * 52)
     if result["refused"]:

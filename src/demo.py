@@ -154,6 +154,35 @@ def sec_bus() -> Section:
     return s
 
 
+def sec_compat() -> Section:
+    """A9 矩阵框架自证：评分器必须「放过正解、抓住四类错」。"""
+    from src.compat.matrix import (MockHallucinate, MockHardcode, MockIncomplete,
+                                   MockReference, load_task, reference_solution)
+    from src.compat.grade import grade
+
+    s = Section("多模型矩阵（A9：评分器能否区分对错）")
+    try:
+        task = load_task()
+    except FileNotFoundError:
+        s.add("Case C 任务数据", None, "未找到 evidence/case-b/mcus.json")
+        return s
+
+    # 1) 参照解必须 PASS（防误杀）
+    r = grade(reference_solution(task), task)
+    s.add("参照解（规则算法正解）应 PASS", r["ok"],
+          "零违规" if r["ok"] else f"误杀 {len(r['violations'])} 条")
+
+    # 2) 三个错误解必须 FAIL（防漏放）
+    for ad, label in ((MockHardcode(), "按脚号硬搬"),
+                      (MockHallucinate(), "编造不存在的脚"),
+                      (MockIncomplete(), "漏掉一个网络")):
+        rr = grade(ad.solve(task), task)
+        rules = "/".join(sorted({v["rule"] for v in rr["violations"]})) or "-"
+        s.add(f"错误解「{label}」应被判 FAIL", not rr["ok"],
+              f"命中 {rules}，{len(rr['violations'])} 条违规" if not rr["ok"] else "竟然 PASS")
+    return s
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Refit 全量自检")
     ap.add_argument("--live", action="store_true", help="追加现场项（需运行中的 EDA 客户端）")
@@ -162,7 +191,7 @@ def main(argv=None) -> int:
 
     t0 = time.time()
     sections = [sec_env(), sec_eco(), sec_health(), sec_constraints(), sec_bus(),
-                sec_case_a(a.live)]
+                sec_compat(), sec_case_a(a.live)]
 
     print("=" * 68)
     print("Refit 全量自检" + ("（含现场项）" if a.live else "（离线）"))

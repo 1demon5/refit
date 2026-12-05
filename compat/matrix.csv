@@ -1,4 +1,5 @@
-model,vendor,version,cases_passed,cases_total,success_rate,avg_tokens,note
-TLC555IDG4-demo,DeepSeek,,0,4,,待实测（W8）
-TLC555IDG4-demo,通义千问,,0,4,,待实测（W8）
-TLC555IDG4-demo,智谱GLM,,0,4,,待实测（W8）
+model,vendor,version,case,nets_planned,nets_expected,pass,violations,by_rule,seconds,tokens,note
+mock-reference,（模拟）,1.0,case-c,7,7,True,0,-,0.0,,规则算法的正解，用于自证评分器不误杀
+mock-hardcode,（模拟）,1.0,case-c,7,7,False,2,G4:2,0.0,,按源脚号硬搬（真实模型最常见的错）
+mock-hallucinate,（模拟）,1.0,case-c,7,7,False,1,G2:1,0.0,,编造目标器件不存在的脚号
+mock-incomplete,（模拟）,1.0,case-c,6,7,False,1,G1:1,0.0,,漏掉一个网络
