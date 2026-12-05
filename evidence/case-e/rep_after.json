@@ -1,0 +1,33 @@
+{
+ "rails": {
+  "VBUS": 5.0
+ },
+ "findings": [
+  {
+   "rule": "INPUT_PROTECTION",
+   "severity": "warn",
+   "ref": "-",
+   "net": "VBUS",
+   "detail": "输入轨 VBUS 上未发现保险丝/PTC（成员：C1, J1, R3）",
+   "suggest": "串一颗 PTC 或加反接保护"
+  }
+ ],
+ "summary": {
+  "total": 1,
+  "error": 0,
+  "warn": 1,
+  "by_rule": {
+   "INPUT_PROTECTION": 1
+  }
+ },
+ "unsupported": [
+  {
+   "rule": "MOS_SOA",
+   "reason": "库中三极管/MOS 无 Vds/Vce/Id 参数（实测 BC847C 仅有型号名）"
+  },
+  {
+   "rule": "DC_BIAS_DERATING",
+   "reason": "库中无 DC-Bias 曲线，只能用耐压×0.8 近似；已在 R1 中以 1.2 降额覆盖"
+  }
+ ]
+}

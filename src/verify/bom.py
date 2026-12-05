@@ -86,7 +86,10 @@ def by_designator(items: list[dict]) -> dict[str, dict]:
     return idx
 
 
-def compare(a_text: str, b_text: str, target: str = "U3") -> tuple[bool, list[str]]:
+def compare(a_text: str, b_text: str, target: str = "U3",
+            allow_add: set[str] | None = None,
+            allow_footprint_change: bool = False) -> tuple[bool, list[str]]:
+    allow_add = allow_add or set()
     _, ia = parse(a_text)
     _, ib = parse(b_text)
     da, db = by_designator(ia), by_designator(ib)
@@ -100,7 +103,14 @@ def compare(a_text: str, b_text: str, target: str = "U3") -> tuple[bool, list[st
     only_b = sorted(set(db) - set(da))
     if only_a or only_b:
         lines.append(f"位号差异　仅前有 {only_a}　仅后有 {only_b}")
-        fails.append("BOM 位号集合发生变化")
+        # 接口换代允许「新增」声明过的位号；不允许「丢失」
+        if only_a:
+            fails.append(f"BOM 位号丢失 {only_a}")
+        unexpected_add = [d for d in only_b if d not in allow_add]
+        if unexpected_add:
+            fails.append(f"出现未声明的新位号 {unexpected_add}")
+        else:
+            lines.append(f"新增位号　{only_b}（已声明，允许）")
     else:
         lines.append("位号集合　完全一致")
 
@@ -119,9 +129,9 @@ def compare(a_text: str, b_text: str, target: str = "U3") -> tuple[bool, list[st
         for d, col, va, vb in changed:
             lines.append(f"    {d:<6} {col:<18} {va}  →  {vb}")
 
-    off_target = [c for c in changed if c[0] != target]
+    off_target = [c for c in changed if c[0] != target and c[0] not in allow_add]
     if off_target:
-        fails.append(f"除 {target} 外还有器件字段变化：{[c[0] for c in off_target]}")
+        fails.append(f"除 {target} 与声明新增项外还有器件字段变化：{[c[0] for c in off_target]}")
     if not any(c[0] == target for c in changed):
         fails.append(f"{target} 的 BOM 字段没有任何变化——料号没换")
 
@@ -135,8 +145,8 @@ def compare(a_text: str, b_text: str, target: str = "U3") -> tuple[bool, list[st
                  f"{tb.get('Supplier Part')}　{ta.get('Footprint')}")
     if ta.get("Supplier Part") == tb.get("Supplier Part"):
         fails.append("目标器件立创编号未变")
-    if ta.get("Footprint") != tb.get("Footprint"):
-        fails.append("目标器件封装发生变化")
+    if ta.get("Footprint") != tb.get("Footprint") and not allow_footprint_change:
+        fails.append("目标器件封装发生变化（若属接口换代，请加 --allow-footprint-change）")
 
     return (not fails), fails, lines
 
@@ -150,6 +160,9 @@ def main(argv=None) -> int:
     ap.add_argument("--offline", action="store_true", help="用仓库内已存 BOM 文本")
     ap.add_argument("--target", default="U3")
     ap.add_argument("--out-dir", default=None, help="证据输出目录，默认 evidence/case-a/bom")
+    ap.add_argument("--allow-add", default="", help="允许新增的位号（接口换代时新增的保护/下拉器件），逗号分隔")
+    ap.add_argument("--allow-footprint-change", action="store_true",
+                    help="允许目标器件封装变化（接口换代必然换封装，换芯则不允许）")
     a = ap.parse_args(argv)
 
     ev = Path(a.out_dir) if a.out_dir else ROOT / "evidence" / "case-a" / "bom"
@@ -164,7 +177,8 @@ def main(argv=None) -> int:
         tb = export_bom(a.after, ev / "after.csv")
         src = "现场从 EDA 导出"
 
-    ok, fails, lines = compare(ta, tb, a.target)
+    allow = {x.strip() for x in a.allow_add.split(",") if x.strip()}
+    ok, fails, lines = compare(ta, tb, a.target, allow, a.allow_footprint_change)
     print(f"\n数据来源：{src}\n")
     print("\n".join(lines))
     print("\n" + "=" * 52)

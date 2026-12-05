@@ -64,11 +64,12 @@ return out;
 """
 
 GPIO_RE = re.compile(r"^P[A-D]\d{1,2}$")
-POWER_ROLES = ("VDDIO", "IOVDD", "VDDA", "VSSA", "VBAT", "VDD", "VCC",
+POWER_ROLES = ("VDDIO", "IOVDD", "VDDA", "VSSA", "VBAT", "VBUS", "VIN", "VDD", "VCC",
                "AGND", "DGND", "PGND", "GND", "VSS", "VEE")
 
 # 电气等价的电源角色归一表（只归确定等价的）
-ROLE_ALIAS = {"VCC": "VDD", "VEE": "VSS", "GND": "VSS", "AGND": "VSS",
+ROLE_ALIAS = {"VCC": "VDD", "VBUS": "VDD", "VIN": "VDD",
+              "VEE": "VSS", "GND": "VSS", "AGND": "VSS",
               "DGND": "VSS", "PGND": "VSS"}
 
 # 同义名归一：不同厂家对同一功能用不同缩写。只收「确定等价」的，宁可少收不可错收。

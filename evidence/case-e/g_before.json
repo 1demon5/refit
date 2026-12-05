@@ -1,0 +1,285 @@
+{
+  "schemaVersion": "1.0.0",
+  "source": {
+    "netlistVersion": "2.0.0",
+    "projectId": "d4b24c6e4b80e7aeb796bdcc54f412d4e660484fafb8fcc98a31a70e71c7f3c6"
+  },
+  "stats": {
+    "componentCount": 4,
+    "netCount": 5,
+    "pinCount": 12,
+    "unconnectedPinCount": 2,
+    "singlePinNetCount": 2
+  },
+  "components": {
+    "J1": {
+      "internalId": "gge1",
+      "designator": "J1",
+      "device": "68f52dd783748151",
+      "footprint": "1e86b5c1193ed875",
+      "footprintName": "MICRO-USB-SMD_MICRO-21-P2-T3",
+      "supplierFootprint": "MICRO-USB-SMD_MICRO-21-P2-T3",
+      "symbol": "da5003c26a8cd073",
+      "manufacturerPart": "MICRO5P",
+      "supplierPart": "C9900018929",
+      "description": "",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "value": "",
+      "voltageRating": "",
+      "voltageSupply": "",
+      "powerWatts": "",
+      "manufacturer": "",
+      "pinCount": 6,
+      "pins": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ]
+    },
+    "C1": {
+      "internalId": "gge2",
+      "designator": "C1",
+      "device": "9a37606e791358e8",
+      "footprint": "43aa6c5cf9a280ba",
+      "footprintName": "C0805",
+      "supplierFootprint": "0805",
+      "symbol": "5b9c68b9b02447e2",
+      "manufacturerPart": "GRM21BC8YA106ME11L",
+      "supplierPart": "C710990",
+      "description": "容值:10uF;精度:±20%;精度:±20%;额定电压:35V;温度系数:X6S;",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "value": "10uF",
+      "voltageRating": "35V",
+      "voltageSupply": "",
+      "powerWatts": "",
+      "manufacturer": "muRata(村田)",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "D1": {
+      "internalId": "gge3",
+      "designator": "D1",
+      "device": "076e3721a0738cdb",
+      "footprint": "15c5193fe45676e0",
+      "footprintName": "LED-TH_BD4.0-P2.54-FD_RED",
+      "supplierFootprint": "SIP-2P",
+      "symbol": "b0c8b29afc694412",
+      "manufacturerPart": "LED",
+      "supplierPart": "C9900015665",
+      "description": "",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "value": "",
+      "voltageRating": "",
+      "voltageSupply": "",
+      "powerWatts": "",
+      "manufacturer": "",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    },
+    "R3": {
+      "internalId": "gge4",
+      "designator": "R3",
+      "device": "fe08506aac7da23a",
+      "footprint": "f70e7b9b995b959d",
+      "footprintName": "R0603",
+      "supplierFootprint": "0603",
+      "symbol": "eea248f9cb5faddf",
+      "manufacturerPart": "ADD03K1001FT",
+      "supplierPart": "C49238115",
+      "description": "电阻类型:厚膜电阻;阻值:1kΩ;精度:±1%;精度:±1%;功率:100mW;温度系数:±100ppm/℃;温度系数:±100ppm/℃;",
+      "addIntoBom": "yes",
+      "convertToPcb": "yes",
+      "value": "1kΩ",
+      "voltageRating": "",
+      "voltageSupply": "",
+      "powerWatts": "100mW",
+      "manufacturer": "FH(风华)",
+      "pinCount": 2,
+      "pins": [
+        "1",
+        "2"
+      ]
+    }
+  },
+  "pins": {
+    "J1.1": {
+      "designator": "J1",
+      "pinNumber": "1",
+      "pinName": "VCC",
+      "net": "VBUS",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "J1.2": {
+      "designator": "J1",
+      "pinNumber": "2",
+      "pinName": "D-",
+      "net": "USB_DN",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "J1.3": {
+      "designator": "J1",
+      "pinNumber": "3",
+      "pinName": "D+",
+      "net": "USB_DP",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "J1.4": {
+      "designator": "J1",
+      "pinNumber": "4",
+      "pinName": "ID",
+      "net": "",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "J1.5": {
+      "designator": "J1",
+      "pinNumber": "5",
+      "pinName": "GND",
+      "net": "GND",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "J1.6": {
+      "designator": "J1",
+      "pinNumber": "6",
+      "pinName": "SHELL",
+      "net": "",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "C1.1": {
+      "designator": "C1",
+      "pinNumber": "1",
+      "pinName": "1",
+      "net": "VBUS",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "C1.2": {
+      "designator": "C1",
+      "pinNumber": "2",
+      "pinName": "2",
+      "net": "GND",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "D1.1": {
+      "designator": "D1",
+      "pinNumber": "1",
+      "pinName": "+",
+      "net": "N_LED",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "D1.2": {
+      "designator": "D1",
+      "pinNumber": "2",
+      "pinName": "-",
+      "net": "GND",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R3.1": {
+      "designator": "R3",
+      "pinNumber": "1",
+      "pinName": "1",
+      "net": "VBUS",
+      "pinClass": "",
+      "diffPairClass": ""
+    },
+    "R3.2": {
+      "designator": "R3",
+      "pinNumber": "2",
+      "pinName": "2",
+      "net": "N_LED",
+      "pinClass": "",
+      "diffPairClass": ""
+    }
+  },
+  "nets": {
+    "VBUS": [
+      {
+        "designator": "C1",
+        "pinNumber": "1",
+        "pinName": "1"
+      },
+      {
+        "designator": "J1",
+        "pinNumber": "1",
+        "pinName": "VCC"
+      },
+      {
+        "designator": "R3",
+        "pinNumber": "1",
+        "pinName": "1"
+      }
+    ],
+    "USB_DN": [
+      {
+        "designator": "J1",
+        "pinNumber": "2",
+        "pinName": "D-"
+      }
+    ],
+    "USB_DP": [
+      {
+        "designator": "J1",
+        "pinNumber": "3",
+        "pinName": "D+"
+      }
+    ],
+    "GND": [
+      {
+        "designator": "C1",
+        "pinNumber": "2",
+        "pinName": "2"
+      },
+      {
+        "designator": "D1",
+        "pinNumber": "2",
+        "pinName": "-"
+      },
+      {
+        "designator": "J1",
+        "pinNumber": "5",
+        "pinName": "GND"
+      }
+    ],
+    "N_LED": [
+      {
+        "designator": "D1",
+        "pinNumber": "1",
+        "pinName": "+"
+      },
+      {
+        "designator": "R3",
+        "pinNumber": "2",
+        "pinName": "2"
+      }
+    ]
+  },
+  "unconnectedPins": [
+    "J1.4",
+    "J1.6"
+  ],
+  "singlePinNets": {
+    "USB_DN": 1,
+    "USB_DP": 1
+  },
+  "problems": []
+}

@@ -63,6 +63,7 @@ refit/
 | **A** 同封装换芯 | 换同封装 LDO：BOM 变、网表零差异、DRC=0 | ✅ 已过（`cases/case-a/`） |
 | **B** 主控换型 | CH32V203 → GD32F303：48 脚同名映射、网表零差异、封装不同则拒绝 | ✅ 同封装场景已过（`cases/case-b/`） |
 | **C** 异引脚换主控 | CH32V203 → GD32E230（35/36 脚为 GPIO）：电源脚重分配，计划外差异 0 | ✅ 已过（`cases/case-c/`） |
+| **E** 接口换代 | Micro-USB → Type-C：16 脚连接器 + 新增 2 颗 5.1k CC 下拉，未声明变化 0 | 🟨 原理图侧已过（`docs/case-e.md`），PCB 开孔未做 |
 | **D** 外围重算 | 晶体 CL 变化 → 负载电容 15pF→5.6pF，真换料落地、网表零差异 | ✅ 已过（`docs/peripheral.md`） |
 
 > 每个案例目录内含 `input/`、`expected/`、`run.sh`，可按 README 复现。

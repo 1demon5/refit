@@ -64,6 +64,18 @@ CASES = {
         "ledger": "evidence/constraints/caseb.json",
         "after_graph": "evidence/case-c/g_after.json",
     },
+    "case-e": {
+        "label": "Case E｜接口换代：Micro-USB → Type-C（新增 2 颗 CC 下拉）",
+        "target": "J1", "plan": None,
+        "upgrade": "evidence/case-e/upgrade.json",
+        "netlist": ("evidence/case-e/before.raw", "evidence/case-e/after.raw"),
+        "bom": ("evidence/case-e/bom/before.csv", "evidence/case-e/bom/after.csv"),
+        "bom_allow_add": ["R4", "R5"], "bom_allow_fp": True,
+        "drc": ("evidence/case-e/drc_before.json", "evidence/case-e/drc_after.json"),
+        "health": ("evidence/case-e/rep_before.json", "evidence/case-e/rep_after.json"),
+        "ledger": "evidence/constraints/casee.json",
+        "after_graph": "evidence/case-e/g_after.json",
+    },
     "case-d": {
         "label": "Case D｜外围重算：负载电容 15pF → 5.6pF（晶体 CL 8pF）",
         "target": "C6", "plan": None,
@@ -134,6 +146,44 @@ def check_topology(cfg) -> dict:
     }
 
 
+def check_upgrade(cfg) -> dict:
+    """接口换代：新增的引脚/网络必须全部由换代计划解释。"""
+    up = _load(cfg.get("upgrade"))
+    b, a = cfg["netlist"]
+    if not up:
+        return None
+    sb_g = build_graph(json.loads(_read(b)))
+    sa_g = build_graph(json.loads(_read(a)))
+    sb = {n: {f"{c['designator']}.{c['pinNumber']}" for c in v} for n, v in sb_g["nets"].items()}
+    sa = {n: {f"{c['designator']}.{c['pinNumber']}" for c in v} for n, v in sa_g["nets"].items()}
+    planned = {}
+    for dev, d in (up.get("replace") or {}).items():
+        for pin, net in (d.get("map") or {}).items():
+            planned[f"{dev}.{pin}"] = net
+    for dev, d in (up.get("add") or {}).items():
+        for pin, net in (d.get("pins") or {}).items():
+            planned[f"{dev}.{pin}"] = net
+    declared_new = set(planned.values()) - set(sb)
+    fails = []
+    for n in sorted(set(sb) - set(sa)):
+        fails.append(f"{n} 消失")
+    for n in sorted(set(sb) & set(sa)):
+        old = {m for m in sb[n] if m.split(".")[0] not in (up.get("replace") or {})}
+        if old - sa[n]:
+            fails.append(f"{n} 丢失 {sorted(old - sa[n])}")
+        for m in sorted(sa[n] - sb[n]):
+            if planned.get(m) != n:
+                fails.append(f"{n} 多出未声明成员 {m}")
+    for n in sorted(set(sa) - set(sb)):
+        if n not in declared_new:
+            fails.append(f"未声明的新网络 {n}")
+    return {"ok": not fails, "fails": fails,
+            "nets_before": len(sb), "nets_after": len(sa),
+            "declared_new_nets": sorted(declared_new),
+            "planned_points": len(planned),
+            "added_devices": list((up.get("add") or {}).keys())}
+
+
 def check_bom(cfg) -> dict:
     if not cfg.get("bom"):
         return {"ok": None, "note": "该案例只换外围无源件，未导出 BOM；器件属性变化见拓扑/体检"}
@@ -144,13 +194,21 @@ def check_bom(cfg) -> dict:
     _, ib = parse(tb)
     _, ia = parse(ta)
     db, da = by_designator(ib), by_designator(ia)
+    allow = set(cfg.get("bom_allow_add") or [])
     changed = []
     for d in sorted(set(db) & set(da)):
         for col in KEY_COLS:
             if db[d].get(col, "") != da[d].get(col, ""):
+                if col == "Footprint" and cfg.get("bom_allow_fp") and d == cfg["target"]:
+                    continue
                 changed.append({"ref": d, "col": col,
                                 "from": db[d].get(col, ""), "to": da[d].get(col, "")})
-    return {"ok": set(db) == set(da) and all(c["ref"] == cfg["target"] for c in changed),
+    only_b = sorted(set(da) - set(db))
+    ok_bom = (not (set(db) - set(da))                      # 不许丢位号
+              and all(d in allow for d in only_b)          # 新增必须是声明过的
+              and all(c["ref"] == cfg["target"] or c["ref"] in allow for c in changed))
+    return {"ok": ok_bom,
+            "added": only_b,
             "rows_before": len(ib), "rows_after": len(ia),
             "refs_before": len(db), "refs_after": len(da),
             "changed": changed}
@@ -170,8 +228,13 @@ def check_drc(cfg) -> dict:
         return len(items), len(errs), sorted(f"{i['type']}/{i['rule']}" for i in items)
     tb_, eb, kb = summ(rb)
     ta_, ea, ka = summ(ra)
-    return {"ok": ea == 0 and kb == ka, "items_before": tb_, "items_after": ta_,
-            "errors_before": eb, "errors_after": ea, "rules_before": kb, "rules_after": ka}
+    # 判据：错误数为 0，且**不新增**规则类型。
+    # 允许规则类型消失——那通常是改版顺手修好了（例：Case E 换代后 D+/D- 各接两脚，
+    # 原来的 SHOWDANDLING 悬空警告自然消失）。用"完全一致"判会把改善判成违规。
+    new_rules = sorted(set(ka) - set(kb))
+    return {"ok": ea == 0 and not new_rules, "items_before": tb_, "items_after": ta_,
+            "errors_before": eb, "errors_after": ea, "rules_before": kb, "rules_after": ka,
+            "new_rules": new_rules, "gone_rules": sorted(set(kb) - set(ka))}
 
 
 def check_health(cfg) -> dict:
@@ -204,8 +267,9 @@ def check_constraints(cfg) -> dict:
 
 def build(case: str) -> dict:
     cfg = CASES[case]
+    topo = check_upgrade(cfg) if cfg.get("upgrade") else check_topology(cfg)
     res = {"case": case, "label": cfg["label"], "target": cfg["target"],
-           "topology": check_topology(cfg), "bom": check_bom(cfg),
+           "topology": topo, "bom": check_bom(cfg),
            "drc": check_drc(cfg), "health": check_health(cfg),
            "constraints": check_constraints(cfg)}
     if cfg.get("peripheral"):
@@ -232,10 +296,15 @@ def to_md(res: dict) -> str:
     if t["ok"] is None:
         L.append(f"| 拓扑 | 连线有没有被意外改动 | 未采集：{t.get('note')} |")
     else:
-        n_un = len(t["unexpected"])
-        L.append(f"| 拓扑 | 连线有没有被意外改动 | {'PASS' if t['ok'] else 'FAIL'}　"
-                 f"器件 {t['comps_before']}→{t['comps_after']}，网络 {t['nets_before']}→{t['nets_after']}，"
-                 f"计划外差异 {n_un} 处 |")
+        n_un = len(t.get("unexpected", t.get("fails", [])))
+        if "comps_before" in t:
+            L.append(f"| 拓扑 | 连线有没有被意外改动 | {'PASS' if t['ok'] else 'FAIL'}　"
+                     f"器件 {t['comps_before']}→{t['comps_after']}，网络 {t['nets_before']}→{t['nets_after']}，"
+                     f"计划外差异 {n_un} 处 |")
+        else:
+            L.append(f"| 拓扑 | 连线有没有被意外改动 | {'PASS' if t['ok'] else 'FAIL'}　"
+                     f"网络 {t['nets_before']}→{t['nets_after']}，"
+                     f"声明连接点 {t['planned_points']}，未声明变化 {len(t['fails'])} 处 |")
     if bo["ok"] is None:
         L.append(f"| 物料 | 料有没有真的换 | 未采集：{bo.get('note')} |")
     else:
@@ -267,6 +336,18 @@ def to_md(res: dict) -> str:
 
     if t["ok"] is None:
         L.append("（未采集）")
+    elif "fails" in t:
+        L.append(f"替换器件：{res['target']}"
+                 f"　新增器件：{', '.join(t['added_devices']) or '无'}")
+        L.append(f"新增网络：{', '.join(t['declared_new_nets']) or '无'}"
+                 f"　声明连接点：{t['planned_points']} 个")
+        L.append("")
+        if t["fails"]:
+            L.append("未声明变化：")
+            for f in t["fails"]:
+                L.append(f"  - {f}")
+        else:
+            L.append("未声明变化：**0**（新增的每个引脚、每条网络都由换代计划解释）")
     elif t.get("by_plan"):
         L.append("按重映射计划变更（预期）：")
         L.append("")
@@ -322,6 +403,10 @@ def to_md(res: dict) -> str:
         L.append("")
         L.append(f"规则构成（换前）：{', '.join(d['rules_before']) or '无'}")
         L.append(f"规则构成（换后）：{', '.join(d['rules_after']) or '无'}")
+        if d.get("gone_rules"):
+            L.append("")
+            L.append(f"消失的规则类型：{', '.join(d['gone_rules'])}"
+                     "（属改善，不计为违规；判据只要求「不新增规则类型」且错误数为 0）")
 
     if h["ok"] is not None:
         L += ["", H("体检"), ""]

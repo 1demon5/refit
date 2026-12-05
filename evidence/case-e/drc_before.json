@@ -1,0 +1,65 @@
+{
+ "raw": {
+  "project": "REFITCaseE0",
+  "pages": [
+   {
+    "page": "P1",
+    "count": 4
+   }
+  ],
+  "items": [
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "SHOWDANDLING",
+    "message": "",
+    "primitives": [
+     "$1N7"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "SHOWDANDLING",
+    "message": "",
+    "primitives": [
+     "$1N8"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "ATTRMATCHCODE",
+    "message": "",
+    "primitives": [
+     "C1($1I3)",
+     "R3($1I5)"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "CHECKFLOATPIN",
+    "message": "",
+    "primitives": [
+     "J1",
+     "J1"
+    ]
+   }
+  ]
+ },
+ "summary": {
+  "total": 4,
+  "errors": 0,
+  "warnings": 4,
+  "other": 0,
+  "by_type": {
+   "warn": 4
+  },
+  "by_pair": {
+   "warn/SHOWDANDLING": 2,
+   "warn/ATTRMATCHCODE": 1,
+   "warn/CHECKFLOATPIN": 1
+  }
+ }
+}

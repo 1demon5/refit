@@ -14,6 +14,7 @@
  },
  "bom": {
   "ok": true,
+  "added": [],
   "rows_before": 16,
   "rows_after": 16,
   "refs_before": 37,
@@ -58,7 +59,9 @@
   "rules_after": [
    "warn/ATTRMATCHCODE",
    "warn/CHECKFLOATPIN"
-  ]
+  ],
+  "new_rules": [],
+  "gone_rules": []
  },
  "health": {
   "ok": true,

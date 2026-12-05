@@ -1,0 +1,22 @@
+{
+ "replace": {
+  "J1": {
+   "from": "MICRO5P",
+   "new": "Type-C-16P",
+   "reason": "Micro-USB 5P 换成 Type-C 16P；Type-C 的 VBUS/GND 各有两个脚、D+/D- 各两个脚，必须一并接",
+   "map": {
+    "A4B9": "VBUS", "B4A9": "VBUS",
+    "A1B12": "GND", "B1A12": "GND", "1": "GND", "2": "GND", "3": "GND", "4": "GND",
+    "A6": "USB_DP", "B6": "USB_DP",
+    "A7": "USB_DN", "B7": "USB_DN",
+    "A5": "N_CC1", "B5": "N_CC2"
+   }
+  }
+ },
+ "add": {
+  "R4": {"value": "5.1kΩ", "pins": {"1": "N_CC1", "2": "GND"},
+         "reason": "Type-C CC1 必须 5.1k 下拉，否则充电器不供电（Micro-USB 无此要求）"},
+  "R5": {"value": "5.1kΩ", "pins": {"1": "N_CC2", "2": "GND"},
+         "reason": "Type-C CC2 同上"}
+ }
+}

@@ -1,0 +1,582 @@
+{
+    "version": "2.0.0",
+    "projectId": "d4b24c6e4b80e7aeb796bdcc54f412d4e660484fafb8fcc98a31a70e71c7f3c6",
+    "components": {
+        "gge2": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "9a37606e791358e8",
+                "Footprint": "43aa6c5cf9a280ba",
+                "PCB Layer": "Default",
+                "Name": "GRM21BC8YA106ME11L",
+                "Designator": "C1",
+                "Symbol": "5b9c68b9b02447e2",
+                "Channel ID": "$1I3",
+                "Group ID": "",
+                "Reuse Block": "",
+                "Description": "容值:10uF;精度:±20%;精度:±20%;额定电压:35V;温度系数:X6S;",
+                "Temperature Coefficient": "X6S",
+                "Voltage Rating": "35V",
+                "Tolerance": "±20%",
+                "Value": "10uF",
+                "3D Model Transform": "78.74,51.181,0,0,0,0,0,0.0005,0",
+                "3D Model Title": "C0805_L2.0-W1.3-H1.3",
+                "3D Model": "1ba041120af144c991958decab20d241",
+                "Supplier": "LCSC",
+                "Datasheet": "https://item.szlcsc.com/datasheet/GRM21BC8YA106ME11L/749262.html",
+                "JLCPCB Part Class": "Extended Part",
+                "Supplier Footprint": "0805",
+                "Manufacturer Part": "GRM21BC8YA106ME11L",
+                "Manufacturer": "muRata(村田)",
+                "Supplier Part": "C710990",
+                "LCSC Part Name": "10uF ±20% 35V",
+                "Unique ID": "gge2",
+                "DeviceName": "GRM21BC8YA106ME11L",
+                "FootprintName": "C0805"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "VBUS",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge3": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "076e3721a0738cdb",
+                "Footprint": "15c5193fe45676e0",
+                "PCB Layer": "Default",
+                "Symbol": "b0c8b29afc694412",
+                "Designator": "D1",
+                "Channel ID": "$1I4",
+                "Group ID": "",
+                "Reuse Block": "",
+                "Description": "",
+                "Name": "={Manufacturer Part}",
+                "3D Model Transform": "137.561,157.46465,0,0,0,0,-8.858,0,-196.85",
+                "3D Model Title": "LED-TH_BD4.0-P2.54-FD_RED",
+                "3D Model": "08d245f9ade94e79a608b24242b3e890",
+                "Supplier": "LCSC",
+                "Datasheet": "",
+                "JLCPCB Part Class": "Extended Part",
+                "Supplier Footprint": "SIP-2P",
+                "Manufacturer Part": "LED",
+                "Manufacturer": "",
+                "Supplier Part": "C9900015665",
+                "LCSC Part Name": "LED",
+                "Unique ID": "gge3",
+                "DeviceName": "LED",
+                "FootprintName": "LED-TH_BD4.0-P2.54-FD_RED"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "+",
+                    "number": "1",
+                    "net": "N_LED",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "-",
+                    "number": "2",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge4": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "fe08506aac7da23a",
+                "Footprint": "f70e7b9b995b959d",
+                "PCB Layer": "Default",
+                "Name": "ADD03K1001FT",
+                "Designator": "R3",
+                "Symbol": "eea248f9cb5faddf",
+                "Channel ID": "$1I5",
+                "Group ID": "",
+                "Reuse Block": "",
+                "Description": "电阻类型:厚膜电阻;阻值:1kΩ;精度:±1%;精度:±1%;功率:100mW;温度系数:±100ppm/℃;温度系数:±100ppm/℃;",
+                "Operating Temperature": "-55℃~+155℃",
+                "Temperature Coefficient": "±100ppm/℃",
+                "Power(Watts)": "100mW",
+                "Tolerance": "±1%",
+                "Value": "1kΩ",
+                "Type": "厚膜电阻",
+                "3D Model Transform": "31.8897,63.7794,0,90,0,0,0,0,0",
+                "3D Model Title": "R0603",
+                "3D Model": "fc143cca1e79419f9cd78b61e9279f08",
+                "Supplier": "LCSC",
+                "Datasheet": "https://item.szlcsc.com/datasheet/ADD03K1001FT/51659821.html",
+                "JLCPCB Part Class": "Extended Part",
+                "Supplier Footprint": "0603",
+                "Manufacturer Part": "ADD03K1001FT",
+                "Manufacturer": "FH(风华)",
+                "Supplier Part": "C49238115",
+                "LCSC Part Name": "厚膜电阻 1kΩ ±1% 100mW",
+                "Unique ID": "gge4",
+                "DeviceName": "ADD03K1001FT",
+                "FootprintName": "R0603"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "VBUS",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "N_LED",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge5": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "34b8342c845438b4",
+                "Footprint": "14400a11336ac589",
+                "PCB Layer": "Default",
+                "Symbol": "c0f6ed8ade9ffe1f",
+                "Designator": "J1",
+                "Channel ID": "$1I7",
+                "Group ID": "",
+                "Reuse Block": "",
+                "Description": "",
+                "Name": "={Manufacturer Part}",
+                "3D Model Transform": "351.9678,304.33,0,0,0,0,0,-43.307,-35.433",
+                "3D Model Title": "USB-C-SMD_GT-USB-7010E",
+                "3D Model": "5afd3849e9c642128e878b8e27a760ba",
+                "Supplier": "LCSC",
+                "Datasheet": "",
+                "JLCPCB Part Class": "Extended Part",
+                "Supplier Footprint": "SMD",
+                "Manufacturer Part": "Type-C-16P",
+                "Manufacturer": "",
+                "Supplier Part": "C9900216560",
+                "LCSC Part Name": "Type-C-16P",
+                "Unique ID": "gge5",
+                "DeviceName": "Type-C-16P",
+                "FootprintName": "USB-C-SMD_GT-USB-7010E"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "3",
+                    "number": "3",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "4",
+                    "number": "4",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                },
+                "B8": {
+                    "name": "SBU2",
+                    "number": "B8",
+                    "net": "",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "B8"
+                    }
+                },
+                "B7": {
+                    "name": "DN2",
+                    "number": "B7",
+                    "net": "USB_DN",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "B7"
+                    }
+                },
+                "B6": {
+                    "name": "DP2",
+                    "number": "B6",
+                    "net": "USB_DP",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "B6"
+                    }
+                },
+                "B5": {
+                    "name": "CC2",
+                    "number": "B5",
+                    "net": "N_CC2",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "B5"
+                    }
+                },
+                "A8": {
+                    "name": "SBU1",
+                    "number": "A8",
+                    "net": "",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "A8"
+                    }
+                },
+                "A7": {
+                    "name": "DN1",
+                    "number": "A7",
+                    "net": "USB_DN",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "A7"
+                    }
+                },
+                "A6": {
+                    "name": "DP1",
+                    "number": "A6",
+                    "net": "USB_DP",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "A6"
+                    }
+                },
+                "A5": {
+                    "name": "CC1",
+                    "number": "A5",
+                    "net": "N_CC1",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "A5"
+                    }
+                },
+                "B1A12": {
+                    "name": "GND",
+                    "number": "B1A12",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "B1A12"
+                    }
+                },
+                "B4A9": {
+                    "name": "VBUS",
+                    "number": "B4A9",
+                    "net": "VBUS",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "B4A9"
+                    }
+                },
+                "A4B9": {
+                    "name": "VBUS",
+                    "number": "A4B9",
+                    "net": "VBUS",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "A4B9"
+                    }
+                },
+                "A1B12": {
+                    "name": "GND",
+                    "number": "A1B12",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "A1B12"
+                    }
+                }
+            }
+        },
+        "gge6": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "56c9825441ea604a",
+                "Footprint": "f70e7b9b995b959d",
+                "PCB Layer": "Default",
+                "Name": "TC0350B5101T5F",
+                "Designator": "R4",
+                "Symbol": "e8dc67c02f79f923",
+                "Unique ID": "gge6",
+                "LCSC Part Name": "薄膜电阻 5.1kΩ ±0.1% 100mW",
+                "Supplier Part": "C2989263",
+                "Manufacturer": "UNI-ROYAL(厚声)",
+                "Manufacturer Part": "TC0350B5101T5F",
+                "Supplier Footprint": "0603",
+                "JLCPCB Part Class": "Extended Part",
+                "Datasheet": "https://item.szlcsc.com/datasheet/TC0350B5101T5F/3448686.html",
+                "Supplier": "LCSC",
+                "3D Model": "fc143cca1e79419f9cd78b61e9279f08",
+                "3D Model Title": "R0603",
+                "3D Model Transform": "31.8897,63.7794,0,90,0,0,0,0,0",
+                "Type": "薄膜电阻",
+                "Value": "5.1kΩ",
+                "Tolerance": "±0.1%",
+                "Power(Watts)": "100mW",
+                "Voltage-Supply(Max)": "75V",
+                "Temperature Coefficient": "±50ppm/℃",
+                "Operating Temperature": "-55℃~+155℃",
+                "Description": "电阻类型:薄膜电阻;阻值:5.1kΩ;精度:±0.1%;精度:±0.1%;功率:100mW;工作电压:75V;温度系数:±50ppm/℃;温度系数:±50ppm/℃;",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I8",
+                "DeviceName": "TC0350B5101T5F",
+                "FootprintName": "R0603"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "N_CC1",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge7": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "56c9825441ea604a",
+                "Footprint": "f70e7b9b995b959d",
+                "PCB Layer": "Default",
+                "Name": "TC0350B5101T5F",
+                "Designator": "R5",
+                "Symbol": "e8dc67c02f79f923",
+                "Unique ID": "gge7",
+                "LCSC Part Name": "薄膜电阻 5.1kΩ ±0.1% 100mW",
+                "Supplier Part": "C2989263",
+                "Manufacturer": "UNI-ROYAL(厚声)",
+                "Manufacturer Part": "TC0350B5101T5F",
+                "Supplier Footprint": "0603",
+                "JLCPCB Part Class": "Extended Part",
+                "Datasheet": "https://item.szlcsc.com/datasheet/TC0350B5101T5F/3448686.html",
+                "Supplier": "LCSC",
+                "3D Model": "fc143cca1e79419f9cd78b61e9279f08",
+                "3D Model Title": "R0603",
+                "3D Model Transform": "31.8897,63.7794,0,90,0,0,0,0,0",
+                "Type": "薄膜电阻",
+                "Value": "5.1kΩ",
+                "Tolerance": "±0.1%",
+                "Power(Watts)": "100mW",
+                "Voltage-Supply(Max)": "75V",
+                "Temperature Coefficient": "±50ppm/℃",
+                "Operating Temperature": "-55℃~+155℃",
+                "Description": "电阻类型:薄膜电阻;阻值:5.1kΩ;精度:±0.1%;精度:±0.1%;功率:100mW;工作电压:75V;温度系数:±50ppm/℃;温度系数:±50ppm/℃;",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I9",
+                "DeviceName": "TC0350B5101T5F",
+                "FootprintName": "R0603"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "N_CC2",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        }
+    },
+    "designRule": {
+        "trackPhysics": {
+            "copperThickness1oz": {
+                "name": "copperThickness1oz",
+                "isDefault": true,
+                "unit": "mm",
+                "strokeValue": {
+                    "common": {
+                        "min": 0.127,
+                        "max": 2.54,
+                        "default": 0.254
+                    }
+                }
+            },
+            "copperThickness2oz": {
+                "name": "copperThickness2oz",
+                "isDefault": false,
+                "unit": "mm",
+                "strokeValue": {
+                    "common": {
+                        "min": 0.203,
+                        "max": 2.54,
+                        "default": 0.254
+                    }
+                }
+            }
+        },
+        "netRule": {
+            "VBUS": {
+                "net": "VBUS",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "GND": {
+                "net": "GND",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "USB_DN": {
+                "net": "USB_DN",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "USB_DP": {
+                "net": "USB_DP",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "N_LED": {
+                "net": "N_LED",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "N_CC1": {
+                "net": "N_CC1",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "N_CC2": {
+                "net": "N_CC2",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            }
+        }
+    },
+    "differentialPair": {},
+    "netClass": {},
+    "equalLengthNetGroup": {},
+    "differentialPairGroups": {}
+}

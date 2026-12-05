@@ -1,0 +1,103 @@
+{
+ "case": "case-e",
+ "label": "Case E｜接口换代：Micro-USB → Type-C（新增 2 颗 CC 下拉）",
+ "target": "J1",
+ "topology": {
+  "ok": true,
+  "fails": [],
+  "nets_before": 5,
+  "nets_after": 7,
+  "declared_new_nets": [
+   "N_CC1",
+   "N_CC2"
+  ],
+  "planned_points": 18,
+  "added_devices": [
+   "R4",
+   "R5"
+  ]
+ },
+ "bom": {
+  "ok": true,
+  "added": [
+   "R4",
+   "R5"
+  ],
+  "rows_before": 4,
+  "rows_after": 5,
+  "refs_before": 4,
+  "refs_after": 6,
+  "changed": [
+   {
+    "ref": "J1",
+    "col": "Comment",
+    "from": "MICRO5P",
+    "to": "Type-C-16P"
+   },
+   {
+    "ref": "J1",
+    "col": "Manufacturer Part",
+    "from": "MICRO5P",
+    "to": "Type-C-16P"
+   },
+   {
+    "ref": "J1",
+    "col": "Supplier Part",
+    "from": "C9900018929",
+    "to": "C9900216560"
+   }
+  ]
+ },
+ "drc": {
+  "ok": true,
+  "items_before": 4,
+  "items_after": 2,
+  "errors_before": 0,
+  "errors_after": 0,
+  "rules_before": [
+   "warn/ATTRMATCHCODE",
+   "warn/CHECKFLOATPIN",
+   "warn/SHOWDANDLING",
+   "warn/SHOWDANDLING"
+  ],
+  "rules_after": [
+   "warn/ATTRMATCHCODE",
+   "warn/CHECKFLOATPIN"
+  ],
+  "new_rules": [],
+  "gone_rules": [
+   "warn/SHOWDANDLING"
+  ]
+ },
+ "health": {
+  "ok": true,
+  "before": {
+   "total": 1,
+   "error": 0,
+   "warn": 1,
+   "by_rule": {
+    "INPUT_PROTECTION": 1
+   }
+  },
+  "after": {
+   "total": 1,
+   "error": 0,
+   "warn": 1,
+   "by_rule": {
+    "INPUT_PROTECTION": 1
+   }
+  },
+  "new": [],
+  "gone": []
+ },
+ "constraints": {
+  "ok": true,
+  "total": 2,
+  "violations": [],
+  "kinds": [
+   "rail"
+  ]
+ },
+ "verdict": "PASS",
+ "checked": 5
+}

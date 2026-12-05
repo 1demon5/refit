@@ -1,0 +1,25 @@
+{
+ "source": "由 design.graph.json 自动提取",
+ "rails": {
+  "VBUS": 5.0
+ },
+ "count": 2,
+ "constraints": [
+  {
+   "id": "K01",
+   "kind": "rail",
+   "nets": [
+    "VBUS"
+   ],
+   "note": "电源域 VBUS = 5V，必须仍接电源脚"
+  },
+  {
+   "id": "K02",
+   "kind": "rail",
+   "nets": [
+    "GND"
+   ],
+   "note": "地网络 GND"
+  }
+ ]
+}
