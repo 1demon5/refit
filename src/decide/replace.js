@@ -12,8 +12,12 @@ if (!found) throw new Error('找不到器件 ' + A.designator + '（已搜索图
 const ctx = found.ctx;
 out.page = found.pageName;
 
-// 1) 取旧器件信息（型号 + 位号 + 引脚）
+// 1) 取旧器件信息（型号 + 位号 + 引脚 + 真实坐标）
 const c0 = found.comp;
+// 未显式指定坐标时，用器件**当前位置**。写死坐标会把两个器件放到同一点，
+// 引脚落到别人的导线上，网表被污染（实测：C7 被放到 C6 位置，C7.1 串进 XTAL_IN）。
+const curX = (A.x === undefined || A.x === null) ? c0.x : A.x;
+const curY = (A.y === undefined || A.y === null) ? c0.y : A.y;
 out.oldDevice = (c0.props && (c0.props['Manufacturer Part'] || c0.props.Device)) || c0.primitiveId;
 
 const oldPins = await __EDA__.pinsOf(ctx, A.designator);
@@ -41,7 +45,7 @@ let placedPins = null, usedOff = null;
 for (const [dx, dy] of OFFS) {
   const add = await eda.sch_SourcePrimitiveComponent.add({
     ...ctx, libraryUuid: A.newLibraryUuid, name: A.newName,
-    x: A.x + dx, y: A.y + dy, designator: A.designator
+    x: curX + dx, y: curY + dy, designator: A.designator
   });
   if (!add || !add.ok) continue;
   const ps = await __EDA__.pinsOf(ctx, A.designator);

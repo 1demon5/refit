@@ -1,0 +1,73 @@
+{
+ "spec": {
+  "crystal": {
+   "cl_pf": 8,
+   "c_stray_pf": 5
+  }
+ },
+ "found": {
+  "crystal": "Y1",
+  "load_caps": {
+   "C6": {
+    "value": "15pF",
+    "pf": 15.0,
+    "nets": [
+     "GND",
+     "XTAL_IN"
+    ]
+   },
+   "C7": {
+    "value": "15pF",
+    "pf": 15.0,
+    "nets": [
+     "GND",
+     "XTAL_OUT"
+    ]
+   }
+  },
+  "pulls": {
+   "R1": {
+    "value": "10kΩ",
+    "ohm": 10000.0,
+    "nets": [
+     "N_RST",
+     "V33"
+    ]
+   },
+   "R2": {
+    "value": "10kΩ",
+    "ohm": 10000.0,
+    "nets": [
+     "GND",
+     "N_BOOT"
+    ]
+   }
+  }
+ },
+ "eco": [
+  {
+   "ref": "C6",
+   "action": "change_value",
+   "from": "15pF",
+   "to": "5.6pF",
+   "reason": "负载电容应为 5.6pF（CL=8.0pF，杂散 5.0pF）"
+  },
+  {
+   "ref": "C7",
+   "action": "change_value",
+   "from": "15pF",
+   "to": "5.6pF",
+   "reason": "负载电容应为 5.6pF（CL=8.0pF，杂散 5.0pF）"
+  }
+ ],
+ "calc": {
+  "cl_target_pf": 8.0,
+  "c_stray_pf": 5.0,
+  "c_ideal_pf": 6.0,
+  "c_pick_pf": 5.6,
+  "cl_achieved_pf": 7.8,
+  "error_pf": -0.2,
+  "ppm_per_pf": 15.0,
+  "ppm_estimate": -3.0
+ }
+}

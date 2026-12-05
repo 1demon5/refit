@@ -1,0 +1,64 @@
+{
+ "raw": {
+  "project": "REFITCaseD2",
+  "pages": [
+   {
+    "page": "P1",
+    "count": 3
+   }
+  ],
+  "items": [
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "ATTRMATCHCODE",
+    "message": "",
+    "primitives": [
+     "C4($1I6)",
+     "R1($1I8)",
+     "R2($1I9)",
+     "R3($1I10)"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "CHECKFLOATPIN",
+    "message": "",
+    "primitives": [
+     "U1",
+     "U1",
+     "U1",
+     "U1",
+     "U1",
+     "U1"
+    ]
+   },
+   {
+    "page": "P1",
+    "type": "warn",
+    "rule": "CHECKFLOATPIN",
+    "message": "",
+    "primitives": [
+     "U1",
+     "U1",
+     "J1",
+     "J1"
+    ]
+   }
+  ]
+ },
+ "summary": {
+  "total": 3,
+  "errors": 0,
+  "warnings": 3,
+  "other": 0,
+  "by_type": {
+   "warn": 3
+  },
+  "by_pair": {
+   "warn/ATTRMATCHCODE": 1,
+   "warn/CHECKFLOATPIN": 2
+  }
+ }
+}

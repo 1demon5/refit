@@ -1,0 +1,57 @@
+{
+ "spec": {
+  "crystal": {
+   "cl_pf": 12,
+   "c_stray_pf": 5
+  }
+ },
+ "found": {
+  "crystal": "Y1",
+  "load_caps": {
+   "C6": {
+    "value": "15pF",
+    "pf": 15.0,
+    "nets": [
+     "GND",
+     "XTAL_IN"
+    ]
+   },
+   "C7": {
+    "value": "15pF",
+    "pf": 15.0,
+    "nets": [
+     "GND",
+     "XTAL_OUT"
+    ]
+   }
+  },
+  "pulls": {
+   "R1": {
+    "value": "10kΩ",
+    "ohm": 10000.0,
+    "nets": [
+     "N_RST",
+     "V33"
+    ]
+   },
+   "R2": {
+    "value": "10kΩ",
+    "ohm": 10000.0,
+    "nets": [
+     "GND",
+     "N_BOOT"
+    ]
+   }
+  }
+ },
+ "eco": [],
+ "calc": {
+  "cl_target_pf": 12.0,
+  "c_stray_pf": 5.0,
+  "c_ideal_pf": 14.0,
+  "c_pick_pf": 15,
+  "cl_achieved_pf": 12.5,
+  "error_pf": 0.5,
+  "ppm_estimate": 2083.3
+ }
+}
