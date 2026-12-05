@@ -52,6 +52,8 @@ def build_graph(netlist: dict[str, Any]) -> dict[str, Any]:
             "designator": designator,
             "device": props.get("Device", ""),
             "footprint": props.get("Footprint", ""),
+            "footprintName": props.get("FootprintName", ""),
+            "supplierFootprint": props.get("Supplier Footprint", ""),
             "symbol": props.get("Symbol", ""),
             "manufacturerPart": props.get("Manufacturer Part", ""),
             "supplierPart": props.get("Supplier Part", ""),
