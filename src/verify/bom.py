@@ -149,9 +149,10 @@ def main(argv=None) -> int:
     ap.add_argument("--after", default=r"C:\Users\Administrator\Documents\LCEDA-Pro\projects\REFITCaseA\REFITCaseA.eprj3")
     ap.add_argument("--offline", action="store_true", help="用仓库内已存 BOM 文本")
     ap.add_argument("--target", default="U3")
+    ap.add_argument("--out-dir", default=None, help="证据输出目录，默认 evidence/case-a/bom")
     a = ap.parse_args(argv)
 
-    ev = ROOT / "evidence" / "case-a" / "bom"
+    ev = Path(a.out_dir) if a.out_dir else ROOT / "evidence" / "case-a" / "bom"
     if a.offline:
         ta = (ev / "before.csv").read_text(encoding="utf-8")
         tb = (ev / "after.csv").read_text(encoding="utf-8")

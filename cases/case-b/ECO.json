@@ -1,0 +1,84 @@
+{
+ "case": "case-b",
+ "label": "Case B｜换主控：CH32V203C8T6 → GD32F303CCT6",
+ "target": "U1",
+ "topology": {
+  "ok": true,
+  "nets_before": 8,
+  "nets_after": 8,
+  "comps_before": 11,
+  "comps_after": 11,
+  "planned": [],
+  "unexpected": [],
+  "by_plan": false
+ },
+ "bom": {
+  "ok": true,
+  "rows_before": 7,
+  "rows_after": 7,
+  "refs_before": 11,
+  "refs_after": 11,
+  "changed": [
+   {
+    "ref": "U1",
+    "col": "Comment",
+    "from": "CH32V203C8T6",
+    "to": "GD32F303CCT6"
+   },
+   {
+    "ref": "U1",
+    "col": "Manufacturer Part",
+    "from": "CH32V203C8T6",
+    "to": "GD32F303CCT6"
+   },
+   {
+    "ref": "U1",
+    "col": "Manufacturer",
+    "from": "WCH(沁恒)",
+    "to": "GigaDevice(兆易创新)"
+   },
+   {
+    "ref": "U1",
+    "col": "Supplier Part",
+    "from": "C3001172",
+    "to": "C116151"
+   }
+  ]
+ },
+ "drc": {
+  "ok": true,
+  "items_before": 3,
+  "items_after": 3,
+  "errors_before": 0,
+  "errors_after": 0,
+  "rules_before": [
+   "warn/ATTRMATCHCODE",
+   "warn/CHECKFLOATPIN",
+   "warn/CHECKFLOATPIN"
+  ],
+  "rules_after": [
+   "warn/ATTRMATCHCODE",
+   "warn/CHECKFLOATPIN",
+   "warn/CHECKFLOATPIN"
+  ]
+ },
+ "health": {
+  "ok": true,
+  "before": {
+   "total": 0,
+   "error": 0,
+   "warn": 0,
+   "by_rule": {}
+  },
+  "after": {
+   "total": 0,
+   "error": 0,
+   "warn": 0,
+   "by_rule": {}
+  },
+  "new": [],
+  "gone": []
+ },
+ "verdict": "PASS",
+ "checked": 4
+}

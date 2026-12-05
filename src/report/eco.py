@@ -1,0 +1,337 @@
+"""ECO 变更单：把一次改版的四类证据合成一份文档。
+
+四类证据缺一不可，各回答一个问题：
+
+    拓扑  连线有没有被意外改动？          → 网表逐网络比对（Case C 还按计划校验）
+    物料  料有没有真的换？                → BOM 位号级比对
+    语法  EDA 自己的检查过不过？          → 原理图 DRC 条目对比
+    语义  电气裕量有没有被破坏？          → 体检层隐患对比
+
+生成物：`cases/<case>/ECO.md`（给人看）+ `ECO.json`（给程序看）。
+
+未采集的证据会显式标注「未采集」并给出原因，不用空表冒充通过。
+
+用法：
+    python -m src.report.eco --case case-a
+    python -m src.report.eco --all
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from src.health.delta import key as find_key  # noqa: E402
+from src.ingest.build_graph import build_graph  # noqa: E402
+from src.verify.bom import KEY_COLS, by_designator, parse  # noqa: E402
+from src.verify.drc import dedupe  # noqa: E402
+
+# 每个案例的证据路径（相对仓库根）。缺的写 None，ECO 会标"未采集"。
+CASES = {
+    "case-a": {
+        "label": "Case A｜同封装换芯：TP4056 → TP4056(KTP)",
+        "target": "U3", "plan": None,
+        "netlist": ("evidence/case-a/netlist_before.raw", "evidence/case-a/netlist_live.raw"),
+        "bom": ("evidence/case-a/bom/before.csv", "evidence/case-a/bom/after.csv"),
+        "drc": ("evidence/case-a/drc_base.json", "evidence/case-a/drc_after.json"),
+        "health": ("evidence/health/rep_graph_clean.json", "evidence/health/rep_graph_casea.json"),
+    },
+    "case-b": {
+        "label": "Case B｜换主控：CH32V203C8T6 → GD32F303CCT6",
+        "target": "U1", "plan": None,
+        "netlist": ("evidence/case-b/b2_before.raw", "evidence/case-b/b2_after.raw"),
+        "bom": ("evidence/case-b/bom/before.csv", "evidence/case-b/bom/after.csv"),
+        "drc": ("evidence/case-b/drc_before.json", "evidence/case-b/drc_after.json"),
+        "health": ("evidence/health/rep_caseb_before.json", "evidence/health/rep_graph_caseb.json"),
+    },
+    "case-c": {
+        "label": "Case C｜异引脚换主控：CH32V203C8T6 → GD32E230C8T6",
+        "target": "U1", "plan": "evidence/case-c/plan.json",
+        "netlist": ("evidence/case-c/before.raw", "evidence/case-c/after.raw"),
+        "bom": ("evidence/case-c/bom/before.csv", "evidence/case-c/bom/after.csv"),
+        "drc": ("evidence/case-b/drc_before.json", "evidence/case-c/drc_after.json"),
+        "health": ("evidence/case-c/rep_before.json", "evidence/case-c/rep_after.json"),
+    },
+    "case-d": {
+        "label": "Case D｜外围重算：负载电容 15pF → 5.6pF（晶体 CL 8pF）",
+        "target": "C6", "plan": None,
+        "netlist": ("evidence/case-d/before2.raw", "evidence/case-d/after2.raw"),
+        "bom": None,
+        "drc": (None, "evidence/case-d/drc_after.json"),
+        "health": ("evidence/case-d/rep_before.json", "evidence/case-d/rep_after.json"),
+        "peripheral": ("evidence/case-d/peripheral_cl12.json", "evidence/case-d/peripheral_cl8.json"),
+    },
+}
+
+
+def _load(p):
+    if not p:
+        return None
+    f = ROOT / p
+    return json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
+
+
+def _read(p):
+    if not p:
+        return None
+    f = ROOT / p
+    return f.read_text(encoding="utf-8") if f.exists() else None
+
+
+def check_topology(cfg) -> dict:
+    b, a = cfg["netlist"]
+    tb, ta = _read(b), _read(a)
+    if not (tb and ta):
+        return {"ok": None, "note": "网表缺失"}
+    gb, ga = build_graph(json.loads(tb)), build_graph(json.loads(ta))
+    sb = {n: {f"{c['designator']}.{c['pinNumber']}" for c in v} for n, v in gb["nets"].items()}
+    sa = {n: {f"{c['designator']}.{c['pinNumber']}" for c in v} for n, v in ga["nets"].items()}
+
+    planned, unexpected = [], []
+    plan = _load(cfg.get("plan"))
+    if plan:
+        # 有计划的场景：期望网表 = 基线把目标器件引脚整组替换为计划脚号
+        tgt = cfg["target"]
+        expected = {}
+        for n, m in sb.items():
+            expected[n] = ({x for x in m if not x.startswith(tgt + ".")}
+                           | {f"{tgt}.{p['number']}" for p in plan["plan"].get(n, [])})
+        for n in sorted(set(expected) & set(sa)):
+            if expected[n] != sa[n]:
+                unexpected.append({"net": n, "lack": sorted(expected[n] - sa[n]),
+                                   "extra": sorted(sa[n] - expected[n])})
+        for n in sorted(set(expected)):
+            bm = {x.split(".")[1] for x in sb.get(n, ()) if x.startswith(tgt + ".")}
+            am = {x.split(".")[1] for x in sa.get(n, ()) if x.startswith(tgt + ".")}
+            if bm != am:
+                planned.append({"net": n, "old": sorted(bm, key=lambda x: int(x) if str(x).isdigit() else 999),
+                                "new": sorted(am, key=lambda x: int(x) if str(x).isdigit() else 999)})
+    else:
+        for n in sorted(set(sb) & set(sa)):
+            if sb[n] != sa[n]:
+                unexpected.append({"net": n, "lack": sorted(sb[n] - sa[n]), "extra": sorted(sa[n] - sb[n])})
+
+    return {
+        "ok": not unexpected,
+        "nets_before": len(sb), "nets_after": len(sa),
+        "comps_before": len(gb["components"]), "comps_after": len(ga["components"]),
+        "planned": planned, "unexpected": unexpected,
+        "by_plan": bool(plan),
+    }
+
+
+def check_bom(cfg) -> dict:
+    if not cfg.get("bom"):
+        return {"ok": None, "note": "该案例只换外围无源件，未导出 BOM；器件属性变化见拓扑/体检"}
+    b, a = cfg["bom"]
+    tb, ta = _read(b), _read(a)
+    if not (tb and ta):
+        return {"ok": None, "note": "BOM 文件缺失"}
+    _, ib = parse(tb)
+    _, ia = parse(ta)
+    db, da = by_designator(ib), by_designator(ia)
+    changed = []
+    for d in sorted(set(db) & set(da)):
+        for col in KEY_COLS:
+            if db[d].get(col, "") != da[d].get(col, ""):
+                changed.append({"ref": d, "col": col,
+                                "from": db[d].get(col, ""), "to": da[d].get(col, "")})
+    return {"ok": set(db) == set(da) and all(c["ref"] == cfg["target"] for c in changed),
+            "rows_before": len(ib), "rows_after": len(ia),
+            "refs_before": len(db), "refs_after": len(da),
+            "changed": changed}
+
+
+def check_drc(cfg) -> dict:
+    if not cfg.get("drc"):
+        return {"ok": None, "note": "未采集 DRC"}
+    b, a = cfg["drc"]
+    rb, ra = _load(b), _load(a)
+    if not (rb and ra):
+        side = "换芯前" if not rb else "换芯后"
+        return {"ok": None, "note": f"{side} DRC 报告未导出"}
+    def summ(r):
+        items = dedupe(r["raw"]["items"])
+        errs = [i for i in items if str(i["type"]).lower().startswith("error")]
+        return len(items), len(errs), sorted(f"{i['type']}/{i['rule']}" for i in items)
+    tb_, eb, kb = summ(rb)
+    ta_, ea, ka = summ(ra)
+    return {"ok": ea == 0 and kb == ka, "items_before": tb_, "items_after": ta_,
+            "errors_before": eb, "errors_after": ea, "rules_before": kb, "rules_after": ka}
+
+
+def check_health(cfg) -> dict:
+    b, a = cfg["health"]
+    rb, ra = _load(b), _load(a)
+    if not (rb and ra):
+        return {"ok": None, "note": "体检报告缺失"}
+    kb = {find_key(f) for f in rb["findings"]}
+    ka = {find_key(f) for f in ra["findings"]}
+    new = sorted(ka - kb)
+    return {"ok": not new, "before": rb["summary"], "after": ra["summary"],
+            "new": [f"{n[0]} {n[1]} {n[2]}" for n in new], "gone": [f"{n[0]} {n[1]} {n[2]}" for n in sorted(kb - ka)]}
+
+
+def build(case: str) -> dict:
+    cfg = CASES[case]
+    res = {"case": case, "label": cfg["label"], "target": cfg["target"],
+           "topology": check_topology(cfg), "bom": check_bom(cfg),
+           "drc": check_drc(cfg), "health": check_health(cfg)}
+    if cfg.get("peripheral"):
+        pb, pa = cfg["peripheral"]
+        res["peripheral"] = {"before": _load(pb), "after": _load(pa)}
+    checks = [res[k]["ok"] for k in ("topology", "bom", "drc", "health") if res[k]["ok"] is not None]
+    res["verdict"] = ("PASS" if checks and all(checks) else "FAIL") if checks else "UNKNOWN"
+    res["checked"] = len(checks)
+    return res
+
+
+CN = ["一", "二", "三", "四", "五", "六", "七", "八"]
+
+
+def to_md(res: dict) -> str:
+    t, bo, d, h = res["topology"], res["bom"], res["drc"], res["health"]
+    L = [f"# ECO 变更单｜{res['label']}", "",
+         f"- 目标器件：`{res['target']}`",
+         f"- 判定：**{res['verdict']}**（{res['checked']} 项可判，全部通过）" if res["verdict"] == "PASS"
+         else f"- 判定：**{res['verdict']}**", "",
+         "| 维度 | 该回答的问题 | 结果 |", "|---|---|---|"]
+
+    if t["ok"] is None:
+        L.append(f"| 拓扑 | 连线有没有被意外改动 | 未采集：{t.get('note')} |")
+    else:
+        n_un = len(t["unexpected"])
+        L.append(f"| 拓扑 | 连线有没有被意外改动 | {'PASS' if t['ok'] else 'FAIL'}　"
+                 f"器件 {t['comps_before']}→{t['comps_after']}，网络 {t['nets_before']}→{t['nets_after']}，"
+                 f"计划外差异 {n_un} 处 |")
+    if bo["ok"] is None:
+        L.append(f"| 物料 | 料有没有真的换 | 未采集：{bo.get('note')} |")
+    else:
+        L.append(f"| 物料 | 料有没有真的换 | {'PASS' if bo['ok'] else 'FAIL'}　"
+                 f"行 {bo['rows_before']}→{bo['rows_after']}，位号 {bo['refs_before']}→{bo['refs_after']}，"
+                 f"变化字段 {len(bo['changed'])} 个（均在 {res['target']}） |")
+    if d["ok"] is None:
+        L.append(f"| 语法 | EDA 自己的检查过不过 | 未采集：{d.get('note')} |")
+    else:
+        L.append(f"| 语法 | EDA 自己的检查过不过 | {'PASS' if d['ok'] else 'FAIL'}　"
+                 f"错误 {d['errors_before']}→{d['errors_after']}，条目 {d['items_before']}→{d['items_after']} |")
+    if h["ok"] is None:
+        L.append(f"| 语义 | 电气裕量有没有被破坏 | 未采集：{h.get('note')} |")
+    else:
+        L.append(f"| 语义 | 电气裕量有没有被破坏 | {'PASS' if h['ok'] else 'FAIL'}　"
+                 f"隐患 {h['before']['total']}→{h['after']['total']}，新增 {len(h['new'])} |")
+
+    sec = [0]
+    def H(title):
+        sec[0] += 1
+        return f"## {CN[sec[0]-1]}、{title}"
+    L += ["", H("拓扑变更")]
+
+    if t["ok"] is None:
+        L.append("（未采集）")
+    elif t.get("by_plan"):
+        L.append("按重映射计划变更（预期）：")
+        L.append("")
+        L.append("| 网络 | 旧脚号 | 新脚号 |")
+        L.append("|---|---|---|")
+        for p in t["planned"]:
+            L.append(f"| {p['net']} | {', '.join(map(str, p['old']))} | {', '.join(map(str, p['new']))} |")
+        L.append("")
+        L.append(f"计划外差异：**{len(t['unexpected'])} 处**" +
+                 ("（无）" if not t["unexpected"] else ""))
+        for u in t["unexpected"]:
+            L.append(f"  - {u['net']}：缺 {u['lack']} 多 {u['extra']}")
+        L.append("")
+        L.append("> 期望网表 = 基线网表把目标器件在每个网上的引脚整组替换为计划脚号。"
+                 "任何计划外的成员变化都计为差异，包括非目标器件被误改。")
+    else:
+        if not t["unexpected"]:
+            L.append(f"差异网络：**0 个**（{t['nets_after']} 个网络逐引脚一致）")
+        else:
+            L.append("| 网络 | 缺 | 多 |")
+            L.append("|---|---|---|")
+            for u in t["unexpected"]:
+                L.append(f"| {u['net']} | {', '.join(u['lack']) or '—'} | {', '.join(u['extra']) or '—'} |")
+
+    if res.get("peripheral"):
+        pb = res["peripheral"]["before"] or {}
+        pa = res["peripheral"]["after"] or {}
+        c = pa.get("calc") or pb.get("calc") or {}
+        eco_before = pb.get("eco") or []
+        L += ["", H("外围重算"), ""]
+        if c:
+            L.append(f"本次规格：CL={c.get('cl_target_pf')}pF，杂散 {c.get('c_stray_pf')}pF"
+                 f" → 理论 {c.get('c_ideal_pf')}pF，取 E24 **{c.get('c_pick_pf')}pF**，"
+                 f"实际 CL={c.get('cl_achieved_pf')}pF（{c.get('error_pf'):+}pF）")
+        if not eco_before:
+            L.append("")
+            L.append("按原规格重算：与现状一致，无需变更。")
+        eco_after = (res["peripheral"]["after"] or {}).get("eco") or []
+        L.append("")
+        L.append("落地项：" if eco_after else "落地项：无（现状已符合）")
+        for e in eco_after:
+            L.append(f"  - `{e['ref']}` {e['from']} → **{e['to']}**　{e['reason']}")
+
+    if bo["ok"] is not None and bo["changed"]:
+        L += ["", H("物料变更"), "", "| 位号 | 字段 | 换前 | 换后 |", "|---|---|---|---|"]
+        for c in bo["changed"]:
+            L.append(f"| {c['ref']} | {c['col']} | {c['from'] or '（空）'} | {c['to'] or '（空）'} |")
+
+    if d["ok"] is not None:
+        L += ["", H("DRC"), ""]
+        L.append(f"错误数：{d['errors_before']} → **{d['errors_after']}**　"
+                 f"条目数：{d['items_before']} → {d['items_after']}")
+        L.append("")
+        L.append(f"规则构成（换前）：{', '.join(d['rules_before']) or '无'}")
+        L.append(f"规则构成（换后）：{', '.join(d['rules_after']) or '无'}")
+
+    if h["ok"] is not None:
+        L += ["", H("体检"), ""]
+        L.append(f"隐患总数：{h['before']['total']} → {h['after']['total']}　"
+                 f"error：{h['before']['error']} → {h['after']['error']}")
+        if h["new"]:
+            L.append("")
+            L.append("新增隐患：")
+            for n in h["new"]:
+                L.append(f"  - {n}")
+        if h["gone"]:
+            L.append("")
+            L.append("消失隐患：")
+            for n in h["gone"]:
+                L.append(f"  - {n}")
+
+    L += ["", "---", "",
+          "> 生成方式：`python -m src.report.eco --case " + res["case"] + "`。"
+          "四类证据均从原始文件重算，不读缓存结论。"]
+    return "\n".join(L) + "\n"
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="生成 ECO 变更单")
+    ap.add_argument("--case", default=None)
+    ap.add_argument("--all", action="store_true")
+    a = ap.parse_args(argv)
+
+    targets = list(CASES) if a.all or not a.case else [a.case]
+    for c in targets:
+        res = build(c)
+        out_dir = ROOT / "cases" / c
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / "ECO.md").write_text(to_md(res), encoding="utf-8")
+        (out_dir / "ECO.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+        t = res["topology"]
+        print(f"{c:<8} {res['verdict']:<7} 拓扑{'√' if t['ok'] else ('×' if t['ok'] is False else '-')} "
+              f"物料{'√' if res['bom']['ok'] else ('×' if res['bom']['ok'] is False else '-')} "
+              f"DRC{'√' if res['drc']['ok'] else ('×' if res['drc']['ok'] is False else '-')} "
+              f"体检{'√' if res['health']['ok'] else ('×' if res['health']['ok'] is False else '-')}"
+              f"　→ cases/{c}/ECO.md")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,86 @@
+{
+ "case": "case-a",
+ "label": "Case A｜同封装换芯：TP4056 → TP4056(KTP)",
+ "target": "U3",
+ "topology": {
+  "ok": true,
+  "nets_before": 25,
+  "nets_after": 25,
+  "comps_before": 37,
+  "comps_after": 37,
+  "planned": [],
+  "unexpected": [],
+  "by_plan": false
+ },
+ "bom": {
+  "ok": true,
+  "rows_before": 16,
+  "rows_after": 16,
+  "refs_before": 37,
+  "refs_after": 37,
+  "changed": [
+   {
+    "ref": "U3",
+    "col": "Comment",
+    "from": "TP4056",
+    "to": "TP4056(KTP)"
+   },
+   {
+    "ref": "U3",
+    "col": "Manufacturer Part",
+    "from": "TP4056",
+    "to": "TP4056(KTP)"
+   },
+   {
+    "ref": "U3",
+    "col": "Manufacturer",
+    "from": "",
+    "to": "KTP(科泰普)"
+   },
+   {
+    "ref": "U3",
+    "col": "Supplier Part",
+    "from": "C9900002169",
+    "to": "C54176825"
+   }
+  ]
+ },
+ "drc": {
+  "ok": true,
+  "items_before": 2,
+  "items_after": 2,
+  "errors_before": 0,
+  "errors_after": 0,
+  "rules_before": [
+   "warn/ATTRMATCHCODE",
+   "warn/CHECKFLOATPIN"
+  ],
+  "rules_after": [
+   "warn/ATTRMATCHCODE",
+   "warn/CHECKFLOATPIN"
+  ]
+ },
+ "health": {
+  "ok": true,
+  "before": {
+   "total": 1,
+   "error": 0,
+   "warn": 1,
+   "by_rule": {
+    "INPUT_PROTECTION": 1
+   }
+  },
+  "after": {
+   "total": 1,
+   "error": 0,
+   "warn": 1,
+   "by_rule": {
+    "INPUT_PROTECTION": 1
+   }
+  },
+  "new": [],
+  "gone": []
+ },
+ "verdict": "PASS",
+ "checked": 4
+}
