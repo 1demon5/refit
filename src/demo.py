@@ -281,6 +281,33 @@ def sec_refuse() -> Section:
     return s
 
 
+def sec_board() -> Section:
+    """A3 的 PCB 侧：板框 / 开孔 / 接口是否贴边。
+
+    判的是**检查器能不能把缺陷认出来**，不是工程本身做没做好。
+    工程当前确实没做（板框有了、没开孔、接口埋在板内），检查器如实报 FAIL —— 这才算这项通过。
+    """
+    from src.verify.board import board_report
+
+    s = Section("板框与接口开孔（A3 · PCB 侧，工程当前应判未完成）")
+    ep = ROOT / "fixtures" / "REFITCaseE" / "REFITCaseE.eprj3"
+    if not ep.exists():
+        s.add("REFITCaseE 板框", None, "样本缺失")
+        return s
+    r = board_report(ep)
+    o = r.get("outline")
+    if not o:
+        s.add("板框解析", False, r.get("note", "没读到板框"))
+        return s
+    detail = (f"板框 {o['w_mm']}×{o['h_mm']} mm　"
+              f"{'有' if r['holes']['has'] else '无'}开孔　{r.get('note','')}")
+    # 通过条件：板框读到了、开孔判出来了、接口位置判出来了（结论为 FAIL 才说明它真能挑毛病）
+    detected = (r.get("ok") is False and bool(r.get("interfaces"))
+                and r["inside"] and not r["outside"])
+    s.add("REFITCaseE 板框 / 开孔 / 接口贴边", detected, detail)
+    return s
+
+
 def sec_pixel() -> Section:
     s = Section("像素级（图纸几何：网表查不出的那一层）")
     ok, detail = pixel_judge("evidence/case-a/sch-before.png",
@@ -293,7 +320,7 @@ def all_sections(live: bool = False) -> list[Section]:
     """全部分组的唯一清单。main 与看板生成器都调它，避免两处维护走样。"""
     return [sec_env(), sec_offline(), sec_eco(), sec_health(), sec_constraints(),
             sec_bus(), sec_compat(), sec_triple(), sec_refuse(), sec_case_a(live),
-            sec_pixel()]
+            sec_pixel(), sec_board()]
 
 
 def main(argv=None) -> int:

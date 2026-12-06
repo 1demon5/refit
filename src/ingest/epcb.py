@@ -81,6 +81,39 @@ def _as_list(v) -> list:
     return []
 
 
+def _board_outline(b: dict) -> dict | None:
+    """解析板框 POLY。
+
+    实测 body.path 形如 ``["R", 50, -85, 1075, 715, 0, 0]``：
+    首段 "R"（矩形）+ 左上角 x/y + 宽 + 高 + 旋转 + 圆角。
+    有多种段时就说明板框被切成多段，**可能带开孔或异形**，这里如实记下来，
+    不猜内环——宁可标「多段待人工确认」，也不假装判过了。
+    """
+    path = b.get("path") or []
+    if not isinstance(path, list) or not path:
+        return None
+    seg = path[0]
+    if not (isinstance(seg, str) and seg == "R" and len(path) >= 5):
+        return {"kind": "poly", "segments": len(path), "raw": path[:8],
+                "hasHole": None, "note": "非单矩形板框，需人工确认"}
+    x, y, w, h = path[1], path[2], path[3], path[4]
+    try:
+        x, y, w, h = float(x), float(y), float(w), float(h)
+    except (TypeError, ValueError):
+        return None
+    # 实测 y 轴向下为负：y=-85 是上边，向下延伸 h 到 y-h。
+    # 用 y+h 会让 6 个器件的坐标全部落在框外，与渲染图矛盾——这条已核对过。
+    return {
+        "kind": "rect", "segments": 1,
+        "x": x, "y": y, "w": w, "h": h,
+        "x2": x + w, "y2": y - h,
+        "yAxis": "down-negative",
+        "layer": b.get("layerId"),
+        "hasHole": False,
+        "note": "单段矩形，无内环 → 无开孔",
+    }
+
+
 def parse_board(path: Path) -> dict[str, Any]:
     """解析一个 .epcb2。"""
     comps: dict[str, dict] = {}          # 器件 uuid → {x,y,angle,uniqueId,designator}
@@ -93,6 +126,7 @@ def parse_board(path: Path) -> dict[str, Any]:
     net_names: set[str] = set()
     vias: list[dict] = []
     tracks = 0
+    board: dict | None = None
     problems: list[dict] = []
 
     for doc, duid, t, h, b in split_records(path):
@@ -125,6 +159,10 @@ def parse_board(path: Path) -> dict[str, Any]:
                          "drill": b.get("holeDiameter")})
         elif t == "LINE":
             tracks += 1
+        elif t == "POLY" and doc == "PCB" and isinstance(b, dict):
+            # 板框是唯一带 polyType 标记的 POLY。path 首段 "R" + 4 个参数 = 矩形。
+            if b.get("polyType") == "BOARD_OUTLINE" and board is None:
+                board = _board_outline(b)
 
     # 器件位号
     by_des: dict[str, dict] = {}
@@ -204,7 +242,9 @@ def parse_board(path: Path) -> dict[str, Any]:
             "netDefCount": len(net_names),
             "viaCount": len(vias),
             "trackSegments": tracks,
+            "hasBoardOutline": board is not None,
         },
+        "board": board,
         "components": {d: {k: v[k] for k in ("designator", "uniqueId", "x", "y", "angle",
                                             "footprint", "device")}
                        for d, v in by_des.items()},

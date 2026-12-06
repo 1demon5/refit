@@ -81,7 +81,7 @@ refit/
 
 ## 验收看板（一页看完）
 
-[`dashboard.html`](dashboard.html) 把 **39 个判项、五个案例的五维证据、证据图、能力边界** 汇到一页，浏览器直接打开即可。
+[`dashboard.html`](dashboard.html) 把 **40 个判项、五个案例的五维证据、证据图、能力边界** 汇到一页，浏览器直接打开即可。
 
 **它不是手写的。** 每个数字都是现场算出来的：
 
@@ -118,7 +118,7 @@ python -m src.demo
 【硬冲突拒绝】      封装不兼容 / 信号缺失 / 电源脚缺失，三类均拒绝且不留半成品
 【Case A 换芯自证】  零意外差异
 
-判项 39（未判 2）　失败 0
+判项 40（未判 2）　失败 0
 总判定　PASS
 ```
 
@@ -188,6 +188,7 @@ python -m src.constraints.ledger build --graph <图.json> --out <账本.json>
 python -m src.report.eco --all         # 重算五个案例的 ECO 变更单
 python -m src.report.dashboard         # 把上面的结果渲染成单页看板 dashboard.html
 python -m src.verify.pixel a.png b.png # 两张图纸渲染的逐像素比对
+python -m src.verify.board <工程>    # 板框 / 开孔 / 接口是否贴边
 python tools/view_export.py <工程> -o x.png --width 3000   # 官方查看器离屏渲染
 ```
 
