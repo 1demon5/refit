@@ -1,0 +1,75 @@
+{
+ "board": "PCB1",
+ "components": 6,
+ "placed": 6,
+ "missing": [],
+ "collapsed": [],
+ "stats": {
+  "componentCount": 6,
+  "padCount": 66,
+  "padNetCount": 26,
+  "netCount": 7,
+  "netDefCount": 8,
+  "viaCount": 0,
+  "trackSegments": 0,
+  "hasBoardOutline": true
+ },
+ "rows": [
+  {
+   "Ref": "C1",
+   "X_mil": 252.256,
+   "Y_mil": -329.095,
+   "X_mm": 6.407,
+   "Y_mm": -8.359,
+   "Rotation": 90,
+   "Unique ID": "gge2"
+  },
+  {
+   "Ref": "D1",
+   "X_mil": 793.671,
+   "Y_mil": -354.403,
+   "X_mm": 20.159,
+   "Y_mm": -9.002,
+   "Rotation": 270,
+   "Unique ID": "gge3"
+  },
+  {
+   "Ref": "J1",
+   "X_mil": 500.381,
+   "Y_mil": -363.067,
+   "X_mm": 12.71,
+   "Y_mm": -9.222,
+   "Rotation": 180,
+   "Unique ID": "gge5"
+  },
+  {
+   "Ref": "R3",
+   "X_mil": 557.548,
+   "Y_mil": -605.306,
+   "X_mm": 14.162,
+   "Y_mm": -15.375,
+   "Rotation": 0,
+   "Unique ID": "gge4"
+  },
+  {
+   "Ref": "R4",
+   "X_mil": 557.548,
+   "Y_mil": -527.605,
+   "X_mm": 14.162,
+   "Y_mm": -13.401,
+   "Rotation": 0,
+   "Unique ID": "gge6"
+  },
+  {
+   "Ref": "R5",
+   "X_mil": 557.548,
+   "Y_mil": -683.007,
+   "X_mm": 14.162,
+   "Y_mm": -17.348,
+   "Rotation": 180,
+   "Unique ID": "gge7"
+  }
+ ],
+ "ok": true,
+ "note": "6 颗器件均有独立坐标"
+}

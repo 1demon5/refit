@@ -305,6 +305,14 @@ def sec_board() -> Section:
     detected = (r.get("ok") is False and bool(r.get("interfaces"))
                 and r["inside"] and not r["outside"])
     s.add("REFITCaseE 板框 / 开孔 / 接口贴边", detected, detail)
+
+    # 坐标同步：BOM 每颗料都得有独立坐标，且不能叠在一起
+    from src.report.place import build as place_build
+
+    pr = place_build(ep)
+    s.add("REFITCaseE 坐标文件（pick-and-place）", pr.get("ok"),
+          f"{pr.get('placed')}/{pr.get('components')} 颗有坐标　"
+          f"叠料 {len(pr.get('collapsed') or [])} 组　{pr.get('note','')}")
     return s
 
 

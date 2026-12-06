@@ -1,0 +1,85 @@
+[
+ {
+  "model": "mock-reference",
+  "vendor": "（模拟）",
+  "version": "1.0",
+  "note": "规则算法的正解，用于自证评分器不误杀",
+  "case": "case-c",
+  "pass": true,
+  "violations": 0,
+  "nets_planned": 7,
+  "nets_expected": 7,
+  "by_rule": {},
+  "seconds": 0.0,
+  "tokens": null,
+  "first_violation": ""
+ },
+ {
+  "model": "mock-hardcode",
+  "vendor": "（模拟）",
+  "version": "1.0",
+  "note": "按源脚号硬搬（真实模型最常见的错）",
+  "case": "case-c",
+  "pass": false,
+  "violations": 2,
+  "nets_planned": 7,
+  "nets_expected": 7,
+  "by_rule": {
+   "G4": 2
+  },
+  "seconds": 0.0,
+  "tokens": null,
+  "first_violation": "脚36(PF7) 不是 VDD 脚（电源接到非电源脚）"
+ },
+ {
+  "model": "mock-hallucinate",
+  "vendor": "（模拟）",
+  "version": "1.0",
+  "note": "编造目标器件不存在的脚号",
+  "case": "case-c",
+  "pass": false,
+  "violations": 1,
+  "nets_planned": 7,
+  "nets_expected": 7,
+  "by_rule": {
+   "G2": 1
+  },
+  "seconds": 0.0,
+  "tokens": null,
+  "first_violation": "目标器件没有脚 99（幻觉）"
+ },
+ {
+  "model": "mock-incomplete",
+  "vendor": "（模拟）",
+  "version": "1.0",
+  "note": "漏掉一个网络",
+  "case": "case-c",
+  "pass": false,
+  "violations": 1,
+  "nets_planned": 6,
+  "nets_expected": 7,
+  "by_rule": {
+   "G1": 1
+  },
+  "seconds": 0.0,
+  "tokens": null,
+  "first_violation": "网络未出现在计划里（漏做）"
+ },
+ {
+  "model": "deepseek-chat",
+  "vendor": "DeepSeek",
+  "version": "deepseek-chat",
+  "note": "endpoint https://api.deepseek.com/v1",
+  "case": "case-c",
+  "pass": false,
+  "violations": 2,
+  "nets_planned": 7,
+  "nets_expected": 7,
+  "by_rule": {
+   "G4": 2
+  },
+  "seconds": 1.27,
+  "tokens": 1471,
+  "first_violation": "脚36(PF7) 不是 VDD 脚（电源接到非电源脚）"
+ }
+]

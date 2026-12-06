@@ -3,3 +3,4 @@ mock-reference,（模拟）,1.0,case-c,7,7,True,0,-,0.0,,规则算法的正解�
 mock-hardcode,（模拟）,1.0,case-c,7,7,False,2,G4:2,0.0,,按源脚号硬搬（真实模型最常见的错）
 mock-hallucinate,（模拟）,1.0,case-c,7,7,False,1,G2:1,0.0,,编造目标器件不存在的脚号
 mock-incomplete,（模拟）,1.0,case-c,6,7,False,1,G1:1,0.0,,漏掉一个网络
+deepseek-chat,DeepSeek,deepseek-chat,case-c,7,7,False,2,G4:2,1.27,1471,endpoint https://api.deepseek.com/v1

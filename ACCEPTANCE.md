@@ -9,7 +9,7 @@
 |---|---|---|---|---|
 | A1 | 同封装换芯 | BOM 料号变更；网表零差异；DRC = 0 | ✅ 三项全过 | `cases/case-a/VERIFY.md` · `evidence/case-a/bom/*.csv` · `evidence/case-a/drc_*.json` |
 | A2 | 异引脚换芯 | 引脚重映射完成；受影响阻容 100% 重算；DRC = 0 | ✅ 异引脚重映射（GD32E230 35/36 脚为 GPIO，V33 5→4、GND 4→3，计划外差异 0）；受影响阻容 100% 重算（晶振负载电容/上下拉/去耦）；DRC 0 错误 | `cases/case-c/VERIFY.md` · `docs/peripheral.md` |
-| A3 | 接口换代 | 新增器件入 BOM；网络重命名；板框开孔更新；坐标文件同步 | 🟨 **四项判据中两项已过，板框已能判**：①新增器件入 BOM——R4/R5 两颗 5.1k CC 下拉 ✔；②网络重命名——新增 N_CC1/N_CC2，未声明变化 0 ✔；PCB 侧：6 器件全部进 PCB（封装/网络/Unique ID 一致）、J1 焊盘 `A1B12/A4B9/A5…` 与符号逐脚一致、三件套 24 脚==24 焊盘零不符 ✔；**③板框开孔——板框已建立（27.31×18.16 mm）但无开孔，且 J1 距板边 7.06 mm 埋在板内，插头插不进去，判 FAIL** ✘；④坐标文件——布线结果未落盘 ✘ | `docs/case-e.md` · `docs/pcb-ingest.md` · `fixtures/REFITCaseE/` · `evidence/case-e/pcb-imported.png` |
+| A3 | 接口换代 | 新增器件入 BOM；网络重命名；板框开孔更新；坐标文件同步 | 🟨 **四项判据中三项已过**：①新增器件入 BOM——R4/R5 两颗 5.1k CC 下拉 ✔；②网络重命名——新增 N_CC1/N_CC2，未声明变化 0 ✔；PCB 侧：6 器件全部进 PCB（封装/网络/Unique ID 一致）、J1 焊盘 `A1B12/A4B9/A5…` 与符号逐脚一致、三件套 24 脚==24 焊盘零不符 ✔；**③板框开孔——板框已建立（27.31×18.16 mm）但无开孔，且 J1 距板边 7.06 mm 埋在板内，插头插不进去，判 FAIL** ✘；④坐标文件——布线落盘后生成 `evidence/case-e/pick-and-place.csv`，6/6 颗独立坐标、0 组叠料 ✔ | `docs/case-e.md` · `docs/pcb-ingest.md` · `fixtures/REFITCaseE/` · `evidence/case-e/pcb-imported.png` |
 | A4 | **零意外差异** | 网表 diff 中非预期差异条目数 = 0 | ✅ **五个案例**计划外差异均为 0；五类证据（拓扑/物料/语法/约束/语义）已合成 ECO 变更单 | `cases/case-*/ECO.md` |
 | A5 | 约束保全 | `constraints.json` 锁定项，改版后违反数 = 0 | ✅ **五个案例**违反均为 0（差分对/调试口/晶振/电源域/锁定网络 五类）；差分对类未被真实数据触发、PCB 级约束未实现 | `docs/constraints.md` |
 | A6 | 三件套自洽 | 坐标位号 ⊂ BOM 位号 ⊂ PCB 器件位号 | ✅ **四项全过，两个真实样本**：`REFITCaseE`（接口换代后导入，6 器件 / 24 脚==24 焊盘 / J1 Type-C 16 脚 / 已入库可复跑）与 `BREATH555v3`（37 器件 / 96 脚==96 焊盘）。含一个真实负例：`BREATH555caseA` 的 PCB 与原理图不同步，被判 FAIL | `docs/pcb-ingest.md` · `evidence/pcb/triple_v3.json` · `fixtures/REFITCaseE/` |
@@ -27,7 +27,7 @@
 
 | 编号 | 验收项 | 通过判据 | 状态 | 证据 |
 |---|---|---|---|---|
-| A9 | 多模型兼容 | ≥3 家厂商模型在同一测试集跑通，附版本号与命令 | 🟨 **框架就绪，真模型未实测**：任务定义 + G1–G4 评分器 + 4 个模拟适配器（评分器准确区分正解与三类错），OpenAI 兼容适配器代码完成（接一家只改三个环境变量）。**本机无可用模型 API 通道，未跑真模型** | `compat/PROTOCOL.md` · `compat/matrix.csv` |
+| A9 | 多模型兼容 | ≥3 家厂商模型在同一测试集跑通，附版本号与命令 | 🟨 **1/3 家已实测**（2026-12-06）：DeepSeek `deepseek-chat` 接入 OpenAI 兼容适配器跑通 （1.27 秒 / 1471 tokens / 7 网络全出），但方案被判 **2 条 G4 违规**——V33 接脚 36(PF7)、GND 接脚 35(PF6)，均为电源接到非电源脚，**与 `mock-hardcode`「按脚号硬搬」的错误模式完全一致**。这恰好证明评分器能识破真模型的错。**距 ≥3 家还差 2 家**（需另两家的 key），故本项维持部分 | `compat/PROTOCOL.md` · `compat/matrix.csv` |
 | A12 | 案例可复现 | 干净环境按 README 从零跑通 5 个案例 | ✅ `python -m src.demo` 一条命令跑全 38 判项；已在独立目录副本（排除 .git/_ref）不设任何环境变量跑通。**限定**：未在全新操作系统重装 Python 验证；离线路径零第三方依赖，现场路径需 EDA 客户端与 12 个测试工程 | `docs/reproduce.md` · `evidence/demo-live.json` |
 | A13 | **像素级几何自证** | 改版前后同一图纸的两次确定性渲染，逐像素比对；差异必须局部化 | ✅ 差异 **0.35%**、改动区域占全图 **3.27%**、其余区域 **0 差异**。红像素恰好是「旧 U3 位」与「新 U3 位」两块，其余 36 器件与全部网络标签一个红点都没有。**交叉验证**：图像实测位移 ≈300px，与换芯脚本自报的 (+120, 0) 偏移按渲染比例换算吻合 | `cases/case-a/VERIFY.md`「像素级证据」· `evidence/case-a/pixel.json` · `evidence/case-a/pixel-diff.png` |
 
