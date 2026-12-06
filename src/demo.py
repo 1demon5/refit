@@ -230,31 +230,38 @@ def sec_triple() -> Section:
 
     s = Section("三件套自洽（A6：原理图 / BOM / PCB）")
     root = config.projects_dir()
-    if root is None:
-        s.add("三件套自洽", None, "找不到工程目录（现场项），跳过")
-        return s
 
-    cases = [
-        ("BREATH555v3", True, "做过 PCB 导入与布线"),
-        ("BREATH555caseA", False, "PCB 是从 v3 复制来的，原理图已重建 → 应被判不同步"),
-    ]
-    for name, expect_pass, why in cases:
-        ep = root / name / f"{name}.eprj3"
-        if not ep.exists():
-            s.add(name, None, "工程缺失")
-            continue
+    def _judge(ep, expect_pass, why):
         r = triple_check(ep)
         if r["pass"] is None:
-            s.add(name, None, f"不可判：{r.get('note','')}")
-            continue
+            s.add(ep.parent.name, None, f"不可判：{r.get('note','')}")
+            return
         ok = (r["pass"] == expect_pass)
-        detail = f"{r['checked']} 判项　{r['note'] if 'note' in r else ''}".strip()
         if r["pass"]:
-            detail = f"{r['checked']} 判项全过　{why}"
+            s.add(f"{ep.parent.name}（期望PASS）", ok, f"{r['checked']} 判项全过　{why}")
         else:
             bad = next((c for c in r["checks"] if c["ok"] is False), None)
-            detail = f"被判不同步：{bad['detail'][:50] if bad else ''}"
-        s.add(f"{name}（期望{'PASS' if expect_pass else 'FAIL'}）", ok, detail)
+            s.add(f"{ep.parent.name}（期望FAIL）", ok,
+                  f"被判不同步：{bad['detail'][:50] if bad else ''}")
+
+    # 仓库内样本：评委 clone 下来就有，不依赖本地 projects 目录
+    repo_sample = ROOT / "fixtures" / "REFITCaseE" / "REFITCaseE.eprj3"
+    if repo_sample.exists():
+        _judge(repo_sample, True, "接口换代后导入 PCB，J1 = Type-C 16 脚")
+
+    if root is None:
+        s.add("本地样本", None, "找不到工程目录（现场项），跳过")
+        return s
+
+    for name, expect_pass, why in (
+        ("BREATH555v3", True, "做过 PCB 导入与布线"),
+        ("BREATH555caseA", False, "PCB 是从 v3 复制来的，原理图已重建 → 应被判不同步"),
+    ):
+        ep = root / name / f"{name}.eprj3"
+        if ep.exists():
+            _judge(ep, expect_pass, why)
+        else:
+            s.add(name, None, "工程缺失")
     return s
 
 

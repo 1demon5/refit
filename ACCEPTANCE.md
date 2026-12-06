@@ -9,10 +9,10 @@
 |---|---|---|---|---|
 | A1 | 同封装换芯 | BOM 料号变更；网表零差异；DRC = 0 | ✅ 三项全过 | `cases/case-a/VERIFY.md` · `evidence/case-a/bom/*.csv` · `evidence/case-a/drc_*.json` |
 | A2 | 异引脚换芯 | 引脚重映射完成；受影响阻容 100% 重算；DRC = 0 | ✅ 异引脚重映射（GD32E230 35/36 脚为 GPIO，V33 5→4、GND 4→3，计划外差异 0）；受影响阻容 100% 重算（晶振负载电容/上下拉/去耦）；DRC 0 错误 | `cases/case-c/VERIFY.md` · `docs/peripheral.md` |
-| A3 | 接口换代 | 新增器件入 BOM；网络重命名；板框开孔更新；坐标文件同步 | 🟨 **原理图侧已过**：J1 Micro-USB→Type-C（16 脚），新增 R4/R5 两颗 5.1k CC 下拉入 BOM，新增 N_CC1/N_CC2 网络，未声明变化 0；**板框开孔与坐标同步属 PCB 侧未做** | `docs/case-e.md` |
+| A3 | 接口换代 | 新增器件入 BOM；网络重命名；板框开孔更新；坐标文件同步 | 🟨 **前两项已过，PCB 导入已验**：J1 Micro-USB→Type-C-16P，新增 R4/R5 两颗 5.1k CC 下拉入 BOM，新增 N_CC1/N_CC2 网络，未声明变化 0；**PCB 侧已导入并判定**——6 器件全部进 PCB（封装/网络/Unique ID 一致）、J1 焊盘 `A1B12/A4B9/A5…` 与符号逐脚一致、三件套 24 脚==24 焊盘零不符。**未做**：板框与开孔（导入不生成板框）、布局布线、坐标文件 | `docs/case-e.md` · `docs/pcb-ingest.md` · `fixtures/REFITCaseE/` · `evidence/case-e/pcb-imported.png` |
 | A4 | **零意外差异** | 网表 diff 中非预期差异条目数 = 0 | ✅ **五个案例**计划外差异均为 0；五类证据（拓扑/物料/语法/约束/语义）已合成 ECO 变更单 | `cases/case-*/ECO.md` |
 | A5 | 约束保全 | `constraints.json` 锁定项，改版后违反数 = 0 | ✅ **五个案例**违反均为 0（差分对/调试口/晶振/电源域/锁定网络 五类）；差分对类未被真实数据触发、PCB 级约束未实现 | `docs/constraints.md` |
-| A6 | 三件套自洽 | 坐标位号 ⊂ BOM 位号 ⊂ PCB 器件位号 | ✅ **四项全过**（BREATH555v3）：位号 37==37、BOM 37⊂37、Unique ID 37 颗一致、**连线 96 脚==96 焊盘零差异**。含一个真实负例：BREATH555caseA 的 PCB 与原理图不同步，被判 FAIL。限定：全库仅 1 个工程有真实 PCB | `docs/pcb-ingest.md` · `evidence/pcb/triple_v3.json` |
+| A6 | 三件套自洽 | 坐标位号 ⊂ BOM 位号 ⊂ PCB 器件位号 | ✅ **四项全过，两个真实样本**：`REFITCaseE`（接口换代后导入，6 器件 / 24 脚==24 焊盘 / J1 Type-C 16 脚 / 已入库可复跑）与 `BREATH555v3`（37 器件 / 96 脚==96 焊盘）。含一个真实负例：`BREATH555caseA` 的 PCB 与原理图不同步，被判 FAIL | `docs/pcb-ingest.md` · `evidence/pcb/triple_v3.json` · `fixtures/REFITCaseE/` |
 | A7 | 拓扑语义等价 | I²C/SPI 挂载关系、上下拉归属与改版前等价 | ✅ 新造 Case F（CH32V203 + AT24C02 + 4.7k 上拉）实测：2 条 I²C 总线，主控/从设备/上下拉归属全等价；**3 个负例均被判 FAIL**（上拉换电压域、从设备脱离、总线消失）。限定：SPI 模式未实测，多主与总线开关不支持，网络命名须含 SCL/SDA | `docs/case-f.md` |
 | A8 | 异常处理 | 无兼容料时**拒绝执行**并说明原因，不产出半成品工程 | ✅ 三类拒绝全部满足「拒绝 + 说清原因 + **计划里不含被拒网络**」：封装不兼容 / 信号缺失 / 电源脚缺失。真实样本（LQFP-64 现场测）见 `cases/case-b/VERIFY.md`；后两类为构造样本——同封装兼容料之间不会自然出现 | `src/verify/refuse.py` · `evidence/refuse.json` |
 
