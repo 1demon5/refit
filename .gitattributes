@@ -1,0 +1,13 @@
+# eprj3 工程文件按字节原样存，绝不做换行转换。
+# 这些文件要原样喂给 EDA 客户端和查看器，CRLF/LF 差异会让格式校验和像素比对失真。
+fixtures/**/*.eprj3  -text
+fixtures/**/*.esch2  -text
+fixtures/**/*.epcb2  -text
+fixtures/**/*.epan2  -text
+fixtures/**/*.ecfg   -text
+fixtures/**/*.esym2  -text
+fixtures/**/*.elibz2 -text
+
+# 证据里的 JSON / CSV 也不转换，避免 diff 噪音
+evidence/**/*.json  -text
+evidence/**/*.csv   -text
