@@ -255,7 +255,8 @@ def sec_triple() -> Section:
 
     for name, expect_pass, why in (
         ("BREATH555v3", True, "做过 PCB 导入与布线"),
-        ("BREATH555caseA", False, "PCB 是 v3 的旧拷贝，网络与重建后的原理图不符 → 应判不同步"),
+        # 2026-12-07：caseA 的 J1↔U3 引脚重合已修复，它从「负例」变成「正例」
+        ("BREATH555caseA", True, "换芯后重建，已同步（原两处静默短路已修）"),
     ):
         ep = root / name / f"{name}.eprj3"
         if ep.exists():
@@ -264,6 +265,40 @@ def sec_triple() -> Section:
             _judge(ep, expect_pass, why, netlist=nl)
         else:
             s.add(name, None, "工程缺失")
+
+    # 合成负例：把 caseA 复制到临时目录，只改一个焊盘的网络名，三件套必须报出来。
+    # 加这个是因为 caseA 修好之后，原先那个"真实负例"没有了 —— 而一个只会说 PASS 的
+    # 检查器和一个只会说 FAIL 的检查器一样没用，负向能力必须一直有东西钉着。
+    src_proj = root / "BREATH555caseA"
+    if src_proj.exists():
+        import shutil, tempfile
+        tmp = Path(tempfile.mkdtemp(prefix="refit_neg_"))
+        try:
+            shutil.copytree(src_proj, tmp / "caseA")
+            pcb = next(iter((tmp / "caseA").glob("pcb/*.epcb2")))
+            txt = pcb.read_text(encoding="utf-8")
+            hit = 0
+            out = []
+            for line in txt.split("\n"):
+                if '"PAD_NET"' in line and "||" in line and hit == 0:
+                    head, _, body = line.partition("||")
+                    obj = json.loads(body.rstrip().rstrip("|"))
+                    if obj.get("padNet") == "GND":       # 只改第一个 GND 焊盘
+                        obj["padNet"] = "GND_TAMPERED"
+                        tail = body[len(body.rstrip("|")):]
+                        line = (head + "||" + json.dumps(obj, ensure_ascii=False,
+                                                         separators=(",", ":")) + tail)
+                        hit = 1
+                out.append(line)
+            pcb.write_text("\n".join(out), encoding="utf-8")
+            r = triple_check(tmp / "caseA" / "BREATH555caseA.eprj3")
+            bad = [c for c in r["checks"] if c["ok"] is False]
+            s.add("合成负例：改掉一个焊盘网络，三件套必须报出来",
+                  bool(hit) and r["pass"] is False and len(bad) >= 1,
+                  f"{'已篡改 1 个焊盘' if hit else '篡改失败'}　判定 {r.get('pass')}　"
+                  f"命中 {(bad[0]['name'] if bad else '无')}")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
     return s
 
 
@@ -358,13 +393,21 @@ def sec_pinshort() -> Section:
     if casea is None or not casea.exists():
         s.add("caseA 已知两处短路", None, "样本不在本机（现场项）")
         return s
+    # ② caseA 的回归断言：2026-12-07 修掉了 J1↔U3 的两处重合，
+    #    这里钉死「那两对引脚必须分别在两个网络上」，不写"必须仍然有短路"
+    #    —— 否则修好了反而变红。
     r = find_coincident(casea)
-    # 若 caseA 日后被修复，此处期望值需同步改为 0
-    s.add("caseA 应检出两处短路（已知缺陷）", r["harmfulGroups"] >= 2,
-          f"检出 {r['harmfulGroups']} 处　" +
-          "；".join(f"{g['x']:.0f},{g['y']:.0f} " +
-                    "/".join(f"{p['designator']}.{p['number']}" for p in g["pins"])
-                    for g in r["groups"] if g["harmful"]))
+    from src.ingest.esch import project_to_graph
+    nets = {k: (v.get("net") or "") for k, v in
+            (project_to_graph(casea).get("pins") or {}).items()}
+    pairs = [("J1.A5", "U3.1"), ("J1.A9", "U3.2")]
+    same = [(a, b) for a, b in pairs
+            if nets.get(a) and nets.get(a) == nets.get(b)]
+    detail = "　".join(f"{a}={nets.get(a) or '(空)'} / {b}={nets.get(b) or '(空)'}"
+                       for a, b in pairs)
+    s.add("caseA 修复后：J1.A5/U3.1、J1.A9/U3.2 必须分属不同网络",
+          r["harmfulGroups"] == 0 and not same,
+          f"引脚重合 {r['harmfulGroups']} 处　{detail}")
     return s
 
 

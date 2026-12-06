@@ -156,7 +156,7 @@ footer b{color:var(--ink2);font-weight:500}
   <div class="verdict pass">总判定 PASS</div>
 </header>
 
-<div class="stats"><div class="stat hl"><b>47</b><span>判项（未判 2）</span></div><div class="stat hl"><b>0</b><span>失败</span></div><div class="stat "><b>5</b><span>改版案例</span></div><div class="stat "><b>1.2s</b><span>离线自检耗时</span></div></div>
+<div class="stats"><div class="stat hl"><b>48</b><span>判项（未判 2）</span></div><div class="stat hl"><b>0</b><span>失败</span></div><div class="stat "><b>5</b><span>改版案例</span></div><div class="stat "><b>1.5s</b><span>离线自检耗时</span></div></div>
 
 
 <h2>结论：现在能打样吗</h2>
@@ -225,7 +225,8 @@ Refit 全量自检（离线）
 【三件套自洽（A6：原理图 / BOM / PCB）】
   [PASS] REFITCaseE（期望PASS）       4 判项全过　接口换代后导入 PCB，J1 = Type-C 16 脚
   [PASS] BREATH555v3（期望PASS）      4 判项全过　做过 PCB 导入与布线
-  [PASS] BREATH555caseA（期望FAIL）   被判不同步：原理图 96 脚｜PCB 96 焊盘｜仅原理图 无｜仅 PCB 无｜网络不符 2　[('U3.1',
+  [PASS] BREATH555caseA（期望PASS）   4 判项全过　换芯后重建，已同步（原两处静默短路已修）
+  [PASS] 合成负例：改掉一个焊盘网络，三件套必须报出来   已篡改 1 个焊盘　判定 False　命中 连线一致（原理图 == PCB）
 
 【硬冲突拒绝（A8：拒绝 + 说明原因 + 不留半成品）】
   [PASS] R1 封装不兼容（LQFP-48 → LQFP-64 · 构造样本）     拒绝且无半成品
@@ -247,15 +248,15 @@ Refit 全量自检（离线）
   [PASS] BREATH555v3 已布线 DRC 通过 → 连通性必须全通   24 个网络　走线 349 段　断路 0　24 个网络全部连通
 
 【解析器基准（网表 = 标准答案）】
-  [PASS] caseA 独立解析 vs 网表（不使用仲裁）   网表 96 脚　独立解析 92 脚　漏 4　读错 0　（漏的脚因引脚末端重合、几何上无法定论，见「引脚末端重合」组）
-  [PASS] caseA 网表仲裁后完整还原（附仲裁脚数）    解析 96/96 脚　读错 0　其中 4 脚靠网表仲裁（几何不可判）
+  [PASS] caseA 独立解析 vs 网表（不使用仲裁）   网表 96 脚　独立解析 96 脚　漏 0　读错 0　（漏的脚因引脚末端重合、几何上无法定论，见「引脚末端重合」组）
+  [PASS] caseA 网表仲裁后完整还原（附仲裁脚数）    解析 96/96 脚　读错 0　其中 0 脚靠网表仲裁（几何不可判）
 
 【引脚末端重合（原理图静默短路）】
-  [PASS] 基准：已布线 DRC 通过的工程应无引脚重合   BREATH555v3 重合 0 处　REFITCaseE 重合 0 处
-  [PASS] caseA 应检出两处短路（已知缺陷）      检出 2 处　350,600 J1.A9/U3.2；350,610 J1.A5/U3.1
+  [PASS] 基准：已布线 DRC 通过的工程应无引脚重合                     BREATH555v3 重合 0 处　REFITCaseE 重合 0 处
+  [PASS] caseA 修复后：J1.A5/U3.1、J1.A9/U3.2 必须分属不同网络   引脚重合 0 处　J1.A5=N_CC1 / U3.1=GND　J1.A9=VBUS / U3.2=N_PROG
 
 ====================================================================
-判项 47（未判 2）　失败 0　耗时 1.2s
+判项 48（未判 2）　失败 0　耗时 1.5s
 总判定　PASS
 </span></pre>
 
@@ -355,7 +356,7 @@ Refit 全量自检（离线）
 这正是 Refit 存在的理由：<b>模型的输出必须过闸，正解由规则算法给。</b></p>
 
 <h2>自检明细</h2>
-<p class="sub">九个分组、47 个可二值判定的判项。明细与终端输出同源，不存在两套口径。</p>
+<p class="sub">九个分组、48 个可二值判定的判项。明细与终端输出同源，不存在两套口径。</p>
 
     <table class="sec-table">
       <caption>环境　·　5 项</caption>
@@ -393,9 +394,9 @@ Refit 全量自检（离线）
       <tbody><tr><td>参照解（规则算法正解）应 PASS</td><td class="st pass">PASS</td><td class="dt">零违规</td></tr><tr><td>错误解「按脚号硬搬」应被判 FAIL</td><td class="st pass">PASS</td><td class="dt">命中 G4，2 条违规</td></tr><tr><td>错误解「编造不存在的脚」应被判 FAIL</td><td class="st pass">PASS</td><td class="dt">命中 G2，1 条违规</td></tr><tr><td>错误解「漏掉一个网络」应被判 FAIL</td><td class="st pass">PASS</td><td class="dt">命中 G1，1 条违规</td></tr></tbody>
     </table>
     <table class="sec-table">
-      <caption>三件套自洽（A6：原理图 / BOM / PCB）　·　3 项</caption>
+      <caption>三件套自洽（A6：原理图 / BOM / PCB）　·　4 项</caption>
       <thead><tr><th>判项</th><th>结果</th><th>实测值</th></tr></thead>
-      <tbody><tr><td>REFITCaseE（期望PASS）</td><td class="st pass">PASS</td><td class="dt">4 判项全过　接口换代后导入 PCB，J1 = Type-C 16 脚</td></tr><tr><td>BREATH555v3（期望PASS）</td><td class="st pass">PASS</td><td class="dt">4 判项全过　做过 PCB 导入与布线</td></tr><tr><td>BREATH555caseA（期望FAIL）</td><td class="st pass">PASS</td><td class="dt">被判不同步：原理图 96 脚｜PCB 96 焊盘｜仅原理图 无｜仅 PCB 无｜网络不符 2　[('U3.1',</td></tr></tbody>
+      <tbody><tr><td>REFITCaseE（期望PASS）</td><td class="st pass">PASS</td><td class="dt">4 判项全过　接口换代后导入 PCB，J1 = Type-C 16 脚</td></tr><tr><td>BREATH555v3（期望PASS）</td><td class="st pass">PASS</td><td class="dt">4 判项全过　做过 PCB 导入与布线</td></tr><tr><td>BREATH555caseA（期望PASS）</td><td class="st pass">PASS</td><td class="dt">4 判项全过　换芯后重建，已同步（原两处静默短路已修）</td></tr><tr><td>合成负例：改掉一个焊盘网络，三件套必须报出来</td><td class="st pass">PASS</td><td class="dt">已篡改 1 个焊盘　判定 False　命中 连线一致（原理图 == PCB）</td></tr></tbody>
     </table>
     <table class="sec-table">
       <caption>硬冲突拒绝（A8：拒绝 + 说明原因 + 不留半成品）　·　3 项</caption>
@@ -425,12 +426,12 @@ Refit 全量自检（离线）
     <table class="sec-table">
       <caption>解析器基准（网表 = 标准答案）　·　2 项</caption>
       <thead><tr><th>判项</th><th>结果</th><th>实测值</th></tr></thead>
-      <tbody><tr><td>caseA 独立解析 vs 网表（不使用仲裁）</td><td class="st pass">PASS</td><td class="dt">网表 96 脚　独立解析 92 脚　漏 4　读错 0　（漏的脚因引脚末端重合、几何上无法定论，见「引脚末端重合」组）</td></tr><tr><td>caseA 网表仲裁后完整还原（附仲裁脚数）</td><td class="st pass">PASS</td><td class="dt">解析 96/96 脚　读错 0　其中 4 脚靠网表仲裁（几何不可判）</td></tr></tbody>
+      <tbody><tr><td>caseA 独立解析 vs 网表（不使用仲裁）</td><td class="st pass">PASS</td><td class="dt">网表 96 脚　独立解析 96 脚　漏 0　读错 0　（漏的脚因引脚末端重合、几何上无法定论，见「引脚末端重合」组）</td></tr><tr><td>caseA 网表仲裁后完整还原（附仲裁脚数）</td><td class="st pass">PASS</td><td class="dt">解析 96/96 脚　读错 0　其中 0 脚靠网表仲裁（几何不可判）</td></tr></tbody>
     </table>
     <table class="sec-table">
       <caption>引脚末端重合（原理图静默短路）　·　2 项</caption>
       <thead><tr><th>判项</th><th>结果</th><th>实测值</th></tr></thead>
-      <tbody><tr><td>基准：已布线 DRC 通过的工程应无引脚重合</td><td class="st pass">PASS</td><td class="dt">BREATH555v3 重合 0 处　REFITCaseE 重合 0 处</td></tr><tr><td>caseA 应检出两处短路（已知缺陷）</td><td class="st pass">PASS</td><td class="dt">检出 2 处　350,600 J1.A9/U3.2；350,610 J1.A5/U3.1</td></tr></tbody>
+      <tbody><tr><td>基准：已布线 DRC 通过的工程应无引脚重合</td><td class="st pass">PASS</td><td class="dt">BREATH555v3 重合 0 处　REFITCaseE 重合 0 处</td></tr><tr><td>caseA 修复后：J1.A5/U3.1、J1.A9/U3.2 必须分属不同网络</td><td class="st pass">PASS</td><td class="dt">引脚重合 0 处　J1.A5=N_CC1 / U3.1=GND　J1.A9=VBUS / U3.2=N_PROG</td></tr></tbody>
     </table>
 
 <h2>能力边界</h2>
@@ -444,7 +445,7 @@ Refit 全量自检（离线）
 
 <footer>
   <b>数据来源</b>：本页由 <code>python -m src.report.dashboard</code> 现场生成，判项来自 <code>src/demo.py</code>，案例数字来自 <code>src/report/eco.py</code>。<br>
-  <b>生成时间</b>：2026-12-07 00:19　|　<b>提交</b>：<code>6fb8ba7</code>　|　<b>耗时</b>：1.2s　|　<b>失败</b>：0
+  <b>生成时间</b>：2026-12-07 00:26　|　<b>提交</b>：<code>e15cc00</code>　|　<b>耗时</b>：1.5s　|　<b>失败</b>：0
 </footer>
 
 </div>
