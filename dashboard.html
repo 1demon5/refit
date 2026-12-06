@@ -213,9 +213,9 @@ Refit 全量自检（离线）
   [PASS] Case A 换芯前后整页渲染逐像素比对   差异 0.35%（22525 px）　改动区域占全图 3.27%　包围盒 662×315
 
 【板框与接口开孔（A3 · PCB 侧）】
-  [PASS] REFITCaseE 板框 / 开孔 / 接口贴边         板框 29.21×16.79 mm　无开孔　J1 距上边 3.64 mm，插口已到板边 → 插头可进（无需开孔）
+  [PASS] REFITCaseE 板框 / 开孔 / 接口贴边         板框 33.91×14.66 mm　无开孔　J1 距上边 3.64 mm，插口已到板边 → 插头可进（无需开孔）
   [PASS] REFITCaseE 坐标文件（pick-and-place）   6/6 颗有坐标　叠料 0 组　6 颗器件均有独立坐标
-  [PASS] REFITCaseE 铜连通性（网表对≠铜连上）          7 个网络　断 4 个　4 个网络铜未连通（自动布线后仍漏线，检出即正确）
+  [PASS] REFITCaseE 铜连通性（网表对≠铜连上）          7 个网络　断 0 个　7 个网络全部连通
 
 ====================================================================
 判项 42（未判 2）　失败 0　耗时 1.1s
@@ -378,7 +378,7 @@ Refit 全量自检（离线）
     <table class="sec-table">
       <caption>板框与接口开孔（A3 · PCB 侧）　·　3 项</caption>
       <thead><tr><th>判项</th><th>结果</th><th>实测值</th></tr></thead>
-      <tbody><tr><td>REFITCaseE 板框 / 开孔 / 接口贴边</td><td class="st pass">PASS</td><td class="dt">板框 29.21×16.79 mm　无开孔　J1 距上边 3.64 mm，插口已到板边 → 插头可进（无需开孔）</td></tr><tr><td>REFITCaseE 坐标文件（pick-and-place）</td><td class="st pass">PASS</td><td class="dt">6/6 颗有坐标　叠料 0 组　6 颗器件均有独立坐标</td></tr><tr><td>REFITCaseE 铜连通性（网表对≠铜连上）</td><td class="st pass">PASS</td><td class="dt">7 个网络　断 4 个　4 个网络铜未连通（自动布线后仍漏线，检出即正确）</td></tr></tbody>
+      <tbody><tr><td>REFITCaseE 板框 / 开孔 / 接口贴边</td><td class="st pass">PASS</td><td class="dt">板框 33.91×14.66 mm　无开孔　J1 距上边 3.64 mm，插口已到板边 → 插头可进（无需开孔）</td></tr><tr><td>REFITCaseE 坐标文件（pick-and-place）</td><td class="st pass">PASS</td><td class="dt">6/6 颗有坐标　叠料 0 组　6 颗器件均有独立坐标</td></tr><tr><td>REFITCaseE 铜连通性（网表对≠铜连上）</td><td class="st pass">PASS</td><td class="dt">7 个网络　断 0 个　7 个网络全部连通</td></tr></tbody>
     </table>
 
 <h2>能力边界</h2>
@@ -392,7 +392,7 @@ Refit 全量自检（离线）
 
 <footer>
   <b>数据来源</b>：本页由 <code>python -m src.report.dashboard</code> 现场生成，判项来自 <code>src/demo.py</code>，案例数字来自 <code>src/report/eco.py</code>。<br>
-  <b>生成时间</b>：2026-12-06 23:17　|　<b>提交</b>：<code>09cd1b3</code>　|　<b>耗时</b>：1.1s　|　<b>失败</b>：0
+  <b>生成时间</b>：2026-12-06 23:38　|　<b>提交</b>：<code>21b4eb6</code>　|　<b>耗时</b>：1.1s　|　<b>失败</b>：0
 </footer>
 
 </div>

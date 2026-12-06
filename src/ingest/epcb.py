@@ -132,8 +132,10 @@ def _abs_pad(comp: dict, pad: dict) -> tuple[float, float]:
     cy = comp.get("y") or 0.0
     a = math.radians(float(comp.get("angle") or 0))
     c, s = math.cos(a), math.sin(a)
-    # y 向下为负时，逆时针旋转在屏幕上表现为顺时针，故 sin 项取反
-    return cx + (px * c + py * s), cy + (-px * s + py * c)
+    # 方向已用实测校准：取 BREATH555v3 的 C1（angle=90，两焊盘相距 78.74），
+    # N_TIM 的走线端点落在 (743.8, -1184.6)，而焊盘 1 才是 N_TIM 的 ——
+    # 用旧的 (+s,-s) 写法会把这两个焊盘算反，79 mil 的偏差就是这么来的。
+    return cx + (px * c - py * s), cy + (px * s + py * c)
 
 
 def parse_board(path: Path) -> dict[str, Any]:

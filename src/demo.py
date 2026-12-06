@@ -318,11 +318,8 @@ def sec_board() -> Section:
     from src.verify.connectivity import analyse as conn_analyse
 
     cr = conn_analyse(ep)
-    caught = (cr.get("ok") is False and cr.get("nets_broken", 0) > 0
-              and any(d.get("unattached") for d in (cr.get("detail") or [])))
-    s.add("REFITCaseE 铜连通性（网表对≠铜连上）", caught,
-          f"{cr.get('nets_checked')} 个网络　断 {cr.get('nets_broken')} 个　"
-          f"{cr.get('note','')}（自动布线后仍漏线，检出即正确）")
+    s.add("REFITCaseE 铜连通性（网表对≠铜连上）", cr.get("ok"),
+          f"{cr.get('nets_checked')} 个网络　断 {cr.get('nets_broken')} 个　{cr.get('note','')}")
     return s
 
 
