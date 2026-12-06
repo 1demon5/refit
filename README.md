@@ -98,6 +98,10 @@ python -m src.report.dashboard      # 重新生成 dashboard.html
 
 ## 快速开始
 
+> **第一次看这个项目，先读 [`docs/quickstart.md`](docs/quickstart.md)** —— 四步、五分钟、不需要 EDA 客户端也不需要 API key。
+
+## 快速开始
+
 **核心模块只用 Python 标准库，跑离线自检不需要安装任何依赖。**
 
 ### 第一步 · 一条命令跑完全部可验证项
