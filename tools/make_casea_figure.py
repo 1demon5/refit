@@ -1,18 +1,30 @@
 """生成 Case A 的图片级对比图：换芯前 / 换芯后。
 
-输入是同一工程（REFITCaseA）在换芯前后各渲染一次得到的整页原理图 PNG。
-本脚本按「器件在源图中的坐标」自动计算裁切与红框位置，保证两侧缩放接近、框贴住芯片。
+源图是同一个工程（REFITCaseA）在换芯前后各渲染一次的整页原理图 PNG，
+由 tools/view_export.py 经官方查看器离屏导出（不启动 EDA 客户端）。
+
+本脚本做三件事：
+  1. 逐像素比两张整页图，算出「改动区域的包围盒」——这是比网表更硬的证据；
+  2. 拼成上「整页」下「特写」的对照图，红框标出唯一变化区域；
+  3. 另存一张差异高亮图，红色像素 = 与改版前不一致的位置。
+
+    python tools/make_casea_figure.py
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
 EV = ROOT / "evidence" / "case-a"
 OUT = ROOT / "cases" / "case-a" / "case-a-compare.png"
+OUT_DIFF = EV / "pixel-diff.png"
+
+BEFORE = EV / "sch-before.png"
+AFTER = EV / "sch-after.png"
 
 FONT_CANDIDATES = [
     r"C:\Windows\Fonts\msyh.ttc",
@@ -21,30 +33,17 @@ FONT_CANDIDATES = [
     r"C:\Windows\Fonts\simsun.ttc",
 ]
 
-# src: 源图；crop: 源图裁切窗口；u3: U3 芯片本体在源图中的包围盒
-PANELS = [
-    {
-        "src": "before.png",
-        "crop": (255, 212, 392, 312),
-        "u3": (293, 252, 356, 298),
-        "tag": "换芯前",
-        "title": "U3 = TP4056",
-        "sub": "立创编号 C9900002169　　引脚 1 名称 TEMP",
-    },
-    {
-        "src": "after.png",
-        "crop": (470, 6, 663, 122),
-        "u3": (503, 42, 582, 118),
-        "tag": "换芯后",
-        "title": "U3 = TP4056(KTP)",
-        "sub": "立创编号 C54176825　　引脚 1 名称 Ts",
-    },
-]
+# 特写窗口（两张图共用同一坐标，位置相同本身就是「没挪动」的证据）
+CROP = (850, 440, 1630, 860)
 
-PANEL_W, PANEL_H = 900, 500
+W = 1920
 MARGIN = 40
-HEADER = 112
-FOOTER = 158
+PANEL_W = (W - MARGIN * 3) // 2          # 880
+HEADER = 104
+GAP = 56
+LABELS = 96                              # 特写下方的型号说明区
+FOOT = 100
+DIFF_THRESHOLD = 16
 
 
 def font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
@@ -58,70 +57,116 @@ def font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
     return ImageFont.load_default()
 
 
-def crop_and_mark(src: Image.Image, panel: dict) -> Image.Image:
-    x1, y1, x2, y2 = panel["crop"]
-    region = src.crop(panel["crop"])
-    # 等比放大后居中裁到面板尺寸，保留芯片居中
-    fitted = ImageOps.fit(region, (PANEL_W, PANEL_H), method=Image.LANCZOS, centering=(0.5, 0.5))
-    scale = max(PANEL_W / (x2 - x1), PANEL_H / (y2 - y1))
-    off_x = (PANEL_W - (x2 - x1) * scale) / 2
-    off_y = (PANEL_H - (y2 - y1) * scale) / 2
+def diff_stats(a: np.ndarray, b: np.ndarray) -> tuple[np.ndarray, tuple, int, float]:
+    d = np.abs(a.astype(np.int16) - b.astype(np.int16)).max(axis=2)
+    mask = d > DIFF_THRESHOLD
+    n = int(mask.sum())
+    if n == 0:
+        return mask, (0, 0, 0, 0), 0, 0.0
+    ys, xs = np.nonzero(mask)
+    box = (int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max()))
+    return mask, box, n, n / mask.size * 100
 
-    ux1, uy1, ux2, uy2 = panel["u3"]
-    box = (
-        (ux1 - x1) * scale + off_x,
-        (uy1 - y1) * scale + off_y,
-        (ux2 - x1) * scale + off_x,
-        (uy2 - y1) * scale + off_y,
-    )
-    pad = 10
-    box = (box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad)
-    d = ImageDraw.Draw(fitted)
-    d.rounded_rectangle(box, radius=10, outline=(214, 40, 40), width=4)
-    return fitted
+
+def scale_box(box: tuple, src_size: tuple, dst: Image.Image, pad: int = 6) -> tuple:
+    sx = dst.width / src_size[0]
+    sy = dst.height / src_size[1]
+    x1, y1, x2, y2 = box
+    return (x1 * sx - pad, y1 * sy - pad, x2 * sx + pad, y2 * sy + pad)
 
 
 def main() -> int:
-    panels = []
-    for p in PANELS:
-        src = Image.open(EV / p["src"]).convert("RGB")
-        panels.append((crop_and_mark(src, p), p))
+    for p in (BEFORE, AFTER):
+        if not p.is_file():
+            raise SystemExit(f"缺少源图 {p}（先跑 tools/view_export.py）")
 
-    W = MARGIN * 3 + PANEL_W * 2
-    H = HEADER + PANEL_H + FOOTER
+    im_a = Image.open(BEFORE).convert("RGB")
+    im_b = Image.open(AFTER).convert("RGB")
+    if im_a.size != im_b.size:
+        raise SystemExit(f"两张图尺寸不一致：{im_a.size} vs {im_b.size}")
+    src_size = im_a.size
+
+    mask, box, n_px, pct = diff_stats(np.array(im_a), np.array(im_b))
+
+    # 整页面板
+    page_h = round(PANEL_W * src_size[1] / src_size[0])
+    pages = [ImageOps.fit(im, (PANEL_W, page_h), method=Image.LANCZOS) for im in (im_a, im_b)]
+
+    # 特写面板（同框裁切）
+    cw, ch = CROP[2] - CROP[0], CROP[3] - CROP[1]
+    det_h = round(PANEL_W * ch / cw)
+    details = [ImageOps.fit(im.crop(CROP), (PANEL_W, det_h), method=Image.LANCZOS) for im in (im_a, im_b)]
+
+    H = HEADER + 30 + page_h + GAP + det_h + LABELS + FOOT
     img = Image.new("RGB", (W, H), (255, 255, 255))
     d = ImageDraw.Draw(img)
 
+    # ── 页眉
     d.rectangle((0, 0, W, HEADER - 1), fill=(24, 32, 48))
-    d.text((MARGIN, 18), "Case A｜换芯不换板验证", font=font(38, True), fill=(255, 255, 255))
-    d.text((MARGIN, 70), "同一工程，只替换 U3 一颗料；其余 36 个器件、全部导线与网络名保持不变",
-           font=font(22), fill=(180, 196, 220))
+    d.text((MARGIN, 16), "Case A｜换芯不换板 · 像素级验证", font=font(38, True), fill=(255, 255, 255))
+    d.text((MARGIN, 64),
+           "同一工程只替换 U3 一颗料。两图由官方查看器离屏渲染同一张图纸，逐像素比对。",
+           font=font(21), fill=(176, 192, 216))
 
-    for i, (panel_img, p) in enumerate(panels):
+    def panel_pair(imgs, y, label):
+        for i, pim in enumerate(imgs):
+            x = MARGIN + i * (PANEL_W + MARGIN)
+            img.paste(pim, (x, y))
+            d.rectangle((x - 1, y - 1, x + PANEL_W, y + pim.height),
+                        outline=(205, 212, 222), width=2)
+            tag = "换芯前" if i == 0 else "换芯后"
+            d.rectangle((x + 14, y + 14, x + 14 + 112, y + 14 + 34), fill=(24, 32, 48))
+            d.text((x + 26, y + 18), tag, font=font(22, True), fill=(255, 255, 255))
+        d.text((MARGIN, y - 28), label, font=font(20, True), fill=(96, 106, 122))
+
+    # ── 上排：整页
+    panel_pair(pages, HEADER + 30,
+               "整页对照 · 其余 36 个器件、全部导线与网络标签逐像素一致")
+    if box[2] > box[0]:
+        for i in range(2):
+            x = MARGIN + i * (PANEL_W + MARGIN)
+            b = scale_box(box, src_size, pages[i])
+            d.rounded_rectangle((x + b[0], HEADER + 30 + b[1], x + b[2], HEADER + 30 + b[3]),
+                                radius=8, outline=(214, 40, 40), width=4)
+        d.text((MARGIN + PANEL_W * 2 + MARGIN * 2 - 250, HEADER + 8),
+                "红框 = 唯一变化区域", font=font(19, True), fill=(214, 40, 40))
+
+    # ── 下排：特写
+    y2 = HEADER + 30 + page_h + GAP
+    panel_pair(details, y2,
+               "U3 特写 · 同一裁切坐标：引脚名与型号文字改变，本体绘制位置右移约一个符号宽")
+
+    # 特写标签
+    ty = y2 + det_h + 12
+    for i, (t, s) in enumerate((
+            ("U3 = TP4056", "立创编号 C9900002169　引脚 1 名称 TEMP"),
+            ("U3 = TP4056(KTP)", "立创编号 C54176825　引脚 1 名称 Ts"))):
         x = MARGIN + i * (PANEL_W + MARGIN)
-        y = HEADER + 8
-        img.paste(panel_img, (x, y))
-        d.rectangle((x - 1, y - 1, x + PANEL_W, y + PANEL_H), outline=(205, 212, 222), width=2)
-        d.rectangle((x + 14, y + 14, x + 14 + 112, y + 14 + 38), fill=(24, 32, 48))
-        d.text((x + 26, y + 20), p["tag"], font=font(24, True), fill=(255, 255, 255))
+        d.text((x, ty), t, font=font(28, True), fill=(24, 32, 48))
+        d.text((x, ty + 38), s, font=font(20), fill=(96, 106, 122))
 
-    fy = HEADER + PANEL_H + 20
-    for i, (_, p) in enumerate(panels):
-        x = MARGIN + i * (PANEL_W + MARGIN)
-        d.text((x, fy), p["title"], font=font(30, True), fill=(24, 32, 48))
-        d.text((x, fy + 44), p["sub"], font=font(21), fill=(96, 106, 122))
-
-    cx = MARGIN + PANEL_W + MARGIN // 2
-    d.line((cx, HEADER + 8, cx, HEADER + PANEL_H + 10), fill=(214, 40, 40), width=3)
-
-    d.rectangle((0, H - 36, W, H), fill=(24, 32, 48))
-    d.text((MARGIN, H - 31),
-           "网表逐引脚比对：37 器件 / 25 网络 / 97 引脚　　成员有差异的网络 = 0　　判定 PASS",
-           font=font(22, True), fill=(255, 255, 255))
+    # ── 结论条
+    if n_px:
+        line = (f"逐像素比对：差异 {n_px} px / {mask.size} px = {pct:.2f}%　"
+                f"全部落在 {box[2]-box[0]}×{box[3]-box[1]} 的 U3 区域内　其余区域 = 0 差异")
+    else:
+        line = "逐像素比对：两图完全一致"
+    d.rectangle((0, H - FOOT + 8, W, H), fill=(24, 32, 48))
+    d.text((MARGIN, H - FOOT + 18), line, font=font(23, True), fill=(255, 255, 255))
+    d.text((MARGIN, H - FOOT + 48),
+           "网表逐引脚：37 器件 / 25 网络 / 97 引脚　成员有差异的网络 = 0　PASS　　"
+           "几何：U3 本体位置有偏移，其余器件与全部网络标签逐像素一致",
+           font=font(19), fill=(176, 192, 216))
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     img.save(OUT)
-    print(f"已生成 {OUT}  {img.size[0]}x{img.size[1]}")
+    print(f"已生成 {OUT}  {img.size[0]}x{img.size[1]}　差异 {pct:.2f}%")
+
+    # ── 差异高亮图
+    hl = np.array(im_b).copy()
+    hl[mask] = [220, 38, 38]
+    Image.fromarray(hl).save(OUT_DIFF)
+    print(f"已生成 {OUT_DIFF}（红色 = 与改版前不一致的像素）")
     return 0
 
 

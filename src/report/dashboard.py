@@ -85,9 +85,7 @@ def collect() -> dict:
 
     # 再取一份结构（与 main 内部同一批函数，不另写判定）
     with contextlib.redirect_stdout(io.StringIO()):
-        secs = [demo.sec_env(), demo.sec_offline(), demo.sec_eco(), demo.sec_health(),
-                demo.sec_constraints(), demo.sec_bus(), demo.sec_compat(),
-                demo.sec_triple(), demo.sec_refuse(), demo.sec_case_a(False)]
+        secs = demo.all_sections(False)
         cases = [eco.build(c) for c in eco.CASES]
 
     total = sum(len(s.rows) for s in secs)

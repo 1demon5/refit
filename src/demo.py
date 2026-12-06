@@ -26,6 +26,7 @@ from src.health.bench import evaluate as health_bench  # noqa: E402
 from src.ingest.build_graph import build_graph  # noqa: E402
 from src.report.eco import CASES, build as eco_build  # noqa: E402
 from src.verify import case_a  # noqa: E402
+from src.verify.pixel import judge as pixel_judge  # noqa: E402
 
 
 def _load(rel: str) -> dict:
@@ -273,6 +274,21 @@ def sec_refuse() -> Section:
     return s
 
 
+def sec_pixel() -> Section:
+    s = Section("像素级（图纸几何：网表查不出的那一层）")
+    ok, detail = pixel_judge("evidence/case-a/sch-before.png",
+                             "evidence/case-a/sch-after.png")
+    s.add("Case A 换芯前后整页渲染逐像素比对", ok, detail)
+    return s
+
+
+def all_sections(live: bool = False) -> list[Section]:
+    """全部分组的唯一清单。main 与看板生成器都调它，避免两处维护走样。"""
+    return [sec_env(), sec_offline(), sec_eco(), sec_health(), sec_constraints(),
+            sec_bus(), sec_compat(), sec_triple(), sec_refuse(), sec_case_a(live),
+            sec_pixel()]
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Refit 全量自检")
     ap.add_argument("--live", action="store_true", help="追加现场项（需运行中的 EDA 客户端）")
@@ -280,8 +296,7 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
 
     t0 = time.time()
-    sections = [sec_env(), sec_offline(), sec_eco(), sec_health(), sec_constraints(),
-                sec_bus(), sec_compat(), sec_triple(), sec_refuse(), sec_case_a(a.live)]
+    sections = all_sections(a.live)
 
     print("=" * 68)
     print("Refit 全量自检" + ("（含现场项）" if a.live else "（离线）"))

@@ -5,3 +5,4 @@ node_modules/
 *.log
 _ref/
 .gh_last_pushed
+tools/.cache/

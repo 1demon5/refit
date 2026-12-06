@@ -74,14 +74,14 @@ refit/
 
 ## 当前进度
 
-验收表见 [`ACCEPTANCE.md`](ACCEPTANCE.md)：**10 项通过（A1~A8、A10~A12）、2 项部分（A3 的 PCB 开孔、A9 的真模型实测）**。
+验收表见 [`ACCEPTANCE.md`](ACCEPTANCE.md)：**11 项通过（A1~A8、A10~A13）、2 项部分（A3 的 PCB 开孔、A9 的真模型实测）**。
 每日进展见 [`docs/DAILY-2026-12-05.md`](docs/DAILY-2026-12-05.md)。
 
 ---
 
 ## 验收看板（一页看完）
 
-[`dashboard.html`](dashboard.html) 把 **37 个判项、五个案例的五维证据、证据图、能力边界** 汇到一页，浏览器直接打开即可。
+[`dashboard.html`](dashboard.html) 把 **38 个判项、五个案例的五维证据、证据图、能力边界** 汇到一页，浏览器直接打开即可。
 
 **它不是手写的。** 每个数字都是现场算出来的：
 
@@ -118,7 +118,7 @@ python -m src.demo
 【硬冲突拒绝】      封装不兼容 / 信号缺失 / 电源脚缺失，三类均拒绝且不留半成品
 【Case A 换芯自证】  零意外差异
 
-判项 37（未判 2）　失败 0
+判项 38（未判 2）　失败 0
 总判定　PASS
 ```
 
@@ -166,6 +166,15 @@ python -m src.ingest.esch <工程.eprj3> --compare evidence/w1/design.graph.json
 本模块直接解析源文件得到与网表**逐引脚一致**的语义图，八个测试工程已实测零差异。
 详见 [`docs/offline-ingest.md`](docs/offline-ingest.md)。
 
+### 离线渲染（不启动客户端出图）
+
+```bash
+python tools/view_export.py <工程目录> -o sheet.png --width 3000
+```
+
+用官方 `easyeda-viewer` 的离屏渲染：8 个文件的工程约 **1.5 秒**出图，不需要开 800MB 客户端。
+同一引擎、同一尺寸、幂等 —— 所以**同一图页的两次导出可以逐像素相减**，这是 A13 的基础。
+
 ### 单模块用法
 
 ```bash
@@ -178,6 +187,8 @@ python -m src.health.inspect --graph <图.json>   # 电气裕量体检
 python -m src.constraints.ledger build --graph <图.json> --out <账本.json>
 python -m src.report.eco --all         # 重算五个案例的 ECO 变更单
 python -m src.report.dashboard         # 把上面的结果渲染成单页看板 dashboard.html
+python -m src.verify.pixel a.png b.png # 两张图纸渲染的逐像素比对
+python tools/view_export.py <工程> -o x.png --width 3000   # 官方查看器离屏渲染
 ```
 
 完整复现步骤与预期结果见 [`docs/reproduce.md`](docs/reproduce.md)。
