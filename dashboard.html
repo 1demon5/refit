@@ -138,7 +138,7 @@ footer b{color:var(--ink2);font-weight:500}
   <div class="verdict pass">总判定 PASS</div>
 </header>
 
-<div class="stats"><div class="stat hl"><b>42</b><span>判项（未判 2）</span></div><div class="stat hl"><b>0</b><span>失败</span></div><div class="stat "><b>5</b><span>改版案例</span></div><div class="stat "><b>1.1s</b><span>离线自检耗时</span></div></div>
+<div class="stats"><div class="stat hl"><b>43</b><span>判项（未判 2）</span></div><div class="stat hl"><b>0</b><span>失败</span></div><div class="stat "><b>5</b><span>改版案例</span></div><div class="stat "><b>1.1s</b><span>离线自检耗时</span></div></div>
 
 <h2>一条命令复现全部判项</h2>
 <p class="sub">核心模块只用 Python 标准库。评委 clone 下来就能跑，不需要 EDA 客户端、不需要任何 API key。</p>
@@ -217,8 +217,11 @@ Refit 全量自检（离线）
   [PASS] REFITCaseE 坐标文件（pick-and-place）   6/6 颗有坐标　叠料 0 组　6 颗器件均有独立坐标
   [PASS] REFITCaseE 铜连通性（网表对≠铜连上）          7 个网络　断 0 个　7 个网络全部连通
 
+【判据基准校验（先校判据，再判工程）】
+  [PASS] BREATH555v3 已布线 DRC 通过 → 连通性必须全通   24 个网络　走线 349 段　断路 0　24 个网络全部连通
+
 ====================================================================
-判项 42（未判 2）　失败 0　耗时 1.1s
+判项 43（未判 2）　失败 0　耗时 1.1s
 总判定　PASS
 </span></pre>
 
@@ -318,7 +321,7 @@ Refit 全量自检（离线）
 这正是 Refit 存在的理由：<b>模型的输出必须过闸，正解由规则算法给。</b></p>
 
 <h2>自检明细</h2>
-<p class="sub">九个分组、42 个可二值判定的判项。明细与终端输出同源，不存在两套口径。</p>
+<p class="sub">九个分组、43 个可二值判定的判项。明细与终端输出同源，不存在两套口径。</p>
 
     <table class="sec-table">
       <caption>环境　·　5 项</caption>
@@ -380,6 +383,11 @@ Refit 全量自检（离线）
       <thead><tr><th>判项</th><th>结果</th><th>实测值</th></tr></thead>
       <tbody><tr><td>REFITCaseE 板框 / 开孔 / 接口贴边</td><td class="st pass">PASS</td><td class="dt">板框 33.91×14.66 mm　无开孔　J1 距上边 3.64 mm，插口已到板边 → 插头可进（无需开孔）</td></tr><tr><td>REFITCaseE 坐标文件（pick-and-place）</td><td class="st pass">PASS</td><td class="dt">6/6 颗有坐标　叠料 0 组　6 颗器件均有独立坐标</td></tr><tr><td>REFITCaseE 铜连通性（网表对≠铜连上）</td><td class="st pass">PASS</td><td class="dt">7 个网络　断 0 个　7 个网络全部连通</td></tr></tbody>
     </table>
+    <table class="sec-table">
+      <caption>判据基准校验（先校判据，再判工程）　·　1 项</caption>
+      <thead><tr><th>判项</th><th>结果</th><th>实测值</th></tr></thead>
+      <tbody><tr><td>BREATH555v3 已布线 DRC 通过 → 连通性必须全通</td><td class="st pass">PASS</td><td class="dt">24 个网络　走线 349 段　断路 0　24 个网络全部连通</td></tr></tbody>
+    </table>
 
 <h2>能力边界</h2>
 <p class="sub">主动写清做不到什么，比宣称全能更经得起审。这条边界不是缺陷，而是项目的设计输入。</p>
@@ -392,7 +400,7 @@ Refit 全量自检（离线）
 
 <footer>
   <b>数据来源</b>：本页由 <code>python -m src.report.dashboard</code> 现场生成，判项来自 <code>src/demo.py</code>，案例数字来自 <code>src/report/eco.py</code>。<br>
-  <b>生成时间</b>：2026-12-06 23:38　|　<b>提交</b>：<code>21b4eb6</code>　|　<b>耗时</b>：1.1s　|　<b>失败</b>：0
+  <b>生成时间</b>：2026-12-06 23:41　|　<b>提交</b>：<code>a398fb1</code>　|　<b>耗时</b>：1.1s　|　<b>失败</b>：0
 </footer>
 
 </div>

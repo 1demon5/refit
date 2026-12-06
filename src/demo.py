@@ -323,6 +323,29 @@ def sec_board() -> Section:
     return s
 
 
+def sec_baseline() -> Section:
+    """判据自检：先拿已知正确的工程校判据，再用判据判工程。
+
+    这一组存在的理由很直接：连通性判据曾因旋转矩阵写反，把**已布线且 DRC 通过**的
+    BREATH555v3 判成「7 个网络全断」，进而让我误以为是工程坏了。判据坏了和工程坏了
+    表现一模一样，必须靠基准样本把两者分开。
+    """
+    from src.verify.connectivity import summarise as conn_sum
+
+    s = Section("判据基准校验（先校判据，再判工程）")
+    root = config.projects_dir()
+    if root is None:
+        s.add("BREATH555v3 连通性基准", None, "基准工程不在本机（现场项）")
+        return s
+    ep = root / "BREATH555v3" / "BREATH555v3.eprj3"
+    if not ep.exists():
+        s.add("BREATH555v3 连通性基准", None, "基准工程缺失")
+        return s
+    ok, detail = conn_sum(ep)
+    s.add("BREATH555v3 已布线 DRC 通过 → 连通性必须全通", ok, detail)
+    return s
+
+
 def sec_pixel() -> Section:
     s = Section("像素级（图纸几何：网表查不出的那一层）")
     ok, detail = pixel_judge("evidence/case-a/sch-before.png",
@@ -335,7 +358,7 @@ def all_sections(live: bool = False) -> list[Section]:
     """全部分组的唯一清单。main 与看板生成器都调它，避免两处维护走样。"""
     return [sec_env(), sec_offline(), sec_eco(), sec_health(), sec_constraints(),
             sec_bus(), sec_compat(), sec_triple(), sec_refuse(), sec_case_a(live),
-            sec_pixel(), sec_board()]
+            sec_pixel(), sec_board(), sec_baseline()]
 
 
 def main(argv=None) -> int:
