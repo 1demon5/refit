@@ -116,4 +116,4 @@ python -m src.ingest.epcb <你的工程.eprj3>   # PCB：器件 / 焊盘 / 走�
 | 哪些事本项目做不到、为什么 | [`docs/known-limits.md`](known-limits.md) |
 | CLI 接口有哪些坑 | [`docs/cli-notes.md`](cli-notes.md) |
 | PCB 侧怎么读、怎么判 | [`docs/pcb-ingest.md`](pcb-ingest.md) |
-| 某条结论是怎么得出来的 | [`docs/DAILY-2026-12-06.md`](DAILY-2026-12-06.md) |
+| 某条结论是怎么得出来的 | [`DAILY-2026-12-06.md`](DAILY-2026-12-06.md) · [`DAILY-2026-12-07.md`](DAILY-2026-12-07.md) |

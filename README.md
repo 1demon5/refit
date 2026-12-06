@@ -75,7 +75,7 @@ refit/
 ## 当前进度
 
 验收表见 [`ACCEPTANCE.md`](ACCEPTANCE.md)：**13 项全过（A1~A13），无部分项**。
-每日进展见 [`docs/DAILY-2026-12-05.md`](docs/DAILY-2026-12-05.md)。
+每日进展见日报：[`12-05`](docs/DAILY-2026-12-05.md) · [`12-06`](docs/DAILY-2026-12-06.md) · [`12-07`](docs/DAILY-2026-12-07.md)。
 
 ---
 
