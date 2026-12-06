@@ -127,7 +127,7 @@ footer b{color:var(--ink2);font-weight:500}
   <div class="verdict pass">总判定 PASS</div>
 </header>
 
-<div class="stats"><div class="stat hl"><b>38</b><span>判项（未判 2）</span></div><div class="stat hl"><b>0</b><span>失败</span></div><div class="stat "><b>5</b><span>改版案例</span></div><div class="stat "><b>0.9s</b><span>离线自检耗时</span></div></div>
+<div class="stats"><div class="stat hl"><b>38</b><span>判项（未判 2）</span></div><div class="stat hl"><b>0</b><span>失败</span></div><div class="stat "><b>5</b><span>改版案例</span></div><div class="stat "><b>1.0s</b><span>离线自检耗时</span></div></div>
 
 <h2>一条命令复现全部判项</h2>
 <p class="sub">核心模块只用 Python 标准库。评委 clone 下来就能跑，不需要 EDA 客户端、不需要任何 API key。</p>
@@ -201,7 +201,7 @@ Refit 全量自检（离线）
   [PASS] Case A 换芯前后整页渲染逐像素比对   差异 0.35%（22525 px）　改动区域占全图 3.27%　包围盒 662×315
 
 ====================================================================
-判项 38（未判 2）　失败 0　耗时 0.9s
+判项 38（未判 2）　失败 0　耗时 1.0s
 总判定　PASS
 </span></pre>
 
@@ -333,7 +333,7 @@ Refit 全量自检（离线）
 
 <h2>能力边界</h2>
 <p class="sub">主动写清做不到什么，比宣称全能更经得起审。这条边界不是缺陷，而是项目的设计输入。</p>
-<div class="bound"><div class="bcol ok"><h4>全自动</h4><ul><li>建工程 / 建图页 / 器件检索 / 放置 / 网络标签</li><li>原理图 DRC / 原理图渲染出图</li><li>离线解析 .eprj3 / .esch2 / .epcb2</li><li>换芯可行性判断 / 引脚重映射 / 外围重算</li><li>五类证据自证 / 约束保全校验</li></ul></div><div class="bcol warn"><h4>需人工确认</h4><ul><li>原理图 → PCB 导入变更（CLI 半自动接口）</li><li>文件保存落盘（Ctrl+S）</li></ul></div><div class="bcol bad"><h4>当前版本不可用</h4><ul><li>PCB 图元读写 / 自动布局布线</li><li>3D 渲染导出 / 制造文件导出</li></ul></div></div>
+<div class="bound"><div class="bcol ok"><h4>全自动</h4><ul><li>建工程 / 建图页 / 器件检索 / 放置 / 网络标签</li><li>原理图 DRC / 原理图渲染出图</li><li>离线解析 .eprj3 / .esch2 / .epcb2</li><li>离线渲染出图（不开客户端，1.5 秒）</li><li>换芯可行性判断 / 引脚重映射 / 外围重算</li><li>五类证据自证 / 约束保全校验 / 像素级几何比对</li></ul></div><div class="bcol warn"><h4>需人工确认</h4><ul><li>原理图 → PCB 导入变更（CLI 半自动接口）</li><li>文件保存落盘（Ctrl+S）</li></ul></div><div class="bcol bad"><h4>当前版本不可用</h4><ul><li>PCB 图元读写 / 自动布局布线</li><li>3D 渲染导出 / 制造文件导出</li></ul></div></div>
 
 <h2>证据索引</h2>
 <p class="sub">原始数据在 <code>evidence/</code>，可直接打开核对；结论在下面这些文件里。</p>
@@ -342,7 +342,7 @@ Refit 全量自检（离线）
 
 <footer>
   <b>数据来源</b>：本页由 <code>python -m src.report.dashboard</code> 现场生成，判项来自 <code>src/demo.py</code>，案例数字来自 <code>src/report/eco.py</code>。<br>
-  <b>生成时间</b>：2026-12-06 21:09　|　<b>提交</b>：<code>6713a61</code>　|　<b>耗时</b>：0.9s　|　<b>失败</b>：0
+  <b>生成时间</b>：2026-12-06 21:13　|　<b>提交</b>：<code>a39e745</code>　|　<b>耗时</b>：1.0s　|　<b>失败</b>：0
 </footer>
 
 </div>
