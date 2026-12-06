@@ -325,6 +325,49 @@ def sec_board() -> Section:
     return s
 
 
+def sec_pinshort() -> Section:
+    """引脚末端重合：原理图里的静默短路。
+
+    两个器件的引脚末端落在同一点时，EDA 会把它们当成连在一起 —— 两条无关网络被无声合并。
+    这比"少连一根线"危险：少连通常有 DRC 告警，短接只在语义上错。
+
+    实测 BREATH555caseA（2026-12-07）：J1 放在 x=300、U3 放在 x=400，两边引脚的
+    25 mil 短引线头对头接在 x=350 上，导致 N_CC1↔GND、VBUS↔N_PROG 两处短接。
+    """
+    from src.verify.pinshort import find_coincident
+
+    s = Section("引脚末端重合（原理图静默短路）")
+    root = config.projects_dir()
+
+    # ① 判据自证：两块已知干净的工程必须 0 重合
+    clean, dirty = [], []
+    for name in ("BREATH555v3", "REFITCaseE"):
+        d = (root / name) if root else None
+        if d is None or not d.exists():
+            continue
+        r = find_coincident(d)
+        (clean if r["harmfulGroups"] == 0 else dirty).append((name, r["harmfulGroups"]))
+    if not clean and not dirty:
+        s.add("基准：已知干净工程应无引脚重合", None, "样本不在本机（现场项）")
+    else:
+        s.add("基准：已布线 DRC 通过的工程应无引脚重合", not dirty,
+              "　".join(f"{n} 重合 {c} 处" for n, c in clean + dirty))
+
+    # ② 已知缺陷样本：caseA 应检出两处
+    casea = (root / "BREATH555caseA") if root else None
+    if casea is None or not casea.exists():
+        s.add("caseA 已知两处短路", None, "样本不在本机（现场项）")
+        return s
+    r = find_coincident(casea)
+    # 若 caseA 日后被修复，此处期望值需同步改为 0
+    s.add("caseA 应检出两处短路（已知缺陷）", r["harmfulGroups"] >= 2,
+          f"检出 {r['harmfulGroups']} 处　" +
+          "；".join(f"{g['x']:.0f},{g['y']:.0f} " +
+                    "/".join(f"{p['designator']}.{p['number']}" for p in g["pins"])
+                    for g in r["groups"] if g["harmful"]))
+    return s
+
+
 def sec_parser() -> Section:
     """解析器基准：拿 EDA 导出的网表当标准答案，校 project_to_graph。
 
@@ -342,13 +385,22 @@ def sec_parser() -> Section:
         s.add("caseA 网表 vs 解析", None, "样本不在本机（现场项）")
         return s
     ref = load_design(net)
+
+    # ① 独立解析（不用网表）：这才是解析器真实能力，不循环论证
+    r0 = compare_with(ref, project_to_graph(proj))
+    s.add("caseA 独立解析 vs 网表（不使用仲裁）", len(r0["mismatch"]) == 0,
+          f"网表 {r0['refPins']} 脚　独立解析 {r0['myPins']} 脚　"
+          f"漏 {len(r0['onlyInNetlist'])}　读错 {len(r0['mismatch'])}　"
+          f"（漏的脚因引脚末端重合、几何上无法定论，见「引脚末端重合」组）")
+
+    # ② 网表仲裁后：能还原几个脚，以及有几脚是被仲裁救回来的
     arb = {k: v["net"] for k, v in ref.get("pins", {}).items() if v.get("net")}
-    mine = project_to_graph(proj, arbitrate=arb)
-    r = compare_with(ref, mine)
-    s.add("caseA 网表 vs 解析（一脚多网用网表仲裁）", r["pass"],
-          f"网表 {r['refPins']} 脚　解析 {r['myPins']} 脚　"
-          f"漏 {len(r['onlyInNetlist'])}　多 {len(r['onlyInFile'])}　"
-          f"读错 {len(r['mismatch'])}")
+    g1 = project_to_graph(proj, arbitrate=arb)
+    r1 = compare_with(ref, g1)
+    n_arb = sum(1 for p_ in (g1.get("problems") or []) if p_.get("kind") == "pin_arbitrated")
+    s.add("caseA 网表仲裁后完整还原（附仲裁脚数）", r1["pass"],
+          f"解析 {r1['myPins']}/{r1['refPins']} 脚　读错 {len(r1['mismatch'])}　"
+          f"其中 {n_arb} 脚靠网表仲裁（几何不可判）")
     return s
 
 
@@ -387,7 +439,7 @@ def all_sections(live: bool = False) -> list[Section]:
     """全部分组的唯一清单。main 与看板生成器都调它，避免两处维护走样。"""
     return [sec_env(), sec_offline(), sec_eco(), sec_health(), sec_constraints(),
             sec_bus(), sec_compat(), sec_triple(), sec_refuse(), sec_case_a(live),
-            sec_pixel(), sec_board(), sec_baseline(), sec_parser()]
+            sec_pixel(), sec_board(), sec_baseline(), sec_parser(), sec_pinshort()]
 
 
 def main(argv=None) -> int:

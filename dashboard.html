@@ -156,7 +156,7 @@ footer b{color:var(--ink2);font-weight:500}
   <div class="verdict pass">总判定 PASS</div>
 </header>
 
-<div class="stats"><div class="stat hl"><b>44</b><span>判项（未判 2）</span></div><div class="stat hl"><b>0</b><span>失败</span></div><div class="stat "><b>5</b><span>改版案例</span></div><div class="stat "><b>1.1s</b><span>离线自检耗时</span></div></div>
+<div class="stats"><div class="stat hl"><b>47</b><span>判项（未判 2）</span></div><div class="stat hl"><b>0</b><span>失败</span></div><div class="stat "><b>5</b><span>改版案例</span></div><div class="stat "><b>1.2s</b><span>离线自检耗时</span></div></div>
 
 
 <h2>结论：现在能打样吗</h2>
@@ -247,10 +247,15 @@ Refit 全量自检（离线）
   [PASS] BREATH555v3 已布线 DRC 通过 → 连通性必须全通   24 个网络　走线 349 段　断路 0　24 个网络全部连通
 
 【解析器基准（网表 = 标准答案）】
-  [PASS] caseA 网表 vs 解析（一脚多网用网表仲裁）   网表 96 脚　解析 96 脚　漏 0　多 0　读错 0
+  [PASS] caseA 独立解析 vs 网表（不使用仲裁）   网表 96 脚　独立解析 92 脚　漏 4　读错 0　（漏的脚因引脚末端重合、几何上无法定论，见「引脚末端重合」组）
+  [PASS] caseA 网表仲裁后完整还原（附仲裁脚数）    解析 96/96 脚　读错 0　其中 4 脚靠网表仲裁（几何不可判）
+
+【引脚末端重合（原理图静默短路）】
+  [PASS] 基准：已布线 DRC 通过的工程应无引脚重合   BREATH555v3 重合 0 处　REFITCaseE 重合 0 处
+  [PASS] caseA 应检出两处短路（已知缺陷）      检出 2 处　350,600 J1.A9/U3.2；350,610 J1.A5/U3.1
 
 ====================================================================
-判项 44（未判 2）　失败 0　耗时 1.1s
+判项 47（未判 2）　失败 0　耗时 1.2s
 总判定　PASS
 </span></pre>
 
@@ -350,7 +355,7 @@ Refit 全量自检（离线）
 这正是 Refit 存在的理由：<b>模型的输出必须过闸，正解由规则算法给。</b></p>
 
 <h2>自检明细</h2>
-<p class="sub">九个分组、44 个可二值判定的判项。明细与终端输出同源，不存在两套口径。</p>
+<p class="sub">九个分组、47 个可二值判定的判项。明细与终端输出同源，不存在两套口径。</p>
 
     <table class="sec-table">
       <caption>环境　·　5 项</caption>
@@ -418,9 +423,14 @@ Refit 全量自检（离线）
       <tbody><tr><td>BREATH555v3 已布线 DRC 通过 → 连通性必须全通</td><td class="st pass">PASS</td><td class="dt">24 个网络　走线 349 段　断路 0　24 个网络全部连通</td></tr></tbody>
     </table>
     <table class="sec-table">
-      <caption>解析器基准（网表 = 标准答案）　·　1 项</caption>
+      <caption>解析器基准（网表 = 标准答案）　·　2 项</caption>
       <thead><tr><th>判项</th><th>结果</th><th>实测值</th></tr></thead>
-      <tbody><tr><td>caseA 网表 vs 解析（一脚多网用网表仲裁）</td><td class="st pass">PASS</td><td class="dt">网表 96 脚　解析 96 脚　漏 0　多 0　读错 0</td></tr></tbody>
+      <tbody><tr><td>caseA 独立解析 vs 网表（不使用仲裁）</td><td class="st pass">PASS</td><td class="dt">网表 96 脚　独立解析 92 脚　漏 4　读错 0　（漏的脚因引脚末端重合、几何上无法定论，见「引脚末端重合」组）</td></tr><tr><td>caseA 网表仲裁后完整还原（附仲裁脚数）</td><td class="st pass">PASS</td><td class="dt">解析 96/96 脚　读错 0　其中 4 脚靠网表仲裁（几何不可判）</td></tr></tbody>
+    </table>
+    <table class="sec-table">
+      <caption>引脚末端重合（原理图静默短路）　·　2 项</caption>
+      <thead><tr><th>判项</th><th>结果</th><th>实测值</th></tr></thead>
+      <tbody><tr><td>基准：已布线 DRC 通过的工程应无引脚重合</td><td class="st pass">PASS</td><td class="dt">BREATH555v3 重合 0 处　REFITCaseE 重合 0 处</td></tr><tr><td>caseA 应检出两处短路（已知缺陷）</td><td class="st pass">PASS</td><td class="dt">检出 2 处　350,600 J1.A9/U3.2；350,610 J1.A5/U3.1</td></tr></tbody>
     </table>
 
 <h2>能力边界</h2>
@@ -434,7 +444,7 @@ Refit 全量自检（离线）
 
 <footer>
   <b>数据来源</b>：本页由 <code>python -m src.report.dashboard</code> 现场生成，判项来自 <code>src/demo.py</code>，案例数字来自 <code>src/report/eco.py</code>。<br>
-  <b>生成时间</b>：2026-12-06 23:59　|　<b>提交</b>：<code>48017ba</code>　|　<b>耗时</b>：1.1s　|　<b>失败</b>：0
+  <b>生成时间</b>：2026-12-07 00:19　|　<b>提交</b>：<code>6fb8ba7</code>　|　<b>耗时</b>：1.2s　|　<b>失败</b>：0
 </footer>
 
 </div>

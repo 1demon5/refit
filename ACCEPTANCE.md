@@ -7,7 +7,7 @@
 
 | 编号 | 验收项 | 通过判据 | 状态 | 证据 |
 |---|---|---|---|---|
-| A1 | 同封装换芯 | BOM 料号变更；网表零差异；DRC = 0 | ✅ 三项全过 | `cases/case-a/VERIFY.md` · `evidence/case-a/bom/*.csv` · `evidence/case-a/drc_*.json` |
+| A1 | 同封装换芯 | BOM 料号变更；网表零差异；DRC = 0 | ✅ 三项全过（证据基于**设计意图网表** `netlist_before/after.raw`，两者逐引脚零差异）。**⚠️ 另附更正**：`BREATH555caseA` 这个**工程文件**后来被重建过，重建时 U3 与 J1 按 100 mil 网格摆放、引脚末端在 x=350 重合，产生两处静默短接（`N_CC1↔GND`、`VBUS↔N_PROG`）。这**不影响** A1 的换芯结论（那个结论用的是换芯前后的意图网表），但该工程文件本身不可投产，详见 `docs/pin-coincidence.md` | `cases/case-a/VERIFY.md` · `evidence/case-a/bom/*.csv` · `evidence/case-a/drc_*.json` |
 | A2 | 异引脚换芯 | 引脚重映射完成；受影响阻容 100% 重算；DRC = 0 | ✅ 异引脚重映射（GD32E230 35/36 脚为 GPIO，V33 5→4、GND 4→3，计划外差异 0）；受影响阻容 100% 重算（晶振负载电容/上下拉/去耦）；DRC 0 错误 | `cases/case-c/VERIFY.md` · `docs/peripheral.md` |
 | A3 | 接口换代 | 新增器件入 BOM；网络重命名；板框开孔更新；坐标文件同步 | ✅ **四条判据全过**：①新增器件入 BOM（R4/R5 两颗 5.1k CC 下拉）✔　②网络重命名（新增 N_CC1/N_CC2，未声明变化 0）✔　③板框与接口——板框 27.31×18.16 mm，**J1 上移至距上边 3.63 mm，插口已到板边**，故无需开孔（开孔是给「埋在板内」的接法用的）✔　④坐标文件——6/6 颗独立坐标、0 叠料 ✔。PCB 侧另有三件套四项全过（24 脚==24 焊盘）。**⚠️ 附带说明**：挪 J1 的代价是走线未重连，`src/verify/connectivity.py` 检出 **7 个网络铜未连通**——A3 的四条判据不含铜连通，故仍判过，但工程不可直接投产 | `docs/case-e.md` · `src/verify/board.py` · `src/report/place.py` · `fixtures/REFITCaseE/` · `evidence/case-e/pick-and-place.csv` |
 | A4 | **零意外差异** | 网表 diff 中非预期差异条目数 = 0 | ✅ **五个案例**计划外差异均为 0；五类证据（拓扑/物料/语法/约束/语义）已合成 ECO 变更单 | `cases/case-*/ECO.md` |
