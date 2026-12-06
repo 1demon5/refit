@@ -79,6 +79,21 @@ refit/
 
 ---
 
+## 验收看板（一页看完）
+
+[`dashboard.html`](dashboard.html) 把 **37 个判项、五个案例的五维证据、证据图、能力边界** 汇到一页，浏览器直接打开即可。
+
+**它不是手写的。** 每个数字都是现场算出来的：
+
+```bash
+python -m src.report.dashboard      # 重新生成 dashboard.html
+```
+
+判项来自 `src/demo.py`（与 `python -m src.demo` 同一套代码），案例数字来自 `src/report/eco.py`（与 `ECO.md` 同一套代码）。
+两处口径天然一致，不存在「文档写 PASS、实际跑 FAIL」的可能 —— **改版后重跑一条命令，看板自动跟着变**。
+
+---
+
 ## 快速开始
 
 **核心模块只用 Python 标准库，跑离线自检不需要安装任何依赖。**
@@ -162,6 +177,7 @@ python -m src.decide.peripheral --graph <图.json> --spec '{"crystal":{"cl_pf":8
 python -m src.health.inspect --graph <图.json>   # 电气裕量体检
 python -m src.constraints.ledger build --graph <图.json> --out <账本.json>
 python -m src.report.eco --all         # 重算五个案例的 ECO 变更单
+python -m src.report.dashboard         # 把上面的结果渲染成单页看板 dashboard.html
 ```
 
 完整复现步骤与预期结果见 [`docs/reproduce.md`](docs/reproduce.md)。

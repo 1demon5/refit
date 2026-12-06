@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Refit 验收看板 · 换芯不换板</title>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+:root{
+  --bg:#FBFAF7; --card:#FFFFFF; --ink:#1C1B19; --ink2:#6B6963; --ink3:#96938B;
+  --line:#E4E1D8; --blue:#185FA5; --blue-bg:#E6F1FB;
+  --green:#0F6E56; --green-bg:#E1F5EE; --red:#A32D2D; --red-bg:#FCEBEB;
+  --amber:#854F0B; --amber-bg:#FAEEDA; --gray-bg:#F1EFE8;
+}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.65 -apple-system,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
+  -webkit-font-smoothing:antialiased}
+.wrap{max-width:1040px;margin:0 auto;padding:56px 32px 80px}
+code,pre,.mono{font-family:"Cascadia Code",Consolas,"SF Mono",monospace}
+a{color:var(--blue);text-decoration:none;border-bottom:1px solid rgba(24,95,165,.28)}
+a:hover{border-bottom-color:var(--blue)}
+
+header{border-bottom:2px solid var(--ink);padding-bottom:26px;margin-bottom:34px}
+.kicker{font-size:12px;letter-spacing:.1em;color:var(--ink3);text-transform:uppercase;margin-bottom:12px}
+h1{font-size:34px;line-height:1.2;font-weight:600;margin:0 0 12px;letter-spacing:-.01em}
+.lede{font-size:16px;color:var(--ink2);margin:0;max-width:760px}
+.verdict{display:inline-flex;align-items:center;gap:8px;margin-top:18px;
+  padding:7px 16px;border-radius:999px;font-size:13px;font-weight:600;letter-spacing:.02em}
+.verdict.pass{background:var(--green-bg);color:var(--green)}
+.verdict.fail{background:var(--red-bg);color:var(--red)}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:44px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.stat b{display:block;font-size:30px;line-height:1.1;font-weight:600;letter-spacing:-.02em}
+.stat span{font-size:12.5px;color:var(--ink2)}
+.stat.hl b{color:var(--green)}
+.stat.bad b{color:var(--red)}
+
+h2{font-size:19px;font-weight:600;margin:48px 0 8px;letter-spacing:-.01em}
+.sub{font-size:13.5px;color:var(--ink2);margin:0 0 18px}
+
+pre{background:#22211F;color:#E8E5DC;border-radius:12px;padding:20px 22px;overflow-x:auto;
+  font-size:12.5px;line-height:1.62;margin:0}
+pre .ok{color:#5DCAA5}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;
+  display:flex;flex-direction:column}
+.card .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.card .tag{font-size:11.5px;letter-spacing:.08em;color:var(--ink3);font-weight:600}
+.badge{font-size:11px;font-weight:600;padding:2px 9px;border-radius:999px}
+.badge.pass{background:var(--green-bg);color:var(--green)}
+.badge.fail{background:var(--red-bg);color:var(--red)}
+.card h3{font-size:14.5px;font-weight:500;margin:0 0 14px;line-height:1.45}
+.dots{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.dot{font-size:11px;padding:2px 8px;border-radius:5px;background:var(--gray-bg);color:var(--ink3)}
+.dot.pass{background:var(--green-bg);color:var(--green)}
+.dot.fail{background:var(--red-bg);color:var(--red)}
+.nums{font-size:12px;color:var(--ink2);border-top:1px dashed var(--line);padding-top:10px;
+  display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:auto}
+.nums b{font-weight:500;color:var(--ink)}
+
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;background:var(--card);
+  border:1px solid var(--line);border-radius:12px;overflow:hidden;table-layout:fixed}
+.sec-table{margin-bottom:14px}
+th:nth-child(1),td:nth-child(1){width:auto}
+th:nth-child(2),td:nth-child(2){width:76px}
+th:nth-child(3),td:nth-child(3){width:46%}
+.sec-table caption{text-align:left;font-size:12.5px;color:var(--ink2);
+  padding:9px 2px 7px;font-weight:500}
+th,td{text-align:left;padding:9px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11.5px;letter-spacing:.06em;color:var(--ink3);font-weight:600;
+  background:var(--gray-bg);text-transform:uppercase}
+tr:last-child td{border-bottom:none}
+td.st{width:70px;white-space:nowrap;font-size:11.5px;font-weight:600}
+td.st.pass{color:var(--green)} td.st.fail{color:var(--red)} td.st.skip{color:var(--ink3)}
+td.dt{color:var(--ink2);font-size:12.5px}
+
+.figs{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:12px;
+  padding:14px;overflow:hidden;display:flex;flex-direction:column}
+figure.wide{grid-column:1/-1}
+figure img{width:100%;display:block;border-radius:6px;background:#FAF9F5}
+figure:not(.wide) img{height:300px;object-fit:contain}
+figcaption{font-size:12.5px;color:var(--ink2);padding:10px 4px 2px;line-height:1.6;margin-top:auto}
+figcaption b{color:var(--ink);font-weight:500}
+
+.bound{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.bcol{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.bcol h4{font-size:12.5px;font-weight:600;margin:0 0 10px;padding-left:10px;border-left:3px solid}
+.bcol.ok h4{color:var(--green);border-color:var(--green)}
+.bcol.warn h4{color:var(--amber);border-color:var(--amber)}
+.bcol.bad h4{color:var(--red);border-color:var(--red)}
+.bcol ul{margin:0;padding-left:16px;font-size:12.5px;color:var(--ink2);line-height:1.75}
+
+.links{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px 20px;
+  font-size:13.5px}
+.links a{display:block;padding:4px 0;border-bottom:1px dashed var(--line)}
+.links a::before{content:"→ ";color:var(--ink3)}
+
+footer{margin-top:56px;padding-top:22px;border-top:1px solid var(--line);
+  font-size:12.5px;color:var(--ink3);line-height:1.9}
+footer b{color:var(--ink2);font-weight:500}
+
+@media (max-width:760px){
+  .wrap{padding:36px 18px 60px}
+  h1{font-size:26px}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .bound{grid-template-columns:1fr}
+}
+@media print{
+  body{background:#fff}
+  .wrap{max-width:none;padding:0}
+  pre{background:#F4F2EC;color:#22211F}
+  .card,table,figure,.bcol{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="kicker">嘉立创EDA AI 硬件开发工具生态热身赛 · AI Agent 赛道</div>
+  <h1>Refit · 换芯不换板</h1>
+  <p class="lede">给一个已有的 <code>.eprj3</code> 工程和一句改版意图，自动完成器件换型、引脚重映射、三端联动与 ECO 输出，
+  并<b>自证「除预期改动外零差异」</b>。别人做从零生成，我们做在已锁定约束下精准改动。</p>
+  <div class="verdict pass">总判定 PASS</div>
+</header>
+
+<div class="stats"><div class="stat hl"><b>37</b><span>判项（未判 2）</span></div><div class="stat hl"><b>0</b><span>失败</span></div><div class="stat "><b>5</b><span>改版案例</span></div><div class="stat "><b>0.4s</b><span>离线自检耗时</span></div></div>
+
+<h2>一条命令复现全部判项</h2>
+<p class="sub">核心模块只用 Python 标准库。评委 clone 下来就能跑，不需要 EDA 客户端、不需要任何 API key。</p>
+<pre><span class="mono">$ git clone https://github.com/1demon5/refit &amp;&amp; cd refit
+$ python -m src.demo
+
+====================================================================
+Refit 全量自检（离线）
+====================================================================
+
+【环境】
+  [PASS] Python      3.13.14
+  [PASS] 依赖 pillow   已装
+  [ -- ] lceda-pro   D:\eda\lceda-pro\lceda-pro.exe（现场项，离线不判）
+  [ -- ] 工程目录        C:\Users\Administrator\Documents\LCEDA-Pro\projects（现场项，离线不判）
+  [PASS] 证据文件        4/4
+
+【离线直读（.eprj3 源文件，不启动客户端）】
+  [PASS] REFITCaseA-base（37 器件）   37 器件 / 25 网络 / 97 引脚　零差异
+  [PASS] REFITCaseB0（11 器件）       11 器件 / 8 网络 / 72 引脚　零差异
+  [PASS] REFITCaseB2（11 器件）       11 器件 / 8 网络 / 72 引脚　零差异
+  [PASS] REFITCaseC（11 器件）        11 器件 / 8 网络 / 72 引脚　零差异
+  [PASS] REFITCaseD2（14 器件）       14 器件 / 10 网络 / 80 引脚　零差异
+  [PASS] REFITCaseE0（4 器件）        4 器件 / 5 网络 / 12 引脚　零差异
+  [PASS] REFITCaseE（6 器件）         6 器件 / 7 网络 / 26 引脚　零差异
+  [PASS] REFITCaseF（9 器件）         9 器件 / 6 网络 / 70 引脚　零差异
+
+【五案例 ECO（拓扑/物料/语法/约束/语义）】
+  [PASS] case-a  同封装换芯：TP4056 → TP4056(KTP)   拓扑√ 物料√ 语法√ 约束√ 语义√　5 项可判
+  [PASS] case-b  换主控：CH32V203C8T6 → GD32F30   拓扑√ 物料√ 语法√ 约束√ 语义√　5 项可判
+  [PASS] case-c  异引脚换主控：CH32V203C8T6 → GD32   拓扑√ 物料√ 语法√ 约束√ 语义√　5 项可判
+  [PASS] case-e  接口换代：Micro-USB → Type-C（新增   拓扑√ 物料√ 语法√ 约束√ 语义√　5 项可判
+  [PASS] case-d  外围重算：负载电容 15pF → 5.6pF（晶体    拓扑√ 物料- 语法- 约束√ 语义√　3 项可判
+
+【体检（缺陷检出率 / 误报）】
+  [PASS] 注入缺陷检出 12/12      100.0%（≥90%）
+  [PASS] 正常板误报 0 项 error   （≤1/工程）
+
+【约束保全（不可动项逐条校验）】
+  [PASS] case-a  账本 3 条    违反 0
+  [PASS] case-b  账本 7 条    违反 0
+  [PASS] case-c  账本 7 条    违反 0
+  [PASS] case-e  账本 2 条    违反 0
+  [PASS] case-d  账本 10 条   违反 0
+
+【总线语义（A7：挂载关系 / 上下拉归属）】
+  [PASS] 正向：2 条总线（I2C1_SCL、I2C1_SDA）   等价
+  [PASS] 负例 1：上拉换到另一个电压域（应被判 FAIL）     I2C1_SCL 上下拉归属变化：['R4@V33'] → ['R4@VBAT']
+  [PASS] 负例 2：从设备脱离总线（应被判 FAIL）        I2C1_SCL 从设备变化：['U2'] → []
+  [PASS] 负例 3：整条总线消失（应被判 FAIL）         总线消失：['I2C1_SDA']
+
+【多模型矩阵（A9：评分器能否区分对错）】
+  [PASS] 参照解（规则算法正解）应 PASS      零违规
+  [PASS] 错误解「按脚号硬搬」应被判 FAIL     命中 G4，2 条违规
+  [PASS] 错误解「编造不存在的脚」应被判 FAIL   命中 G2，1 条违规
+  [PASS] 错误解「漏掉一个网络」应被判 FAIL    命中 G1，1 条违规
+
+【三件套自洽（A6：原理图 / BOM / PCB）】
+  [PASS] BREATH555v3（期望PASS）      4 判项全过　做过 PCB 导入与布线
+  [PASS] BREATH555caseA（期望FAIL）   被判不同步：原理图 91 脚｜PCB 96 焊盘｜仅原理图 无｜仅 PCB ['J1.A5', 'J1.A9',
+
+【硬冲突拒绝（A8：拒绝 + 说明原因 + 不留半成品）】
+  [PASS] R1 封装不兼容（LQFP-48 → LQFP-64 · 构造样本）     拒绝且无半成品
+  [PASS] R2 信号缺失（板上用了 USBHS_DP，目标无此信号 · 构造样本）   拒绝且无半成品
+  [PASS] R3 电源脚缺失（目标无 VDD 脚 · 构造样本）             拒绝且无半成品
+
+【Case A 换芯自证（仓库存证）】
+  [PASS] 网表逐网络比对   零意外差异
+
+====================================================================
+判项 37（未判 2）　失败 0　耗时 0.4s
+总判定　PASS
+</span></pre>
+
+<h2>五个改版案例</h2>
+<p class="sub">每张卡的五维灯对应 <b>拓扑 / 物料 / 语法 / 约束 / 语义</b> 五类证据，数字直接从 <code>cases/*/ECO.json</code> 读取。</p>
+<div class="grid">
+    <div class="card">
+      <div class="top">
+        <span class="tag">CASE-A</span>
+        <span class="badge pass">PASS</span>
+      </div>
+      <h3>同封装换芯：TP4056 → TP4056(KTP)</h3>
+      <div class="dots"><span class="dot pass">拓扑</span><span class="dot pass">物料</span><span class="dot pass">语法</span><span class="dot pass">约束</span><span class="dot pass">语义</span></div>
+      <div class="nums"><span>网络 <b>25 → 25</b></span><span>器件 <b>37 → 37</b></span><span>BOM 行 <b>16 → 16</b></span><span>DRC 错误 <b>0 → 0</b></span><span>约束违反 <b>0</b></span><span>可判 <b>5</b> 项</span></div>
+    </div>
+    <div class="card">
+      <div class="top">
+        <span class="tag">CASE-B</span>
+        <span class="badge pass">PASS</span>
+      </div>
+      <h3>换主控：CH32V203C8T6 → GD32F303CCT6</h3>
+      <div class="dots"><span class="dot pass">拓扑</span><span class="dot pass">物料</span><span class="dot pass">语法</span><span class="dot pass">约束</span><span class="dot pass">语义</span></div>
+      <div class="nums"><span>网络 <b>8 → 8</b></span><span>器件 <b>11 → 11</b></span><span>BOM 行 <b>7 → 7</b></span><span>DRC 错误 <b>0 → 0</b></span><span>约束违反 <b>0</b></span><span>可判 <b>5</b> 项</span></div>
+    </div>
+    <div class="card">
+      <div class="top">
+        <span class="tag">CASE-C</span>
+        <span class="badge pass">PASS</span>
+      </div>
+      <h3>异引脚换主控：CH32V203C8T6 → GD32E230C8T6</h3>
+      <div class="dots"><span class="dot pass">拓扑</span><span class="dot pass">物料</span><span class="dot pass">语法</span><span class="dot pass">约束</span><span class="dot pass">语义</span></div>
+      <div class="nums"><span>网络 <b>8 → 8</b></span><span>器件 <b>11 → 11</b></span><span>BOM 行 <b>7 → 7</b></span><span>DRC 错误 <b>0 → 0</b></span><span>约束违反 <b>0</b></span><span>可判 <b>5</b> 项</span></div>
+    </div>
+    <div class="card">
+      <div class="top">
+        <span class="tag">CASE-D</span>
+        <span class="badge pass">PASS</span>
+      </div>
+      <h3>外围重算：负载电容 15pF → 5.6pF（晶体 CL 8pF）</h3>
+      <div class="dots"><span class="dot pass">拓扑</span><span class="dot skip">物料</span><span class="dot skip">语法</span><span class="dot pass">约束</span><span class="dot pass">语义</span></div>
+      <div class="nums"><span>网络 <b>10 → 10</b></span><span>器件 <b>14 → 14</b></span><span>约束违反 <b>0</b></span><span>可判 <b>3</b> 项</span></div>
+    </div>
+    <div class="card">
+      <div class="top">
+        <span class="tag">CASE-E</span>
+        <span class="badge pass">PASS</span>
+      </div>
+      <h3>接口换代：Micro-USB → Type-C（新增 2 颗 CC 下拉）</h3>
+      <div class="dots"><span class="dot pass">拓扑</span><span class="dot pass">物料</span><span class="dot pass">语法</span><span class="dot pass">约束</span><span class="dot pass">语义</span></div>
+      <div class="nums"><span>网络 <b>5 → 7</b></span><span>新增器件 <b>2</b></span><span>申明新增网络 <b>2</b></span><span>BOM 行 <b>4 → 5</b></span><span>DRC 错误 <b>0 → 0</b></span><span>约束违反 <b>0</b></span><span>可判 <b>5</b> 项</span></div>
+    </div>
+</div>
+
+<h2>证据图</h2>
+<p class="sub">同一工程、只替换 U3 一颗：其余 36 个器件、全部导线与网络名保持不变。</p>
+<div class="figs">
+  <figure class="wide">
+    <img src="cases/case-a/case-a-compare.png" alt="Case A 换芯前后原理图对比">
+    <figcaption><b>Case A｜TP4056 → TP4056(KTP)</b>　左：换芯前，右：换芯后。网表逐引脚比对：37 器件 / 25 网络 / 97 引脚，<b>成员有差异的网络 = 0</b>。</figcaption>
+  </figure>
+  <figure>
+    <img src="cases/555-board-test/sch-p1.png" alt="CLI 全自动生成的 555 呼吸灯原理图">
+    <figcaption><b>链路验证｜全自动生成的 555 呼吸灯板</b>　37 器件 / 103 网络标签 / DRC 0 错误，由 CLI 直接渲染出图。</figcaption>
+  </figure>
+  <figure>
+    <img src="cases/555-board-test/pcb-3d-routed.png" alt="导入 PCB 后的 3D 布线视图">
+    <figcaption><b>链路验证｜原理图导入 PCB 后的 3D 视图</b>　双层走线、飞线全消。导入需人工点一次确认——这是 CLI 的半自动接口，不是缺陷。</figcaption>
+  </figure>
+</div>
+
+<h2>自检明细</h2>
+<p class="sub">九个分组、37 个可二值判定的判项。明细与终端输出同源，不存在两套口径。</p>
+
+    <table class="sec-table">
+      <caption>环境　·　5 项</caption>
+      <thead><tr><th>判项</th><th>结果</th><th>实测值</th></tr></thead>
+      <tbody><tr><td>Python</td><td class="st pass">PASS</td><td class="dt">3.13.14</td></tr><tr><td>依赖 pillow</td><td class="st pass">PASS</td><td class="dt">已装</td></tr><tr><td>lceda-pro</td><td class="st skip">未判</td><td class="dt">D:\eda\lceda-pro\lceda-pro.exe（现场项，离线不判）</td></tr><tr><td>工程目录</td><td class="st skip">未判</td><td class="dt">C:\Users\Administrator\Documents\LCEDA-Pro\projects（现场项，离线不判）</td></tr><tr><td>证据文件</td><td class="st pass">PASS</td><td class="dt">4/4</td></tr></tbody>
+    </table>
+    <table class="sec-table">
+      <caption>离线直读（.eprj3 源文件，不启动客户端）　·　8 项</caption>
+      <thead><tr><th>判项</th><th>结果</th><th>实测值</th></tr></thead>
+      <tbody><tr><td>REFITCaseA-base（37 器件）</td><td class="st pass">PASS</td><td class="dt">37 器件 / 25 网络 / 97 引脚　零差异</td></tr><tr><td>REFITCaseB0（11 器件）</td><td class="st pass">PASS</td><td class="dt">11 器件 / 8 网络 / 72 引脚　零差异</td></tr><tr><td>REFITCaseB2（11 器件）</td><td class="st pass">PASS</td><td class="dt">11 器件 / 8 网络 / 72 引脚　零差异</td></tr><tr><td>REFITCaseC（11 器件）</td><td class="st pass">PASS</td><td class="dt">11 器件 / 8 网络 / 72 引脚　零差异</td></tr><tr><td>REFITCaseD2（14 器件）</td><td class="st pass">PASS</td><td class="dt">14 器件 / 10 网络 / 80 引脚　零差异</td></tr><tr><td>REFITCaseE0（4 器件）</td><td class="st pass">PASS</td><td class="dt">4 器件 / 5 网络 / 12 引脚　零差异</td></tr><tr><td>REFITCaseE（6 器件）</td><td class="st pass">PASS</td><td class="dt">6 器件 / 7 网络 / 26 引脚　零差异</td></tr><tr><td>REFITCaseF（9 器件）</td><td class="st pass">PASS</td><td class="dt">9 器件 / 6 网络 / 70 引脚　零差异</td></tr></tbody>
+    </table>
+    <table class="sec-table">
+      <caption>五案例 ECO（拓扑/物料/语法/约束/语义）　·　5 项</caption>
+      <thead><tr><th>判项</th><th>结果</th><th>实测值</th></tr></thead>
+      <tbody><tr><td>case-a  同封装换芯：TP4056 → TP4056(KTP)</td><td class="st pass">PASS</td><td class="dt">拓扑√ 物料√ 语法√ 约束√ 语义√　5 项可判</td></tr><tr><td>case-b  换主控：CH32V203C8T6 → GD32F30</td><td class="st pass">PASS</td><td class="dt">拓扑√ 物料√ 语法√ 约束√ 语义√　5 项可判</td></tr><tr><td>case-c  异引脚换主控：CH32V203C8T6 → GD32</td><td class="st pass">PASS</td><td class="dt">拓扑√ 物料√ 语法√ 约束√ 语义√　5 项可判</td></tr><tr><td>case-e  接口换代：Micro-USB → Type-C（新增</td><td class="st pass">PASS</td><td class="dt">拓扑√ 物料√ 语法√ 约束√ 语义√　5 项可判</td></tr><tr><td>case-d  外围重算：负载电容 15pF → 5.6pF（晶体 </td><td class="st pass">PASS</td><td class="dt">拓扑√ 物料- 语法- 约束√ 语义√　3 项可判</td></tr></tbody>
+    </table>
+    <table class="sec-table">
+      <caption>体检（缺陷检出率 / 误报）　·　2 项</caption>
+      <thead><tr><th>判项</th><th>结果</th><th>实测值</th></tr></thead>
+      <tbody><tr><td>注入缺陷检出 12/12</td><td class="st pass">PASS</td><td class="dt">100.0%（≥90%）</td></tr><tr><td>正常板误报 0 项 error</td><td class="st pass">PASS</td><td class="dt">（≤1/工程）</td></tr></tbody>
+    </table>
+    <table class="sec-table">
+      <caption>约束保全（不可动项逐条校验）　·　5 项</caption>
+      <thead><tr><th>判项</th><th>结果</th><th>实测值</th></tr></thead>
+      <tbody><tr><td>case-a  账本 3 条</td><td class="st pass">PASS</td><td class="dt">违反 0</td></tr><tr><td>case-b  账本 7 条</td><td class="st pass">PASS</td><td class="dt">违反 0</td></tr><tr><td>case-c  账本 7 条</td><td class="st pass">PASS</td><td class="dt">违反 0</td></tr><tr><td>case-e  账本 2 条</td><td class="st pass">PASS</td><td class="dt">违反 0</td></tr><tr><td>case-d  账本 10 条</td><td class="st pass">PASS</td><td class="dt">违反 0</td></tr></tbody>
+    </table>
+    <table class="sec-table">
+      <caption>总线语义（A7：挂载关系 / 上下拉归属）　·　4 项</caption>
+      <thead><tr><th>判项</th><th>结果</th><th>实测值</th></tr></thead>
+      <tbody><tr><td>正向：2 条总线（I2C1_SCL、I2C1_SDA）</td><td class="st pass">PASS</td><td class="dt">等价</td></tr><tr><td>负例 1：上拉换到另一个电压域（应被判 FAIL）</td><td class="st pass">PASS</td><td class="dt">I2C1_SCL 上下拉归属变化：['R4@V33'] → ['R4@VBAT']</td></tr><tr><td>负例 2：从设备脱离总线（应被判 FAIL）</td><td class="st pass">PASS</td><td class="dt">I2C1_SCL 从设备变化：['U2'] → []</td></tr><tr><td>负例 3：整条总线消失（应被判 FAIL）</td><td class="st pass">PASS</td><td class="dt">总线消失：['I2C1_SDA']</td></tr></tbody>
+    </table>
+    <table class="sec-table">
+      <caption>多模型矩阵（A9：评分器能否区分对错）　·　4 项</caption>
+      <thead><tr><th>判项</th><th>结果</th><th>实测值</th></tr></thead>
+      <tbody><tr><td>参照解（规则算法正解）应 PASS</td><td class="st pass">PASS</td><td class="dt">零违规</td></tr><tr><td>错误解「按脚号硬搬」应被判 FAIL</td><td class="st pass">PASS</td><td class="dt">命中 G4，2 条违规</td></tr><tr><td>错误解「编造不存在的脚」应被判 FAIL</td><td class="st pass">PASS</td><td class="dt">命中 G2，1 条违规</td></tr><tr><td>错误解「漏掉一个网络」应被判 FAIL</td><td class="st pass">PASS</td><td class="dt">命中 G1，1 条违规</td></tr></tbody>
+    </table>
+    <table class="sec-table">
+      <caption>三件套自洽（A6：原理图 / BOM / PCB）　·　2 项</caption>
+      <thead><tr><th>判项</th><th>结果</th><th>实测值</th></tr></thead>
+      <tbody><tr><td>BREATH555v3（期望PASS）</td><td class="st pass">PASS</td><td class="dt">4 判项全过　做过 PCB 导入与布线</td></tr><tr><td>BREATH555caseA（期望FAIL）</td><td class="st pass">PASS</td><td class="dt">被判不同步：原理图 91 脚｜PCB 96 焊盘｜仅原理图 无｜仅 PCB ['J1.A5', 'J1.A9',</td></tr></tbody>
+    </table>
+    <table class="sec-table">
+      <caption>硬冲突拒绝（A8：拒绝 + 说明原因 + 不留半成品）　·　3 项</caption>
+      <thead><tr><th>判项</th><th>结果</th><th>实测值</th></tr></thead>
+      <tbody><tr><td>R1 封装不兼容（LQFP-48 → LQFP-64 · 构造样本）</td><td class="st pass">PASS</td><td class="dt">拒绝且无半成品</td></tr><tr><td>R2 信号缺失（板上用了 USBHS_DP，目标无此信号 · 构造样本）</td><td class="st pass">PASS</td><td class="dt">拒绝且无半成品</td></tr><tr><td>R3 电源脚缺失（目标无 VDD 脚 · 构造样本）</td><td class="st pass">PASS</td><td class="dt">拒绝且无半成品</td></tr></tbody>
+    </table>
+    <table class="sec-table">
+      <caption>Case A 换芯自证（仓库存证）　·　1 项</caption>
+      <thead><tr><th>判项</th><th>结果</th><th>实测值</th></tr></thead>
+      <tbody><tr><td>网表逐网络比对</td><td class="st pass">PASS</td><td class="dt">零意外差异</td></tr></tbody>
+    </table>
+
+<h2>能力边界</h2>
+<p class="sub">主动写清做不到什么，比宣称全能更经得起审。这条边界不是缺陷，而是项目的设计输入。</p>
+<div class="bound"><div class="bcol ok"><h4>全自动</h4><ul><li>建工程 / 建图页 / 器件检索 / 放置 / 网络标签</li><li>原理图 DRC / 原理图渲染出图</li><li>离线解析 .eprj3 / .esch2 / .epcb2</li><li>换芯可行性判断 / 引脚重映射 / 外围重算</li><li>五类证据自证 / 约束保全校验</li></ul></div><div class="bcol warn"><h4>需人工确认</h4><ul><li>原理图 → PCB 导入变更（CLI 半自动接口）</li><li>文件保存落盘（Ctrl+S）</li></ul></div><div class="bcol bad"><h4>当前版本不可用</h4><ul><li>PCB 图元读写 / 自动布局布线</li><li>3D 渲染导出 / 制造文件导出</li></ul></div></div>
+
+<h2>证据索引</h2>
+<p class="sub">原始数据在 <code>evidence/</code>，可直接打开核对；结论在下面这些文件里。</p>
+<div class="links"><a href="cases/case-a/ECO.md">Case A 同封装换芯 · 五维证据</a><a href="cases/case-b/ECO.md">Case B 同封装换主控</a><a href="cases/case-c/ECO.md">Case C 异引脚换主控（35/36 脚为 GPIO）</a><a href="cases/case-d/ECO.md">Case D 外围重算（晶振负载电容）</a><a href="cases/case-e/ECO.md">Case E 接口换代（Micro-USB → Type-C）</a><a href="docs/case-f.md">Case F 总线语义等价 + 3 个负例</a><a href="docs/constraints.md">五类不可动约束账本</a><a href="docs/health.md">体检规则与 12/12 检出说明</a><a href="docs/pcb-ingest.md">A6 三件套自洽（96 脚 == 96 焊盘）</a><a href="docs/offline-ingest.md">离线直读格式笔记（八工程零差异）</a><a href="docs/known-limits.md">能力边界实测记录</a><a href="docs/reproduce.md">逐步复现指引</a>
+</div>
+
+<footer>
+  <b>数据来源</b>：本页由 <code>python -m src.report.dashboard</code> 现场生成，判项来自 <code>src/demo.py</code>，案例数字来自 <code>src/report/eco.py</code>。<br>
+  <b>生成时间</b>：2026-12-06 20:52　|　<b>提交</b>：<code>0a6ad18</code>　|　<b>耗时</b>：0.4s　|　<b>失败</b>：0
+</footer>
+
+</div>
+</body>
+</html>
