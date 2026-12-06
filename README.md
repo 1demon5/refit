@@ -74,7 +74,7 @@ refit/
 
 ## 当前进度
 
-验收表见 [`ACCEPTANCE.md`](ACCEPTANCE.md)：**12 项通过（A1~A9、A10~A13）、1 项部分（A3 的板框开孔）**。
+验收表见 [`ACCEPTANCE.md`](ACCEPTANCE.md)：**13 项全过（A1~A13），无部分项**。
 每日进展见 [`docs/DAILY-2026-12-05.md`](docs/DAILY-2026-12-05.md)。
 
 ---

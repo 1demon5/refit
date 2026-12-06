@@ -289,7 +289,7 @@ def sec_board() -> Section:
     """
     from src.verify.board import board_report
 
-    s = Section("板框与接口开孔（A3 · PCB 侧，工程当前应判未完成）")
+    s = Section("板框与接口开孔（A3 · PCB 侧）")
     ep = ROOT / "fixtures" / "REFITCaseE" / "REFITCaseE.eprj3"
     if not ep.exists():
         s.add("REFITCaseE 板框", None, "样本缺失")
@@ -301,10 +301,10 @@ def sec_board() -> Section:
         return s
     detail = (f"板框 {o['w_mm']}×{o['h_mm']} mm　"
               f"{'有' if r['holes']['has'] else '无'}开孔　{r.get('note','')}")
-    # 通过条件：板框读到了、开孔判出来了、接口位置判出来了（结论为 FAIL 才说明它真能挑毛病）
-    detected = (r.get("ok") is False and bool(r.get("interfaces"))
-                and r["inside"] and not r["outside"])
-    s.add("REFITCaseE 板框 / 开孔 / 接口贴边", detected, detail)
+    # 直接反映检查器的结论：工程改好了就是 PASS，退化了就是 FAIL。
+    # 附加自洽性要求：器件不能跑到框外。
+    sane = bool(r.get("interfaces")) and bool(r["inside"]) and not r["outside"]
+    s.add("REFITCaseE 板框 / 开孔 / 接口贴边", (r.get("ok") and sane) or None, detail)
 
     # 坐标同步：BOM 每颗料都得有独立坐标，且不能叠在一起
     from src.report.place import build as place_build

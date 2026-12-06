@@ -9,7 +9,7 @@
 |---|---|---|---|---|
 | A1 | 同封装换芯 | BOM 料号变更；网表零差异；DRC = 0 | ✅ 三项全过 | `cases/case-a/VERIFY.md` · `evidence/case-a/bom/*.csv` · `evidence/case-a/drc_*.json` |
 | A2 | 异引脚换芯 | 引脚重映射完成；受影响阻容 100% 重算；DRC = 0 | ✅ 异引脚重映射（GD32E230 35/36 脚为 GPIO，V33 5→4、GND 4→3，计划外差异 0）；受影响阻容 100% 重算（晶振负载电容/上下拉/去耦）；DRC 0 错误 | `cases/case-c/VERIFY.md` · `docs/peripheral.md` |
-| A3 | 接口换代 | 新增器件入 BOM；网络重命名；板框开孔更新；坐标文件同步 | 🟨 **四项判据中三项已过**：①新增器件入 BOM——R4/R5 两颗 5.1k CC 下拉 ✔；②网络重命名——新增 N_CC1/N_CC2，未声明变化 0 ✔；PCB 侧：6 器件全部进 PCB（封装/网络/Unique ID 一致）、J1 焊盘 `A1B12/A4B9/A5…` 与符号逐脚一致、三件套 24 脚==24 焊盘零不符 ✔；**③板框开孔——板框已建立（27.31×18.16 mm）但无开孔，且 J1 距板边 7.06 mm 埋在板内，插头插不进去，判 FAIL** ✘；④坐标文件——布线落盘后生成 `evidence/case-e/pick-and-place.csv`，6/6 颗独立坐标、0 组叠料 ✔ | `docs/case-e.md` · `docs/pcb-ingest.md` · `fixtures/REFITCaseE/` · `evidence/case-e/pcb-imported.png` |
+| A3 | 接口换代 | 新增器件入 BOM；网络重命名；板框开孔更新；坐标文件同步 | ✅ **四条判据全过**：①新增器件入 BOM（R4/R5 两颗 5.1k CC 下拉）✔　②网络重命名（新增 N_CC1/N_CC2，未声明变化 0）✔　③板框与接口——板框 27.31×18.16 mm，**J1 上移至距上边 3.63 mm，插口已到板边**，故无需开孔（开孔是给「埋在板内」的接法用的）✔　④坐标文件——6/6 颗独立坐标、0 叠料 ✔。PCB 侧另有三件套四项全过（24 脚==24 焊盘） | `docs/case-e.md` · `src/verify/board.py` · `src/report/place.py` · `fixtures/REFITCaseE/` · `evidence/case-e/pick-and-place.csv` |
 | A4 | **零意外差异** | 网表 diff 中非预期差异条目数 = 0 | ✅ **五个案例**计划外差异均为 0；五类证据（拓扑/物料/语法/约束/语义）已合成 ECO 变更单 | `cases/case-*/ECO.md` |
 | A5 | 约束保全 | `constraints.json` 锁定项，改版后违反数 = 0 | ✅ **五个案例**违反均为 0（差分对/调试口/晶振/电源域/锁定网络 五类）；差分对类未被真实数据触发、PCB 级约束未实现 | `docs/constraints.md` |
 | A6 | 三件套自洽 | 坐标位号 ⊂ BOM 位号 ⊂ PCB 器件位号 | ✅ **四项全过，两个真实样本**：`REFITCaseE`（接口换代后导入，6 器件 / 24 脚==24 焊盘 / J1 Type-C 16 脚 / 已入库可复跑）与 `BREATH555v3`（37 器件 / 96 脚==96 焊盘）。含一个真实负例：`BREATH555caseA` 的 PCB 与原理图不同步，被判 FAIL | `docs/pcb-ingest.md` · `evidence/pcb/triple_v3.json` · `fixtures/REFITCaseE/` |

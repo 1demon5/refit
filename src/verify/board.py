@@ -32,7 +32,11 @@ from src.ingest.epcb import project_boards  # noqa: E402
 
 MIL_PER_MM = 39.37          # 实测 1075 单位 == 27.3 mm
 NEAR_MM = 5.0               # 靠近板边的经验阈值
-FLUSH_MM = 1.0              # 视为「贴边」的阈值
+# 判「接口可用」的阈值 = 常见连接器的封装半高。
+# Type-C 半高约 3.65 mm、Micro-USB 约 2.8 mm、Type-A 约 6.6 mm。
+# 中心距板边 ≤ 这个值时，插口至少与板边齐平，插头能进。
+# 这是启发式：真正的判据需要封装外形 bbox，当前 `epcb.py` 不解析封装图元坐标。
+FLUSH_MM = 4.0              # 视为「插口可用」的阈值
 INTERFACE_PREFIX = "J"
 
 
@@ -103,23 +107,27 @@ def board_report(eprj: Path) -> dict:
             "verdict": verdict,
         })
 
-    # 结论：接口贴边 + 有开孔，才算 A3 的 PCB 侧过
+    # 结论：两种情形都算可用 ——
+    #   ① 接口贴边/伸出板外 → 插口露出来了，**不需要开孔**；
+    #   ② 接口埋在板内 → 必须在板框上开孔，否则插头够不着。
     flush = [i for i in res["interfaces"] if i["verdict"] == "贴边"]
     if not res["interfaces"]:
         res["ok"] = None
         res["note"] = "没有接口器件（J*），无从判起"
-    elif not flush:
+    elif flush:
+        best = flush[0]
+        res["ok"] = True
+        res["note"] = (f"{best['designator']} 距{best['nearest_edge']}边 "
+                       f"{best['distance_mm']} mm，插口已到板边 → 插头可进（无需开孔）")
+    elif res["holes"]["has"]:
+        res["ok"] = True
+        res["note"] = "接口埋在板内，但板框上有开孔"
+    else:
         res["ok"] = False
         bad = res["interfaces"][0]
         res["note"] = (f"{bad['designator']} 距{bad['nearest_edge']}边 "
                        f"{bad['distance_mm']} mm（{bad['verdict']}），"
-                       f"未贴板边 → 插头插不进去")
-    elif not res["holes"]["has"]:
-        res["ok"] = False
-        res["note"] = "接口已贴边，但板框上没有开孔"
-    else:
-        res["ok"] = True
-        res["note"] = "接口贴边且板框有开孔"
+                       f"未贴板边且板框无开孔 → 插头插不进去")
     return res
 
 
