@@ -142,7 +142,8 @@ PAD_NET 的器件 uuid → COMPONENT → ATTR.Footprint（封装 uuid）
 |---|---|
 | **读** PCB 器件 / 焊盘 / 网络 / 走线 / 过孔 | ✅ **可以**，`src/ingest/epcb.py`，离线 |
 | **PCB 平面图渲染出图** | ✅ **可以**，`tools/view_export.py`，离屏 1.6 秒（见下节） |
-| 写 PCB（挪器件、改走线） | ❌ 未验证（`.epcb2` 是纯文本，理论上可写，但没有回读验证的路径） |
+| **写 PCB（板框等孤立几何）** | ✅ **已实测**：直接改 `path` 的一行 JSON，客户端正常加载并重新保存，结构零变化 |
+| 写 PCB（器件坐标） | ⚠️ 能改，但 **id ↔ 位号映射不可靠**——按 x 坐标猜会猜反，必须先从 ATTR 反查 |
 | 自动布局 / 布线 | ❌ 需要渲染上下文与 canvas 接口 |
 | 3D 渲染导出 | ❌ `exportImage` 在 headless 下返回 null |
 | 制造文件（Gerber / ODB++） | ❌ `getManufactureData` 只对私有化部署开放 |
@@ -248,7 +249,8 @@ python -m src.verify.connectivity fixtures/REFITCaseE/REFITCaseE.eprj3
 - **A3 的「板框开孔」仍未验证。** 导入 PCB 只会生成器件，**不会自动生成板框**——
   `REFITCaseE` 的 PCB 渲染图里能看到 6 个器件和飞线，但**没有板框轮廓**。
   开孔尺寸（Type-C 约 8.94×7.3 mm，Micro-USB 约 7.7×5.6 mm）要在 PCB 编辑器里手工画。**这是 A3 唯一的堵点，不是逻辑没想通。**
-- **写入路径未验证。** 能读不等于能写；`.epcb2` 的写回、客户端重载、DRC 复跑这条链没做过。
+- ~~**写入路径未验证。**~~ **部分已验证（2026-12-06）**：改板框 `path` 后客户端正常加载并保存；
+  器件坐标也能改，但 id 归属判断易错，**不建议在文件层动器件位置**，留给 GUI。
 
 ---
 

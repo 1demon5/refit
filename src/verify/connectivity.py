@@ -30,7 +30,12 @@ sys.path.insert(0, str(ROOT))
 from src.ingest.epcb import project_boards, split_records  # noqa: E402
 
 NODE_TOL = 1.0      # 两个走线端点相距小于此值，视为同一点（mil）
-PAD_TOL = 1.0       # 焊盘挂靠走线端点的容差（mil）。实测正常连通时为 0.0
+# 焊盘挂靠走线端点的容差。
+# 实测发现走线**从焊盘边缘**出发是常态，不是从中心：C1/D1 实测 10.6 mil、
+# R4 28.1 mil、R3 31.6 mil —— 这些都在焊盘半径以内（常见焊盘 32~56 mil 宽）。
+# 定成 1.0 会把"接在边缘"误判成"没接"。40 mil 覆盖绝大多数封装，
+# 而真正没连的位置（如 D1.1 的 175.5 mil）依旧会被抓出来。
+PAD_TOL = 40.0      # mil
 MIN_PADS = 2        # 少于两个焊盘的网络无法判连通，跳过
 
 
