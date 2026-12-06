@@ -6,3 +6,5 @@ node_modules/
 _ref/
 .gh_last_pushed
 tools/.cache/
+*.epcb2.bak*
+*.epcb2.bak
