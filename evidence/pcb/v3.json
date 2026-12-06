@@ -1,0 +1,1677 @@
+{
+ "source": {
+  "kind": "epcb2",
+  "path": "C:\\Users\\Administrator\\Documents\\LCEDA-Pro\\projects\\BREATH555v3\\pcb\\PCB1.epcb2",
+  "sizeKB": 532.5,
+  "board": "PCB1"
+ },
+ "stats": {
+  "componentCount": 37,
+  "padCount": 126,
+  "padNetCount": 97,
+  "netCount": 32,
+  "netDefCount": 33,
+  "viaCount": 32,
+  "trackSegments": 349
+ },
+ "components": {
+  "C1": {
+   "designator": "C1",
+   "uniqueId": "gge16",
+   "x": 743.7814,
+   "y": -1145.2426,
+   "angle": 90,
+   "footprint": "ad1f56ef8830365c",
+   "device": "8885629a569b7f5a"
+  },
+  "C2": {
+   "designator": "C2",
+   "uniqueId": "gge17",
+   "x": 963.4736,
+   "y": -1414.6216,
+   "angle": 0,
+   "footprint": "291cc26ce10aed32",
+   "device": "dbc22e538119cab5"
+  },
+  "C3": {
+   "designator": "C3",
+   "uniqueId": "gge18",
+   "x": 1087.1174,
+   "y": -422.4432,
+   "angle": 0,
+   "footprint": "ad1f56ef8830365c",
+   "device": "8885629a569b7f5a"
+  },
+  "C4": {
+   "designator": "C4",
+   "uniqueId": "gge19",
+   "x": 861.7664,
+   "y": -1005.0706,
+   "angle": 180,
+   "footprint": "18218b7596025435",
+   "device": "1eae0180930acd84"
+  },
+  "D1": {
+   "designator": "D1",
+   "uniqueId": "gge20",
+   "x": 151.3356,
+   "y": -751.6083,
+   "angle": 180,
+   "footprint": "d700911deb213f77",
+   "device": "fa4e6f2458b10e31"
+  },
+  "D2": {
+   "designator": "D2",
+   "uniqueId": "gge21",
+   "x": 151.3356,
+   "y": -938.7734,
+   "angle": 180,
+   "footprint": "d700911deb213f77",
+   "device": "fa4e6f2458b10e31"
+  },
+  "D3": {
+   "designator": "D3",
+   "uniqueId": "gge22",
+   "x": 151.3356,
+   "y": -1125.9384,
+   "angle": 180,
+   "footprint": "d700911deb213f77",
+   "device": "fa4e6f2458b10e31"
+  },
+  "D4": {
+   "designator": "D4",
+   "uniqueId": "gge23",
+   "x": 389.0476,
+   "y": -1500.2686,
+   "angle": 180,
+   "footprint": "d700911deb213f77",
+   "device": "fa4e6f2458b10e31"
+  },
+  "D5": {
+   "designator": "D5",
+   "uniqueId": "gge24",
+   "x": 151.3356,
+   "y": -564.4433,
+   "angle": 180,
+   "footprint": "d700911deb213f77",
+   "device": "fa4e6f2458b10e31"
+  },
+  "D6": {
+   "designator": "D6",
+   "uniqueId": "gge25",
+   "x": 389.0476,
+   "y": -751.6083,
+   "angle": 180,
+   "footprint": "d700911deb213f77",
+   "device": "fa4e6f2458b10e31"
+  },
+  "D7": {
+   "designator": "D7",
+   "uniqueId": "gge26",
+   "x": 389.0476,
+   "y": -938.7734,
+   "angle": 180,
+   "footprint": "d700911deb213f77",
+   "device": "fa4e6f2458b10e31"
+  },
+  "D8": {
+   "designator": "D8",
+   "uniqueId": "gge27",
+   "x": 151.3356,
+   "y": -1313.1035,
+   "angle": 180,
+   "footprint": "d700911deb213f77",
+   "device": "fa4e6f2458b10e31"
+  },
+  "D9": {
+   "designator": "D9",
+   "uniqueId": "gge28",
+   "x": 151.3356,
+   "y": -1500.2686,
+   "angle": 180,
+   "footprint": "d700911deb213f77",
+   "device": "fa4e6f2458b10e31"
+  },
+  "D10": {
+   "designator": "D10",
+   "uniqueId": "gge29",
+   "x": 389.0476,
+   "y": -1125.9384,
+   "angle": 180,
+   "footprint": "d700911deb213f77",
+   "device": "fa4e6f2458b10e31"
+  },
+  "J1": {
+   "designator": "J1",
+   "uniqueId": "gge3",
+   "x": 1022.8836,
+   "y": -257.9453,
+   "angle": 0,
+   "footprint": "877f05ee4c59c2f3",
+   "device": "d023d33286453515"
+  },
+  "J2": {
+   "designator": "J2",
+   "uniqueId": "gge4",
+   "x": 1409.0321,
+   "y": -1367.4736,
+   "angle": 0,
+   "footprint": "25975b3bfdbee034",
+   "device": "370b5884b87fb5b3"
+  },
+  "Q1": {
+   "designator": "Q1",
+   "uniqueId": "gge5",
+   "x": 1267.4791,
+   "y": -644.634,
+   "angle": 0,
+   "footprint": "e2ff76cc587751c2",
+   "device": "548e4f1f4ab4770d"
+  },
+  "Q2": {
+   "designator": "Q2",
+   "uniqueId": "gge6",
+   "x": 867.3984,
+   "y": -633.2696,
+   "angle": 180,
+   "footprint": "e2ff76cc587751c2",
+   "device": "548e4f1f4ab4770d"
+  },
+  "R1": {
+   "designator": "R1",
+   "uniqueId": "gge7",
+   "x": 1679.546,
+   "y": -946.8435,
+   "angle": 0,
+   "footprint": "73132c9e9e9f6ece",
+   "device": "504ad995afaee5c4"
+  },
+  "R2": {
+   "designator": "R2",
+   "uniqueId": "gge8",
+   "x": 1410.0521,
+   "y": -946.8435,
+   "angle": 180,
+   "footprint": "73132c9e9e9f6ece",
+   "device": "9ddab9665fe7baf0"
+  },
+  "R3": {
+   "designator": "R3",
+   "uniqueId": "gge9",
+   "x": 1679.546,
+   "y": -1024.5445,
+   "angle": 0,
+   "footprint": "73132c9e9e9f6ece",
+   "device": "504ad995afaee5c4"
+  },
+  "R4": {
+   "designator": "R4",
+   "uniqueId": "gge10",
+   "x": 1544.799,
+   "y": -869.1425,
+   "angle": 0,
+   "footprint": "73132c9e9e9f6ece",
+   "device": "76782a0f60a5a149"
+  },
+  "R5": {
+   "designator": "R5",
+   "uniqueId": "gge30",
+   "x": 1544.799,
+   "y": -558.3384,
+   "angle": 180,
+   "footprint": "73132c9e9e9f6ece",
+   "device": "0a2f12259603fc6c"
+  },
+  "R6": {
+   "designator": "R6",
+   "uniqueId": "gge31",
+   "x": 1410.0521,
+   "y": -1102.2456,
+   "angle": 180,
+   "footprint": "73132c9e9e9f6ece",
+   "device": "0a2f12259603fc6c"
+  },
+  "R7": {
+   "designator": "R7",
+   "uniqueId": "gge32",
+   "x": 1410.0521,
+   "y": -713.7404,
+   "angle": 180,
+   "footprint": "73132c9e9e9f6ece",
+   "device": "0a2f12259603fc6c"
+  },
+  "R8": {
+   "designator": "R8",
+   "uniqueId": "gge33",
+   "x": 1544.799,
+   "y": -1102.2456,
+   "angle": 180,
+   "footprint": "73132c9e9e9f6ece",
+   "device": "0a2f12259603fc6c"
+  },
+  "R9": {
+   "designator": "R9",
+   "uniqueId": "gge34",
+   "x": 1544.799,
+   "y": -713.7404,
+   "angle": 0,
+   "footprint": "73132c9e9e9f6ece",
+   "device": "0a2f12259603fc6c"
+  },
+  "R10": {
+   "designator": "R10",
+   "uniqueId": "gge35",
+   "x": 1544.799,
+   "y": -791.4415,
+   "angle": 0,
+   "footprint": "73132c9e9e9f6ece",
+   "device": "0a2f12259603fc6c"
+  },
+  "R11": {
+   "designator": "R11",
+   "uniqueId": "gge36",
+   "x": 1679.546,
+   "y": -1102.2456,
+   "angle": 180,
+   "footprint": "73132c9e9e9f6ece",
+   "device": "0a2f12259603fc6c"
+  },
+  "R12": {
+   "designator": "R12",
+   "uniqueId": "gge37",
+   "x": 1544.799,
+   "y": -1024.5445,
+   "angle": 180,
+   "footprint": "73132c9e9e9f6ece",
+   "device": "0a2f12259603fc6c"
+  },
+  "R13": {
+   "designator": "R13",
+   "uniqueId": "gge11",
+   "x": 1544.799,
+   "y": -946.8435,
+   "angle": 180,
+   "footprint": "73132c9e9e9f6ece",
+   "device": "b19b8d1a60bda999"
+  },
+  "R14": {
+   "designator": "R14",
+   "uniqueId": "gge12",
+   "x": 1544.799,
+   "y": -636.0394,
+   "angle": 180,
+   "footprint": "73132c9e9e9f6ece",
+   "device": "d0fc4dcc58e4c032"
+  },
+  "R15": {
+   "designator": "R15",
+   "uniqueId": "gge13",
+   "x": 1410.0521,
+   "y": -1024.5445,
+   "angle": 180,
+   "footprint": "73132c9e9e9f6ece",
+   "device": "d0fc4dcc58e4c032"
+  },
+  "R16": {
+   "designator": "R16",
+   "uniqueId": "gge14",
+   "x": 1410.0521,
+   "y": -558.3384,
+   "angle": 180,
+   "footprint": "73132c9e9e9f6ece",
+   "device": "dd63fc70665d828f"
+  },
+  "R17": {
+   "designator": "R17",
+   "uniqueId": "gge15",
+   "x": 1544.799,
+   "y": -480.6374,
+   "angle": 180,
+   "footprint": "73132c9e9e9f6ece",
+   "device": "dd63fc70665d828f"
+  },
+  "U2": {
+   "designator": "U2",
+   "uniqueId": "gge1",
+   "x": 689.9351,
+   "y": -825.1212,
+   "angle": 270,
+   "footprint": "79906ecb29980955",
+   "device": "3e9440024937f7fb"
+  },
+  "U3": {
+   "designator": "U3",
+   "uniqueId": "gge2",
+   "x": 988.3586,
+   "y": -847.0316,
+   "angle": 270,
+   "footprint": "6d9f04732d3a47ae",
+   "device": "a922dc0f26718851"
+  }
+ },
+ "pins": {
+  "C1.2": {
+   "designator": "C1",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "GND"
+  },
+  "C1.1": {
+   "designator": "C1",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "N_TIM"
+  },
+  "C2.1": {
+   "designator": "C2",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "N_F"
+  },
+  "C2.2": {
+   "designator": "C2",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "GND"
+  },
+  "C3.2": {
+   "designator": "C3",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "GND"
+  },
+  "C3.1": {
+   "designator": "C3",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "VBUS"
+  },
+  "C4.2": {
+   "designator": "C4",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "GND"
+  },
+  "C4.1": {
+   "designator": "C4",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "VBAT"
+  },
+  "D1.2": {
+   "designator": "D1",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_L1"
+  },
+  "D1.1": {
+   "designator": "D1",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "VBAT"
+  },
+  "D2.2": {
+   "designator": "D2",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_L2"
+  },
+  "D2.1": {
+   "designator": "D2",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "VBAT"
+  },
+  "D3.2": {
+   "designator": "D3",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_L3"
+  },
+  "D3.1": {
+   "designator": "D3",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "VBAT"
+  },
+  "D4.2": {
+   "designator": "D4",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_L4"
+  },
+  "D4.1": {
+   "designator": "D4",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "VBAT"
+  },
+  "D5.2": {
+   "designator": "D5",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_L5"
+  },
+  "D5.1": {
+   "designator": "D5",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "VBAT"
+  },
+  "D6.2": {
+   "designator": "D6",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_L6"
+  },
+  "D6.1": {
+   "designator": "D6",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "VBAT"
+  },
+  "D7.2": {
+   "designator": "D7",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_L7"
+  },
+  "D7.1": {
+   "designator": "D7",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "VBAT"
+  },
+  "D8.2": {
+   "designator": "D8",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_L8"
+  },
+  "D8.1": {
+   "designator": "D8",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "VBAT"
+  },
+  "D9.2": {
+   "designator": "D9",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_CHG"
+  },
+  "D9.1": {
+   "designator": "D9",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "N_CHGA"
+  },
+  "D10.2": {
+   "designator": "D10",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_STD"
+  },
+  "D10.1": {
+   "designator": "D10",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "N_STDA"
+  },
+  "J1.A5": {
+   "designator": "J1",
+   "pinNumber": "A5",
+   "pinName": "",
+   "net": "N_CC1"
+  },
+  "J1.B5": {
+   "designator": "J1",
+   "pinNumber": "B5",
+   "pinName": "",
+   "net": "N_CC2"
+  },
+  "J1.A9": {
+   "designator": "J1",
+   "pinNumber": "A9",
+   "pinName": "",
+   "net": "VBUS"
+  },
+  "J1.B9": {
+   "designator": "J1",
+   "pinNumber": "B9",
+   "pinName": "",
+   "net": "N_CHG"
+  },
+  "J1.B12": {
+   "designator": "J1",
+   "pinNumber": "B12",
+   "pinName": "",
+   "net": "GND"
+  },
+  "J1.A12": {
+   "designator": "J1",
+   "pinNumber": "A12",
+   "pinName": "",
+   "net": "GND"
+  },
+  "J1.7": {
+   "designator": "J1",
+   "pinNumber": "7",
+   "pinName": "",
+   "net": "GND"
+  },
+  "J1.8": {
+   "designator": "J1",
+   "pinNumber": "8",
+   "pinName": "",
+   "net": "GND"
+  },
+  "J2.1": {
+   "designator": "J2",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "VBAT"
+  },
+  "J2.2": {
+   "designator": "J2",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "GND"
+  },
+  "J2.3": {
+   "designator": "J2",
+   "pinNumber": "3",
+   "pinName": "",
+   "net": "GND"
+  },
+  "J2.4": {
+   "designator": "J2",
+   "pinNumber": "4",
+   "pinName": "",
+   "net": "GND"
+  },
+  "Q1.1": {
+   "designator": "Q1",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "N_F"
+  },
+  "Q1.2": {
+   "designator": "Q1",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_CTRL"
+  },
+  "Q1.3": {
+   "designator": "Q1",
+   "pinNumber": "3",
+   "pinName": "",
+   "net": "VBAT"
+  },
+  "Q2.1": {
+   "designator": "Q2",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "N_CTRL"
+  },
+  "Q2.2": {
+   "designator": "Q2",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_SINK"
+  },
+  "Q2.3": {
+   "designator": "Q2",
+   "pinNumber": "3",
+   "pinName": "",
+   "net": "N_LK8"
+  },
+  "R1.2": {
+   "designator": "R1",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_DIS"
+  },
+  "R1.1": {
+   "designator": "R1",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "VBAT"
+  },
+  "R2.2": {
+   "designator": "R2",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_TIM"
+  },
+  "R2.1": {
+   "designator": "R2",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "N_DIS"
+  },
+  "R3.2": {
+   "designator": "R3",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_F"
+  },
+  "R3.1": {
+   "designator": "R3",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "N_PWM"
+  },
+  "R4.2": {
+   "designator": "R4",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "GND"
+  },
+  "R4.1": {
+   "designator": "R4",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "N_SINK"
+  },
+  "R5.2": {
+   "designator": "R5",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_LK1"
+  },
+  "R5.1": {
+   "designator": "R5",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "N_L1"
+  },
+  "R6.2": {
+   "designator": "R6",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_LK2"
+  },
+  "R6.1": {
+   "designator": "R6",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "N_L2"
+  },
+  "R7.2": {
+   "designator": "R7",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_LK3"
+  },
+  "R7.1": {
+   "designator": "R7",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "N_L3"
+  },
+  "R8.2": {
+   "designator": "R8",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_LK4"
+  },
+  "R8.1": {
+   "designator": "R8",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "N_L4"
+  },
+  "R9.2": {
+   "designator": "R9",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_LK5"
+  },
+  "R9.1": {
+   "designator": "R9",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "N_L5"
+  },
+  "R10.2": {
+   "designator": "R10",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_LK6"
+  },
+  "R10.1": {
+   "designator": "R10",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "N_L6"
+  },
+  "R11.2": {
+   "designator": "R11",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_LK7"
+  },
+  "R11.1": {
+   "designator": "R11",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "N_L7"
+  },
+  "R12.2": {
+   "designator": "R12",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_LK8"
+  },
+  "R12.1": {
+   "designator": "R12",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "N_L8"
+  },
+  "R13.2": {
+   "designator": "R13",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_PROG"
+  },
+  "R13.1": {
+   "designator": "R13",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "GND"
+  },
+  "R14.2": {
+   "designator": "R14",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_CHGA"
+  },
+  "R14.1": {
+   "designator": "R14",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "VBUS"
+  },
+  "R15.2": {
+   "designator": "R15",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_STDA"
+  },
+  "R15.1": {
+   "designator": "R15",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "VBUS"
+  },
+  "R16.2": {
+   "designator": "R16",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "GND"
+  },
+  "R16.1": {
+   "designator": "R16",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "N_CC1"
+  },
+  "R17.2": {
+   "designator": "R17",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "GND"
+  },
+  "R17.1": {
+   "designator": "R17",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "N_CC2"
+  },
+  "U2.5": {
+   "designator": "U2",
+   "pinNumber": "5",
+   "pinName": "",
+   "net": ""
+  },
+  "U2.6": {
+   "designator": "U2",
+   "pinNumber": "6",
+   "pinName": "",
+   "net": "N_TIM"
+  },
+  "U2.7": {
+   "designator": "U2",
+   "pinNumber": "7",
+   "pinName": "",
+   "net": "N_PROG"
+  },
+  "U2.8": {
+   "designator": "U2",
+   "pinNumber": "8",
+   "pinName": "",
+   "net": "VBAT"
+  },
+  "U2.4": {
+   "designator": "U2",
+   "pinNumber": "4",
+   "pinName": "",
+   "net": "VBAT"
+  },
+  "U2.3": {
+   "designator": "U2",
+   "pinNumber": "3",
+   "pinName": "",
+   "net": "N_PWM"
+  },
+  "U2.2": {
+   "designator": "U2",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_TIM"
+  },
+  "U2.1": {
+   "designator": "U2",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "GND"
+  },
+  "U3.1": {
+   "designator": "U3",
+   "pinNumber": "1",
+   "pinName": "",
+   "net": "VBAT"
+  },
+  "U3.2": {
+   "designator": "U3",
+   "pinNumber": "2",
+   "pinName": "",
+   "net": "N_PROG"
+  },
+  "U3.3": {
+   "designator": "U3",
+   "pinNumber": "3",
+   "pinName": "",
+   "net": "N_TIM"
+  },
+  "U3.4": {
+   "designator": "U3",
+   "pinNumber": "4",
+   "pinName": "",
+   "net": "VBUS"
+  },
+  "U3.5": {
+   "designator": "U3",
+   "pinNumber": "5",
+   "pinName": "",
+   "net": "VBAT"
+  },
+  "U3.6": {
+   "designator": "U3",
+   "pinNumber": "6",
+   "pinName": "",
+   "net": "N_CC2"
+  },
+  "U3.7": {
+   "designator": "U3",
+   "pinNumber": "7",
+   "pinName": "",
+   "net": "N_CHG"
+  },
+  "U3.8": {
+   "designator": "U3",
+   "pinNumber": "8",
+   "pinName": "",
+   "net": "GND"
+  },
+  "U3.9": {
+   "designator": "U3",
+   "pinNumber": "9",
+   "pinName": "",
+   "net": "GND"
+  }
+ },
+ "nets": {
+  "GND": [
+   {
+    "designator": "C1",
+    "pinNumber": "2",
+    "pinName": ""
+   },
+   {
+    "designator": "C2",
+    "pinNumber": "2",
+    "pinName": ""
+   },
+   {
+    "designator": "C3",
+    "pinNumber": "2",
+    "pinName": ""
+   },
+   {
+    "designator": "C4",
+    "pinNumber": "2",
+    "pinName": ""
+   },
+   {
+    "designator": "J1",
+    "pinNumber": "B12",
+    "pinName": ""
+   },
+   {
+    "designator": "J1",
+    "pinNumber": "A12",
+    "pinName": ""
+   },
+   {
+    "designator": "J1",
+    "pinNumber": "7",
+    "pinName": ""
+   },
+   {
+    "designator": "J1",
+    "pinNumber": "8",
+    "pinName": ""
+   },
+   {
+    "designator": "J2",
+    "pinNumber": "2",
+    "pinName": ""
+   },
+   {
+    "designator": "J2",
+    "pinNumber": "3",
+    "pinName": ""
+   },
+   {
+    "designator": "J2",
+    "pinNumber": "4",
+    "pinName": ""
+   },
+   {
+    "designator": "R4",
+    "pinNumber": "2",
+    "pinName": ""
+   },
+   {
+    "designator": "R13",
+    "pinNumber": "1",
+    "pinName": ""
+   },
+   {
+    "designator": "R16",
+    "pinNumber": "2",
+    "pinName": ""
+   },
+   {
+    "designator": "R17",
+    "pinNumber": "2",
+    "pinName": ""
+   },
+   {
+    "designator": "U2",
+    "pinNumber": "1",
+    "pinName": ""
+   },
+   {
+    "designator": "U3",
+    "pinNumber": "8",
+    "pinName": ""
+   },
+   {
+    "designator": "U3",
+    "pinNumber": "9",
+    "pinName": ""
+   }
+  ],
+  "N_TIM": [
+   {
+    "designator": "C1",
+    "pinNumber": "1",
+    "pinName": ""
+   },
+   {
+    "designator": "R2",
+    "pinNumber": "2",
+    "pinName": ""
+   },
+   {
+    "designator": "U2",
+    "pinNumber": "6",
+    "pinName": ""
+   },
+   {
+    "designator": "U2",
+    "pinNumber": "2",
+    "pinName": ""
+   },
+   {
+    "designator": "U3",
+    "pinNumber": "3",
+    "pinName": ""
+   }
+  ],
+  "N_F": [
+   {
+    "designator": "C2",
+    "pinNumber": "1",
+    "pinName": ""
+   },
+   {
+    "designator": "Q1",
+    "pinNumber": "1",
+    "pinName": ""
+   },
+   {
+    "designator": "R3",
+    "pinNumber": "2",
+    "pinName": ""
+   }
+  ],
+  "VBUS": [
+   {
+    "designator": "C3",
+    "pinNumber": "1",
+    "pinName": ""
+   },
+   {
+    "designator": "J1",
+    "pinNumber": "A9",
+    "pinName": ""
+   },
+   {
+    "designator": "R14",
+    "pinNumber": "1",
+    "pinName": ""
+   },
+   {
+    "designator": "R15",
+    "pinNumber": "1",
+    "pinName": ""
+   },
+   {
+    "designator": "U3",
+    "pinNumber": "4",
+    "pinName": ""
+   }
+  ],
+  "VBAT": [
+   {
+    "designator": "C4",
+    "pinNumber": "1",
+    "pinName": ""
+   },
+   {
+    "designator": "D1",
+    "pinNumber": "1",
+    "pinName": ""
+   },
+   {
+    "designator": "D2",
+    "pinNumber": "1",
+    "pinName": ""
+   },
+   {
+    "designator": "D3",
+    "pinNumber": "1",
+    "pinName": ""
+   },
+   {
+    "designator": "D4",
+    "pinNumber": "1",
+    "pinName": ""
+   },
+   {
+    "designator": "D5",
+    "pinNumber": "1",
+    "pinName": ""
+   },
+   {
+    "designator": "D6",
+    "pinNumber": "1",
+    "pinName": ""
+   },
+   {
+    "designator": "D7",
+    "pinNumber": "1",
+    "pinName": ""
+   },
+   {
+    "designator": "D8",
+    "pinNumber": "1",
+    "pinName": ""
+   },
+   {
+    "designator": "J2",
+    "pinNumber": "1",
+    "pinName": ""
+   },
+   {
+    "designator": "Q1",
+    "pinNumber": "3",
+    "pinName": ""
+   },
+   {
+    "designator": "R1",
+    "pinNumber": "1",
+    "pinName": ""
+   },
+   {
+    "designator": "U2",
+    "pinNumber": "8",
+    "pinName": ""
+   },
+   {
+    "designator": "U2",
+    "pinNumber": "4",
+    "pinName": ""
+   },
+   {
+    "designator": "U3",
+    "pinNumber": "1",
+    "pinName": ""
+   },
+   {
+    "designator": "U3",
+    "pinNumber": "5",
+    "pinName": ""
+   }
+  ],
+  "N_L1": [
+   {
+    "designator": "D1",
+    "pinNumber": "2",
+    "pinName": ""
+   },
+   {
+    "designator": "R5",
+    "pinNumber": "1",
+    "pinName": ""
+   }
+  ],
+  "N_L2": [
+   {
+    "designator": "D2",
+    "pinNumber": "2",
+    "pinName": ""
+   },
+   {
+    "designator": "R6",
+    "pinNumber": "1",
+    "pinName": ""
+   }
+  ],
+  "N_L3": [
+   {
+    "designator": "D3",
+    "pinNumber": "2",
+    "pinName": ""
+   },
+   {
+    "designator": "R7",
+    "pinNumber": "1",
+    "pinName": ""
+   }
+  ],
+  "N_L4": [
+   {
+    "designator": "D4",
+    "pinNumber": "2",
+    "pinName": ""
+   },
+   {
+    "designator": "R8",
+    "pinNumber": "1",
+    "pinName": ""
+   }
+  ],
+  "N_L5": [
+   {
+    "designator": "D5",
+    "pinNumber": "2",
+    "pinName": ""
+   },
+   {
+    "designator": "R9",
+    "pinNumber": "1",
+    "pinName": ""
+   }
+  ],
+  "N_L6": [
+   {
+    "designator": "D6",
+    "pinNumber": "2",
+    "pinName": ""
+   },
+   {
+    "designator": "R10",
+    "pinNumber": "1",
+    "pinName": ""
+   }
+  ],
+  "N_L7": [
+   {
+    "designator": "D7",
+    "pinNumber": "2",
+    "pinName": ""
+   },
+   {
+    "designator": "R11",
+    "pinNumber": "1",
+    "pinName": ""
+   }
+  ],
+  "N_L8": [
+   {
+    "designator": "D8",
+    "pinNumber": "2",
+    "pinName": ""
+   },
+   {
+    "designator": "R12",
+    "pinNumber": "1",
+    "pinName": ""
+   }
+  ],
+  "N_CHG": [
+   {
+    "designator": "D9",
+    "pinNumber": "2",
+    "pinName": ""
+   },
+   {
+    "designator": "J1",
+    "pinNumber": "B9",
+    "pinName": ""
+   },
+   {
+    "designator": "U3",
+    "pinNumber": "7",
+    "pinName": ""
+   }
+  ],
+  "N_CHGA": [
+   {
+    "designator": "D9",
+    "pinNumber": "1",
+    "pinName": ""
+   },
+   {
+    "designator": "R14",
+    "pinNumber": "2",
+    "pinName": ""
+   }
+  ],
+  "N_STD": [
+   {
+    "designator": "D10",
+    "pinNumber": "2",
+    "pinName": ""
+   }
+  ],
+  "N_STDA": [
+   {
+    "designator": "D10",
+    "pinNumber": "1",
+    "pinName": ""
+   },
+   {
+    "designator": "R15",
+    "pinNumber": "2",
+    "pinName": ""
+   }
+  ],
+  "N_CC1": [
+   {
+    "designator": "J1",
+    "pinNumber": "A5",
+    "pinName": ""
+   },
+   {
+    "designator": "R16",
+    "pinNumber": "1",
+    "pinName": ""
+   }
+  ],
+  "N_CC2": [
+   {
+    "designator": "J1",
+    "pinNumber": "B5",
+    "pinName": ""
+   },
+   {
+    "designator": "R17",
+    "pinNumber": "1",
+    "pinName": ""
+   },
+   {
+    "designator": "U3",
+    "pinNumber": "6",
+    "pinName": ""
+   }
+  ],
+  "N_CTRL": [
+   {
+    "designator": "Q1",
+    "pinNumber": "2",
+    "pinName": ""
+   },
+   {
+    "designator": "Q2",
+    "pinNumber": "1",
+    "pinName": ""
+   }
+  ],
+  "N_SINK": [
+   {
+    "designator": "Q2",
+    "pinNumber": "2",
+    "pinName": ""
+   },
+   {
+    "designator": "R4",
+    "pinNumber": "1",
+    "pinName": ""
+   }
+  ],
+  "N_LK8": [
+   {
+    "designator": "Q2",
+    "pinNumber": "3",
+    "pinName": ""
+   },
+   {
+    "designator": "R12",
+    "pinNumber": "2",
+    "pinName": ""
+   }
+  ],
+  "N_DIS": [
+   {
+    "designator": "R1",
+    "pinNumber": "2",
+    "pinName": ""
+   },
+   {
+    "designator": "R2",
+    "pinNumber": "1",
+    "pinName": ""
+   }
+  ],
+  "N_PWM": [
+   {
+    "designator": "R3",
+    "pinNumber": "1",
+    "pinName": ""
+   },
+   {
+    "designator": "U2",
+    "pinNumber": "3",
+    "pinName": ""
+   }
+  ],
+  "N_LK1": [
+   {
+    "designator": "R5",
+    "pinNumber": "2",
+    "pinName": ""
+   }
+  ],
+  "N_LK2": [
+   {
+    "designator": "R6",
+    "pinNumber": "2",
+    "pinName": ""
+   }
+  ],
+  "N_LK3": [
+   {
+    "designator": "R7",
+    "pinNumber": "2",
+    "pinName": ""
+   }
+  ],
+  "N_LK4": [
+   {
+    "designator": "R8",
+    "pinNumber": "2",
+    "pinName": ""
+   }
+  ],
+  "N_LK5": [
+   {
+    "designator": "R9",
+    "pinNumber": "2",
+    "pinName": ""
+   }
+  ],
+  "N_LK6": [
+   {
+    "designator": "R10",
+    "pinNumber": "2",
+    "pinName": ""
+   }
+  ],
+  "N_LK7": [
+   {
+    "designator": "R11",
+    "pinNumber": "2",
+    "pinName": ""
+   }
+  ],
+  "N_PROG": [
+   {
+    "designator": "R13",
+    "pinNumber": "2",
+    "pinName": ""
+   },
+   {
+    "designator": "U2",
+    "pinNumber": "7",
+    "pinName": ""
+   },
+   {
+    "designator": "U3",
+    "pinNumber": "2",
+    "pinName": ""
+   }
+  ]
+ },
+ "vias": [
+  {
+   "net": "N_CHG",
+   "x": 1137.6271,
+   "y": -804.268,
+   "drill": 12.01
+  },
+  {
+   "net": "N_CHG",
+   "x": 963.7576,
+   "y": -322.8992,
+   "drill": 12.01
+  },
+  {
+   "net": "N_CC2",
+   "x": 1162.227,
+   "y": -871.1778,
+   "drill": 12.01
+  },
+  {
+   "net": "VBUS",
+   "x": 1468.3563,
+   "y": -1027.0874,
+   "drill": 12.01
+  },
+  {
+   "net": "VBUS",
+   "x": 1059.3673,
+   "y": -462.6588,
+   "drill": 12.01
+  },
+  {
+   "net": "VBUS",
+   "x": 1603.0859,
+   "y": -636.0384,
+   "drill": 12.01
+  },
+  {
+   "net": "N_CC1",
+   "x": 1440.7463,
+   "y": -588.1185,
+   "drill": 12.01
+  },
+  {
+   "net": "N_CC1",
+   "x": 1003.7575,
+   "y": -322.6992,
+   "drill": 12.01
+  },
+  {
+   "net": "VBUS",
+   "x": 906.0677,
+   "y": -942.4876,
+   "drill": 12.01
+  },
+  {
+   "net": "VBUS",
+   "x": 939.5576,
+   "y": -511.8787,
+   "drill": 12.01
+  },
+  {
+   "net": "N_CC2",
+   "x": 993.9675,
+   "y": -354.4291,
+   "drill": 12.01
+  },
+  {
+   "net": "N_PWM",
+   "x": 932.7176,
+   "y": -965.5775,
+   "drill": 12.01
+  },
+  {
+   "net": "N_PWM",
+   "x": 1474.1763,
+   "y": -1084.5172,
+   "drill": 12.01
+  },
+  {
+   "net": "N_L4",
+   "x": 1550.5161,
+   "y": -1128.2171,
+   "drill": 12.01
+  },
+  {
+   "net": "N_L4",
+   "x": 1315.8967,
+   "y": -1278.9968,
+   "drill": 12.01
+  },
+  {
+   "net": "N_L2",
+   "x": 1503.1862,
+   "y": -1147.9971,
+   "drill": 12.01
+  },
+  {
+   "net": "N_L2",
+   "x": 800.298,
+   "y": -1025.7474,
+   "drill": 12.01
+  },
+  {
+   "net": "N_L7",
+   "x": 1147.1471,
+   "y": -1333.6866,
+   "drill": 12.01
+  },
+  {
+   "net": "N_L3",
+   "x": 923.6177,
+   "y": -577.1085,
+   "drill": 12.01
+  },
+  {
+   "net": "N_L3",
+   "x": 723.2582,
+   "y": -1053.4673,
+   "drill": 12.01
+  },
+  {
+   "net": "N_L5",
+   "x": 1327.2766,
+   "y": -738.2981,
+   "drill": 12.01
+  },
+  {
+   "net": "N_L5",
+   "x": 1017.1174,
+   "y": -474.3888,
+   "drill": 12.01
+  },
+  {
+   "net": "N_L8",
+   "x": 1602.5259,
+   "y": -1024.5474,
+   "drill": 12.01
+  },
+  {
+   "net": "N_L8",
+   "x": 1291.4867,
+   "y": -1255.2168,
+   "drill": 12.01
+  },
+  {
+   "net": "N_LK8",
+   "x": 1432.0664,
+   "y": -1060.7473,
+   "drill": 12.01
+  },
+  {
+   "net": "N_LK8",
+   "x": 971.1975,
+   "y": -671.9783,
+   "drill": 12.01
+  },
+  {
+   "net": "N_SINK",
+   "x": 1516.3561,
+   "y": -898.5877,
+   "drill": 12.01
+  },
+  {
+   "net": "N_SINK",
+   "x": 873.4978,
+   "y": -697.3482,
+   "drill": 12.01
+  },
+  {
+   "net": "N_L6",
+   "x": 1441.9863,
+   "y": -810.5379,
+   "drill": 12.01
+  },
+  {
+   "net": "GND",
+   "x": 1295.5967,
+   "y": -772.028,
+   "drill": 12.01
+  },
+  {
+   "net": "GND",
+   "x": 1415.8964,
+   "y": -605.7985,
+   "drill": 12.01
+  },
+  {
+   "net": "GND",
+   "x": 1377.8265,
+   "y": -792.288,
+   "drill": 12.01
+  }
+ ],
+ "problems": []
+}

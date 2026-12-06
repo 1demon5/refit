@@ -26,6 +26,7 @@
 | 自动布局 | `pcb_Document.autoLayout` | ❌ | 调用阻塞到超时 |
 | 自动布线 | `pcb_Document.autoRouting` | ❌ | 需渲染上下文；且无板框时报「请先绘制板框！」 |
 | 3D 渲染导出 | `pcb_RayTracerEngine.exportImage` | ❌ | 返回 null，需 GUI 真实渲染 |
+| **读** PCB 器件/焊盘/网络/走线/过孔 | `src/ingest/epcb.py`（离线解析 `.epcb2`） | ✅ | **2026-12-06 更正**：`.epcb2` 与 `.esch2` 同为逐行 JSON，source 层可直接读，不需要客户端 |
 | 制造文件 | `pcb_ManufactureData.getManufactureData` | ❌ | 官方文档：**仅私有化部署版本有效**，其他版本 throw |
 
 ## 二、五个"假成功"陷阱

@@ -1,0 +1,35 @@
+{
+ "project": "BREATH555v3.eprj3",
+ "boards": [
+  "PCB1"
+ ],
+ "checks": [
+  {
+   "id": "T1",
+   "name": "位号集合（原理图 == PCB）",
+   "ok": true,
+   "detail": "原理图 37｜PCB 37"
+  },
+  {
+   "id": "T2",
+   "name": "BOM 位号 ⊂ 原理图位号",
+   "ok": true,
+   "detail": "BOM 37（按 Add into BOM 标记）｜未入 BOM：无"
+  },
+  {
+   "id": "T4",
+   "name": "Unique ID 一致（同一实体）",
+   "ok": true,
+   "detail": "比对 37 颗｜不一致 0"
+  },
+  {
+   "id": "T3",
+   "name": "连线一致（原理图 == PCB）",
+   "ok": true,
+   "detail": "原理图 96 脚｜PCB 96 焊盘｜仅原理图 无｜仅 PCB 无｜网络不符 0"
+  }
+ ],
+ "problems": [],
+ "pass": true,
+ "checked": 4
+}

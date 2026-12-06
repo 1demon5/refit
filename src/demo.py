@@ -223,6 +223,40 @@ def sec_offline() -> Section:
     return s
 
 
+def sec_triple() -> Section:
+    """A6 三件套自洽（原理图 / BOM / PCB）。含一个真实的负向样本。"""
+    from src.verify.triple import check as triple_check
+
+    s = Section("三件套自洽（A6：原理图 / BOM / PCB）")
+    root = config.projects_dir()
+    if root is None:
+        s.add("三件套自洽", None, "找不到工程目录（现场项），跳过")
+        return s
+
+    cases = [
+        ("BREATH555v3", True, "做过 PCB 导入与布线"),
+        ("BREATH555caseA", False, "PCB 是从 v3 复制来的，原理图已重建 → 应被判不同步"),
+    ]
+    for name, expect_pass, why in cases:
+        ep = root / name / f"{name}.eprj3"
+        if not ep.exists():
+            s.add(name, None, "工程缺失")
+            continue
+        r = triple_check(ep)
+        if r["pass"] is None:
+            s.add(name, None, f"不可判：{r.get('note','')}")
+            continue
+        ok = (r["pass"] == expect_pass)
+        detail = f"{r['checked']} 判项　{r['note'] if 'note' in r else ''}".strip()
+        if r["pass"]:
+            detail = f"{r['checked']} 判项全过　{why}"
+        else:
+            bad = next((c for c in r["checks"] if c["ok"] is False), None)
+            detail = f"被判不同步：{bad['detail'][:50] if bad else ''}"
+        s.add(f"{name}（期望{'PASS' if expect_pass else 'FAIL'}）", ok, detail)
+    return s
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Refit 全量自检")
     ap.add_argument("--live", action="store_true", help="追加现场项（需运行中的 EDA 客户端）")
@@ -231,7 +265,7 @@ def main(argv=None) -> int:
 
     t0 = time.time()
     sections = [sec_env(), sec_offline(), sec_eco(), sec_health(), sec_constraints(),
-                sec_bus(), sec_compat(), sec_case_a(a.live)]
+                sec_bus(), sec_compat(), sec_triple(), sec_case_a(a.live)]
 
     print("=" * 68)
     print("Refit 全量自检" + ("（含现场项）" if a.live else "（离线）"))

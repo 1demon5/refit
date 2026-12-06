@@ -74,7 +74,7 @@ refit/
 
 ## 当前进度
 
-验收表见 [`ACCEPTANCE.md`](ACCEPTANCE.md)：**8 项通过（A1/A2/A4/A5/A7/A10/A11/A12）、3 项部分（A3/A8/A9）、1 项未做（A6，依赖 PCB 侧）**。
+验收表见 [`ACCEPTANCE.md`](ACCEPTANCE.md)：**9 项通过（A1/A2/A4/A5/A6/A7/A10/A11/A12）、3 项部分（A3/A8/A9）**。
 每日进展见 [`docs/DAILY-2026-12-05.md`](docs/DAILY-2026-12-05.md)。
 
 ---
@@ -99,9 +99,10 @@ python -m src.demo
 【约束保全】        五案例违反均为 0
 【总线语义】        2 条 I²C 总线等价；3 个负例均被判 FAIL
 【多模型矩阵】      参照解 PASS；三类错误解均被判 FAIL
+【三件套自洽】      v3 四判项全过；caseA 被判不同步（真实负例）
 【Case A 换芯自证】  零意外差异
 
-判项 24（未判 2）　失败 0
+判项 34（未判 2）　失败 0
 总判定　PASS
 ```
 
