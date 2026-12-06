@@ -211,8 +211,10 @@ def load_task(case: str = "case-c") -> dict:
     g = json.loads((ROOT / "evidence" / "health" / "graph_caseb_before.json")
                    .read_text(encoding="utf-8"))
     mcus = json.loads((ROOT / "evidence" / "case-b" / "mcus.json").read_text(encoding="utf-8"))
-    return build_task(g, "U1", "CH32V203C8T6", "GD32E230C8T6",
+    task = build_task(g, "U1", "CH32V203C8T6", "GD32E230C8T6",
                       mcus["CH32V203C8T6"]["pins"], mcus["GD32E230C8T6"]["pins"])
+    task["graph"] = g                     # 供参照解直接算，不必再读盘
+    return task
 
 
 def run(adapters: list[Adapter], task: dict, *, verbose: bool = True) -> list[dict]:
@@ -241,7 +243,8 @@ def run(adapters: list[Adapter], task: dict, *, verbose: bool = True) -> list[di
                "seconds": round(dt, 2),
                "tokens": getattr(ad, "last_usage", None),
                "first_violation": (res["violations"][0]["detail"][:70]
-                                   if res["violations"] else "")}
+                                   if res["violations"] else ""),
+               "_plan": (plan if isinstance(plan, dict) else {})}
         rows.append(row)
 
         if verbose:
@@ -253,6 +256,47 @@ def run(adapters: list[Adapter], task: dict, *, verbose: bool = True) -> list[di
                 for v in res["violations"][:3]:
                     print(f"         [{v['rule']}] {v['net']:<10} {v['detail'][:72]}")
     return rows
+
+
+def show_reference(task: dict, rows: list[dict]) -> dict:
+    """打印「正解 + 每个模型的偏差」。
+
+    用户不只是想知道「你错了」，还想知道「对的什么样」。
+    正解来自 src.decide.remap.make_plan —— 纯规则算法，不依赖任何模型、不联网、确定性。
+    """
+    from src.decide.remap import make_plan
+
+    g = task.get("graph")
+    if not g:
+        return {}
+    ref_full = make_plan(g, task["payload"]["mcu"], task["target_pins"])
+    ref = ref_full.get("plan") or {}
+    if not ref:
+        return {}
+
+    print("\n## 参照解（规则算法产出，不依赖任何模型）")
+    for net, ps in ref.items():
+        cells = " ".join(f"脚{p['number']}({p['name']})" for p in ps)
+        print(f"  {net:<10} {cells}")
+
+    print("\n## 与参照解的偏差")
+    summary = {}
+    for r in rows:
+        plan = (r.get("_plan") or {}).get("plan") or {}
+        diffs = []
+        for net, ps in ref.items():
+            want = {str(p["number"]) for p in ps}
+            got = {str(p.get("number")) for p in (plan.get(net) or [])}
+            if want != got:
+                diffs.append((net, sorted(want), sorted(got)))
+        summary[r["model"]] = diffs
+        if not diffs:
+            print(f"  {r['model']:<22} 与正解一致")
+        else:
+            print(f"  {r['model']:<22} 偏差 {len(diffs)} 个网络")
+            for net, want, got in diffs[:3]:
+                print(f"      {net:<8} 正解 {'/'.join(want) or '—'}　模型 {'/'.join(got) or '（未给）'}")
+    return summary
 
 
 def write_csv(rows: list[dict], path: Path) -> None:
@@ -277,6 +321,7 @@ def main(argv=None) -> int:
     ap.add_argument("--csv", default=None, help="把结果写成 CSV")
     ap.add_argument("--json-out", default=None)
     ap.add_argument("--list", action="store_true", help="只列适配器")
+    ap.add_argument("--no-reference", action="store_true", help="不打印参照解对照")
     a = ap.parse_args(argv)
 
     mocks = [MockReference(), MockHardcode(), MockHallucinate(), MockIncomplete()]
@@ -312,6 +357,9 @@ def main(argv=None) -> int:
     n_pass = sum(1 for r in rows if r["pass"])
     print("-" * 72)
     print(f"通过 {n_pass}/{len(rows)}")
+
+    if not a.no_reference:
+        show_reference(task, rows)
 
     if a.csv:
         p = Path(a.csv)
