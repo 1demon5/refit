@@ -210,6 +210,27 @@ python tools/view_export.py <工程.eprj3> -o pcb.png --doc PCB --width 2200
 
 ---
 
+### 铜连通性：A6 之外的另一层（`src/verify/connectivity.py`）
+
+T3 校验的是「焊盘上标的网络名」，它管不到铜。实测撞上的场景：
+
+J1 上移 135 mil 之后，**网表仍然完美**（焊盘网络名一个没变），但走线还连在旧位置：
+
+```
+VBUS 走线：R3.1(527.9,-605.3) → (405.9,-483.3) → (405.9,-456.2)   ← 停住
+J1.B4A9 焊盘：                                    (405.9,-321.1)   ← 差 135.1 mil
+```
+
+判法：走线端点做图节点、焊盘挂靠最近同网络端点，再按网络检查连通分量。
+
+`REFITCaseE` 实测：**7 个网络全部断开**，且每个都指出了未搭上的具体焊盘。
+
+```bash
+python -m src.verify.connectivity fixtures/REFITCaseE/REFITCaseE.eprj3
+```
+
+> 这条判据的存在本身就说明一件事：**网表对，不等于板子能用。**
+
 ## 六、边界（不藏）
 
 - **两个工程有真实 PCB 了**（`BREATH555v3` 布过线；`REFITCaseE` 接口换代后刚导入）。

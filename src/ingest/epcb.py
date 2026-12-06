@@ -114,6 +114,28 @@ def _board_outline(b: dict) -> dict | None:
     }
 
 
+def _abs_pad(comp: dict, pad: dict) -> tuple[float, float]:
+    """焊盘绝对坐标 = 器件位置 + 旋转后的焊盘相对坐标。
+
+    实测两点必须注意：
+      - y 轴向下为负（板框 y=-85 是上边），所以旋转矩阵按常规数学写、
+        但 y 方向由数据本身决定，不额外取反；
+      - 焊盘自带 padAngle，通常由器件旋转累加，这里只用器件的 angle。
+    """
+    import math
+
+    px = pad.get("cx")
+    py = pad.get("cy")
+    if px is None or py is None:
+        return None, None
+    cx = comp.get("x") or 0.0
+    cy = comp.get("y") or 0.0
+    a = math.radians(float(comp.get("angle") or 0))
+    c, s = math.cos(a), math.sin(a)
+    # y 向下为负时，逆时针旋转在屏幕上表现为顺时针，故 sin 项取反
+    return cx + (px * c + py * s), cy + (-px * s + py * c)
+
+
 def parse_board(path: Path) -> dict[str, Any]:
     """解析一个 .epcb2。"""
     comps: dict[str, dict] = {}          # 器件 uuid → {x,y,angle,uniqueId,designator}
@@ -141,9 +163,16 @@ def parse_board(path: Path) -> dict[str, Any]:
                 comp_attr.setdefault((duid, pid), {})[b.get("key")] = b.get("value")
                 pad_attrs.setdefault((duid, pid), {})[b.get("key")] = b.get("value")
         elif t == "PAD":
-            pads_by_doc[(duid, h.get("id"))] = {"num": b.get("num") or "",
-                                                "netName": b.get("netName") or "",
-                                                "layer": b.get("layerId")}
+            pads_by_doc[(duid, h.get("id"))] = {
+                "num": b.get("num") or "",
+                "netName": b.get("netName") or "",
+                "layer": b.get("layerId"),
+                # 焊盘几何是**相对封装原点**的，要配合器件位置与旋转才能变成板坐标
+                "cx": b.get("centerX"), "cy": b.get("centerY"),
+                "angle": b.get("padAngle") or 0,
+                "w": (b.get("defaultPad") or {}).get("width"),
+                "h": (b.get("defaultPad") or {}).get("height"),
+            }
         elif t == "PAD_NET":
             key = _as_list(h.get("id"))
             # head.id = ["PAD_NET", 器件uuid, <序号>, 焊盘id]
@@ -222,8 +251,12 @@ def parse_board(path: Path) -> dict[str, Any]:
         pa = pad_attrs.get((fp_uuid, pad_id)) or {}
         pin_name = str(pa.get("Pin Name") or "")
         key_pin = f"{des}.{pin_num}"
+        # 焊盘绝对坐标 = 器件位置 + 旋转后的焊盘相对坐标（板坐标，mil）
+        comp = by_des.get(des) or {}
+        ax, ay = _abs_pad(comp, pad)
         pins[key_pin] = {"designator": des, "pinNumber": str(pin_num),
-                         "pinName": pin_name, "net": net}
+                         "pinName": pin_name, "net": net, "x": ax, "y": ay,
+                         "w": pad.get("w"), "h": pad.get("h")}
         if net:
             nets[net].append({"designator": des, "pinNumber": str(pin_num),
                               "pinName": pin_name})

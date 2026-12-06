@@ -313,6 +313,16 @@ def sec_board() -> Section:
     s.add("REFITCaseE 坐标文件（pick-and-place）", pr.get("ok"),
           f"{pr.get('placed')}/{pr.get('components')} 颗有坐标　"
           f"叠料 {len(pr.get('collapsed') or [])} 组　{pr.get('note','')}")
+
+    # 铜连通性：网表对 ≠ 铜连上。J1 上移 135 mil 后走线没跟上，正是这一层才看得见。
+    from src.verify.connectivity import analyse as conn_analyse
+
+    cr = conn_analyse(ep)
+    caught = (cr.get("ok") is False and cr.get("nets_broken", 0) > 0
+              and any(d.get("unattached") for d in (cr.get("detail") or [])))
+    s.add("REFITCaseE 铜连通性（网表对≠铜连上）", caught,
+          f"{cr.get('nets_checked')} 个网络　断 {cr.get('nets_broken')} 个　"
+          f"{cr.get('note','')}（J1 移 135 mil 后走线未重连，检出即正确）")
     return s
 
 
