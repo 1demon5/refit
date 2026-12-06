@@ -74,7 +74,7 @@ refit/
 
 ## 当前进度
 
-验收表见 [`ACCEPTANCE.md`](ACCEPTANCE.md)：**11 项通过（A1~A8、A10~A13）、2 项部分（A3 的 PCB 开孔、A9 的真模型实测）**。
+验收表见 [`ACCEPTANCE.md`](ACCEPTANCE.md)：**12 项通过（A1~A9、A10~A13）、1 项部分（A3 的板框开孔）**。
 每日进展见 [`docs/DAILY-2026-12-05.md`](docs/DAILY-2026-12-05.md)。
 
 ---

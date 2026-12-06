@@ -72,14 +72,14 @@
   "note": "endpoint https://open.bigmodel.cn/api/paas/v4",
   "case": "case-c",
   "pass": false,
-  "violations": 1,
-  "nets_planned": 0,
+  "violations": 2,
+  "nets_planned": 7,
   "nets_expected": 7,
   "by_rule": {
-   "ERR": 1
+   "G4": 2
   },
-  "seconds": 0.41,
-  "tokens": null,
-  "first_violation": "HTTPError: HTTP Error 401: Unauthorized"
+  "seconds": 12.85,
+  "tokens": 1565,
+  "first_violation": "脚36(PF7) 不是 VDD 脚（电源接到非电源脚）"
  }
 ]
