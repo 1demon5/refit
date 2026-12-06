@@ -54,8 +54,18 @@ def bom_designators(csv_text: str) -> set[str]:
     return refs
 
 
-def check(project: Path, bom_csv: Path | None = None) -> dict:
-    sch = project_to_graph(project)
+def check(project: Path, bom_csv: Path | None = None,
+          netlist: Path | None = None) -> dict:
+    # 有网表就用它仲裁「一脚多网」——图形上两个引脚末端相撞时，网表更权威
+    arb = None
+    if netlist and Path(netlist).exists():
+        try:
+            from src.ingest.esch import load_design
+            _ref = load_design(Path(netlist))
+            arb = {k: v["net"] for k, v in _ref.get("pins", {}).items() if v.get("net")}
+        except Exception:
+            arb = None
+    sch = project_to_graph(project, arbitrate=arb)
     boards = project_boards(project)
     res: dict = {"project": project.name, "boards": [b["source"]["board"] for b in boards],
                  "checks": [], "problems": []}
@@ -159,10 +169,13 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="A6 三件套自洽（原理图 / BOM / PCB）")
     ap.add_argument("project", help=".eprj3 文件或工程目录")
     ap.add_argument("--bom", default=None, help="原理图 BOM 的 CSV（可选；不给则按 Add into BOM 标记）")
+    ap.add_argument("--netlist", default=None,
+                    help="网表 JSON，用于仲裁「一脚多网」（图形上两个引脚末端相撞时）")
     ap.add_argument("--json-out", default=None)
     a = ap.parse_args(argv)
 
-    r = check(Path(a.project), Path(a.bom) if a.bom else None)
+    r = check(Path(a.project), Path(a.bom) if a.bom else None,
+              Path(a.netlist) if a.netlist else None)
     print(f"工程：{r['project']}　PCB：{', '.join(r['boards']) or '无'}")
     print()
     for c in r["checks"]:

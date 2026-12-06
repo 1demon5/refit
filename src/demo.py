@@ -231,8 +231,8 @@ def sec_triple() -> Section:
     s = Section("三件套自洽（A6：原理图 / BOM / PCB）")
     root = config.projects_dir()
 
-    def _judge(ep, expect_pass, why):
-        r = triple_check(ep)
+    def _judge(ep, expect_pass, why, netlist=None):
+        r = triple_check(ep, netlist=netlist)
         if r["pass"] is None:
             s.add(ep.parent.name, None, f"不可判：{r.get('note','')}")
             return
@@ -255,11 +255,13 @@ def sec_triple() -> Section:
 
     for name, expect_pass, why in (
         ("BREATH555v3", True, "做过 PCB 导入与布线"),
-        ("BREATH555caseA", False, "PCB 是从 v3 复制来的，原理图已重建 → 应被判不同步"),
+        ("BREATH555caseA", False, "PCB 是 v3 的旧拷贝，网络与重建后的原理图不符 → 应判不同步"),
     ):
         ep = root / name / f"{name}.eprj3"
         if ep.exists():
-            _judge(ep, expect_pass, why)
+            nl = (ROOT / "evidence" / "case-a" / "netlist_before.raw"
+                  if name == "BREATH555caseA" else None)
+            _judge(ep, expect_pass, why, netlist=nl)
         else:
             s.add(name, None, "工程缺失")
     return s
@@ -323,6 +325,33 @@ def sec_board() -> Section:
     return s
 
 
+def sec_parser() -> Section:
+    """解析器基准：拿 EDA 导出的网表当标准答案，校 project_to_graph。
+
+    这一组存在的理由和连通性基准一样：**解析器也会错**。
+    caseA 曾因两处 bug（连接判定 break、旋转方向）漏读 5 个真实连接，
+    表现和"工程坏了"一模一样。
+    """
+    from src.ingest.esch import compare_with, load_design, project_to_graph
+
+    s = Section("解析器基准（网表 = 标准答案）")
+    root = config.projects_dir()
+    net = ROOT / "evidence" / "case-a" / "netlist_before.raw"
+    proj = (root / "BREATH555caseA") if root else None
+    if not net.exists() or proj is None or not proj.exists():
+        s.add("caseA 网表 vs 解析", None, "样本不在本机（现场项）")
+        return s
+    ref = load_design(net)
+    arb = {k: v["net"] for k, v in ref.get("pins", {}).items() if v.get("net")}
+    mine = project_to_graph(proj, arbitrate=arb)
+    r = compare_with(ref, mine)
+    s.add("caseA 网表 vs 解析（一脚多网用网表仲裁）", r["pass"],
+          f"网表 {r['refPins']} 脚　解析 {r['myPins']} 脚　"
+          f"漏 {len(r['onlyInNetlist'])}　多 {len(r['onlyInFile'])}　"
+          f"读错 {len(r['mismatch'])}")
+    return s
+
+
 def sec_baseline() -> Section:
     """判据自检：先拿已知正确的工程校判据，再用判据判工程。
 
@@ -358,7 +387,7 @@ def all_sections(live: bool = False) -> list[Section]:
     """全部分组的唯一清单。main 与看板生成器都调它，避免两处维护走样。"""
     return [sec_env(), sec_offline(), sec_eco(), sec_health(), sec_constraints(),
             sec_bus(), sec_compat(), sec_triple(), sec_refuse(), sec_case_a(live),
-            sec_pixel(), sec_board(), sec_baseline()]
+            sec_pixel(), sec_board(), sec_baseline(), sec_parser()]
 
 
 def main(argv=None) -> int:

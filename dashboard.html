@@ -156,7 +156,7 @@ footer b{color:var(--ink2);font-weight:500}
   <div class="verdict pass">总判定 PASS</div>
 </header>
 
-<div class="stats"><div class="stat hl"><b>43</b><span>判项（未判 2）</span></div><div class="stat hl"><b>0</b><span>失败</span></div><div class="stat "><b>5</b><span>改版案例</span></div><div class="stat "><b>1.2s</b><span>离线自检耗时</span></div></div>
+<div class="stats"><div class="stat hl"><b>44</b><span>判项（未判 2）</span></div><div class="stat hl"><b>0</b><span>失败</span></div><div class="stat "><b>5</b><span>改版案例</span></div><div class="stat "><b>1.1s</b><span>离线自检耗时</span></div></div>
 
 
 <h2>结论：现在能打样吗</h2>
@@ -225,7 +225,7 @@ Refit 全量自检（离线）
 【三件套自洽（A6：原理图 / BOM / PCB）】
   [PASS] REFITCaseE（期望PASS）       4 判项全过　接口换代后导入 PCB，J1 = Type-C 16 脚
   [PASS] BREATH555v3（期望PASS）      4 判项全过　做过 PCB 导入与布线
-  [PASS] BREATH555caseA（期望FAIL）   被判不同步：原理图 91 脚｜PCB 96 焊盘｜仅原理图 无｜仅 PCB ['J1.A5', 'J1.A9',
+  [PASS] BREATH555caseA（期望FAIL）   被判不同步：原理图 96 脚｜PCB 96 焊盘｜仅原理图 无｜仅 PCB 无｜网络不符 2　[('U3.1',
 
 【硬冲突拒绝（A8：拒绝 + 说明原因 + 不留半成品）】
   [PASS] R1 封装不兼容（LQFP-48 → LQFP-64 · 构造样本）     拒绝且无半成品
@@ -246,8 +246,11 @@ Refit 全量自检（离线）
 【判据基准校验（先校判据，再判工程）】
   [PASS] BREATH555v3 已布线 DRC 通过 → 连通性必须全通   24 个网络　走线 349 段　断路 0　24 个网络全部连通
 
+【解析器基准（网表 = 标准答案）】
+  [PASS] caseA 网表 vs 解析（一脚多网用网表仲裁）   网表 96 脚　解析 96 脚　漏 0　多 0　读错 0
+
 ====================================================================
-判项 43（未判 2）　失败 0　耗时 1.2s
+判项 44（未判 2）　失败 0　耗时 1.1s
 总判定　PASS
 </span></pre>
 
@@ -347,7 +350,7 @@ Refit 全量自检（离线）
 这正是 Refit 存在的理由：<b>模型的输出必须过闸，正解由规则算法给。</b></p>
 
 <h2>自检明细</h2>
-<p class="sub">九个分组、43 个可二值判定的判项。明细与终端输出同源，不存在两套口径。</p>
+<p class="sub">九个分组、44 个可二值判定的判项。明细与终端输出同源，不存在两套口径。</p>
 
     <table class="sec-table">
       <caption>环境　·　5 项</caption>
@@ -387,7 +390,7 @@ Refit 全量自检（离线）
     <table class="sec-table">
       <caption>三件套自洽（A6：原理图 / BOM / PCB）　·　3 项</caption>
       <thead><tr><th>判项</th><th>结果</th><th>实测值</th></tr></thead>
-      <tbody><tr><td>REFITCaseE（期望PASS）</td><td class="st pass">PASS</td><td class="dt">4 判项全过　接口换代后导入 PCB，J1 = Type-C 16 脚</td></tr><tr><td>BREATH555v3（期望PASS）</td><td class="st pass">PASS</td><td class="dt">4 判项全过　做过 PCB 导入与布线</td></tr><tr><td>BREATH555caseA（期望FAIL）</td><td class="st pass">PASS</td><td class="dt">被判不同步：原理图 91 脚｜PCB 96 焊盘｜仅原理图 无｜仅 PCB ['J1.A5', 'J1.A9',</td></tr></tbody>
+      <tbody><tr><td>REFITCaseE（期望PASS）</td><td class="st pass">PASS</td><td class="dt">4 判项全过　接口换代后导入 PCB，J1 = Type-C 16 脚</td></tr><tr><td>BREATH555v3（期望PASS）</td><td class="st pass">PASS</td><td class="dt">4 判项全过　做过 PCB 导入与布线</td></tr><tr><td>BREATH555caseA（期望FAIL）</td><td class="st pass">PASS</td><td class="dt">被判不同步：原理图 96 脚｜PCB 96 焊盘｜仅原理图 无｜仅 PCB 无｜网络不符 2　[('U3.1',</td></tr></tbody>
     </table>
     <table class="sec-table">
       <caption>硬冲突拒绝（A8：拒绝 + 说明原因 + 不留半成品）　·　3 项</caption>
@@ -414,6 +417,11 @@ Refit 全量自检（离线）
       <thead><tr><th>判项</th><th>结果</th><th>实测值</th></tr></thead>
       <tbody><tr><td>BREATH555v3 已布线 DRC 通过 → 连通性必须全通</td><td class="st pass">PASS</td><td class="dt">24 个网络　走线 349 段　断路 0　24 个网络全部连通</td></tr></tbody>
     </table>
+    <table class="sec-table">
+      <caption>解析器基准（网表 = 标准答案）　·　1 项</caption>
+      <thead><tr><th>判项</th><th>结果</th><th>实测值</th></tr></thead>
+      <tbody><tr><td>caseA 网表 vs 解析（一脚多网用网表仲裁）</td><td class="st pass">PASS</td><td class="dt">网表 96 脚　解析 96 脚　漏 0　多 0　读错 0</td></tr></tbody>
+    </table>
 
 <h2>能力边界</h2>
 <p class="sub">主动写清做不到什么，比宣称全能更经得起审。这条边界不是缺陷，而是项目的设计输入。</p>
@@ -426,7 +434,7 @@ Refit 全量自检（离线）
 
 <footer>
   <b>数据来源</b>：本页由 <code>python -m src.report.dashboard</code> 现场生成，判项来自 <code>src/demo.py</code>，案例数字来自 <code>src/report/eco.py</code>。<br>
-  <b>生成时间</b>：2026-12-06 23:45　|　<b>提交</b>：<code>50b2c2c</code>　|　<b>耗时</b>：1.2s　|　<b>失败</b>：0
+  <b>生成时间</b>：2026-12-06 23:59　|　<b>提交</b>：<code>48017ba</code>　|　<b>耗时</b>：1.1s　|　<b>失败</b>：0
 </footer>
 
 </div>

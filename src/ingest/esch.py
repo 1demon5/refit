@@ -206,14 +206,22 @@ def sheet_to_graph(sheet: dict, sheet_title: str = "") -> dict:
                 continue
             for (px, py, des, num, _nm) in pin_pos:
                 if abs(px - x) <= COORD_TOL and abs(py - y) <= COORD_TOL:
+                    # 不能 break：器件摆得近时，两个引脚的末端可能落在同一点
+                    # （实测 BREATH555caseA 的 J1.A5 与 U3.1 都是 (350,610)）。
+                    # 一旦 break，只有排在前面的那个能拿到网络，后面的整脚丢失。
                     hits[(des, num)].add(net)
-                    break
 
     return {"hits": hits, "unresolved": unresolved,
             "pinPositions": len(pin_pos), "segments": len(segs)}
 
 
-def project_to_graph(eprj: Path) -> dict[str, Any]:
+def project_to_graph(eprj: Path, arbitrate: dict[str, str] | None = None) -> dict[str, Any]:
+    """把整个工程读成引脚-网络图。
+
+    `arbitrate` 是可选的「引脚 → 网络」仲裁表（通常来自 EDA 导出的网表）。
+    只在**一脚多网**时使用：图形上两段不同网络的线端点恰好落在同一引脚上时，
+    网表（EDA 自己导的）比图形推断更权威。
+    """
     """整个工程 → design.graph.json 结构（与 build_graph.py 完全一致）。"""
     base = eprj.parent if eprj.is_file() else eprj
     root_meta = {}
@@ -286,10 +294,20 @@ def project_to_graph(eprj: Path) -> dict[str, Any]:
                     continue
                 key = f"{des}.{p['number']}"
                 found = local["hits"].get((des, p["number"])) or set()
-                if len(found) > 1:
-                    problems.append({"kind": "pin_on_multiple_nets", "pin": key,
-                                     "nets": sorted(found)})
-                net = next(iter(found)) if len(found) == 1 else ""
+                net = ""
+                if len(found) == 1:
+                    net = next(iter(found))
+                elif len(found) > 1:
+                    # 一脚多网：优先用网表仲裁，其次报警但仍按未连接处理（不猜）
+                    arb = ((arbitrate or {}).get(key) or "").strip()
+                    if arb and arb in found:
+                        net = arb
+                        problems.append({"kind": "pin_arbitrated", "pin": key,
+                                         "chose": arb, "candidates": sorted(found)})
+                    else:
+                        problems.append({"kind": "pin_on_multiple_nets", "pin": key,
+                                         "nets": sorted(found),
+                                         "note": "无网表可仲裁，本脚按未连接处理"})
                 pins[key] = {"designator": des, "pinNumber": p["number"],
                              "pinName": p["name"], "net": net,
                              "pinClass": "", "diffPairClass": ""}
