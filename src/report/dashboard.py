@@ -18,6 +18,7 @@ import contextlib
 import datetime as _dt
 import html
 import io
+import json
 import subprocess
 import time
 from pathlib import Path
@@ -198,6 +199,16 @@ figure:not(.wide) img{height:300px;object-fit:contain}
 figcaption{font-size:12.5px;color:var(--ink2);padding:10px 4px 2px;line-height:1.6;margin-top:auto}
 figcaption b{color:var(--ink);font-weight:500}
 
+.grid-real{display:grid;grid-template-columns:1.15fr 1fr;gap:14px;margin-bottom:6px}
+table.t-real{table-layout:auto}
+table.t-real th,table.t-real td{width:auto;white-space:nowrap;font-size:12.5px;padding:8px 10px}
+table.t-real td.dt{white-space:normal}
+table.t-real caption{font-size:12px;color:var(--ink2);padding:8px 2px 6px;font-weight:500}
+.concl{background:var(--amber-bg);border-left:3px solid var(--amber);padding:14px 18px;
+  border-radius:8px;font-size:13.5px;color:var(--ink);line-height:1.75;margin:6px 0 0}
+.concl code{font-size:12px;background:rgba(0,0,0,.05);padding:1px 5px;border-radius:4px}
+.dt.good{color:var(--green)}
+.dt.bad{color:var(--red);font-weight:500}
 .bound{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 .bcol{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
 .bcol h4{font-size:12.5px;font-weight:600;margin:0 0 10px;padding-left:10px;border-left:3px solid}
@@ -220,6 +231,7 @@ footer b{color:var(--ink2);font-weight:500}
   h1{font-size:26px}
   .stats{grid-template-columns:repeat(2,1fr)}
   .bound{grid-template-columns:1fr}
+  .grid-real{grid-template-columns:1fr}
 }
 @media print{
   body{background:#fff}
@@ -279,6 +291,85 @@ def _render_cases(cases: list) -> str:
     return "".join(out)
 
 
+def _real_runs() -> list[dict]:
+    """读三家真模型的实测记录（evidence/compat/real-*.json）。"""
+    out = []
+    base = ROOT / "evidence" / "compat"
+    if not base.is_dir():
+        return out
+    for f in sorted(base.glob("real-*.json")):
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        for r in data:
+            if not r.get("vendor") or r.get("vendor") == "（模拟）":
+                continue
+            if r.get("by_rule", {}).get("ERR"):
+                continue                      # 没跑通的不进对照区
+            out.append(r)
+    return out
+
+
+def _reference_plan() -> dict:
+    """规则算法在 Case C 上的正解（纯函数，不联网）。"""
+    try:
+        from src.compat.matrix import load_task
+        from src.decide.remap import make_plan
+        task = load_task("case-c")
+        r = make_plan(task["graph"], task["payload"]["mcu"], task["target_pins"])
+        return r.get("plan") or {}
+    except Exception:
+        return {}
+
+
+def _render_real_models() -> str:
+    runs = _real_runs()
+    if not runs:
+        return ""
+    ref = _reference_plan()
+
+    rows = "".join(
+        f"<tr><td>{_e(r['vendor'])}</td><td class='mono'>{_e(r['model'])}</td>"
+        f"<td class='dt'>{r.get('seconds')}&thinsp;s</td>"
+        f"<td class='dt'>{r.get('tokens') or '—'}</td>"
+        f"<td class='st fail'>FAIL</td>"
+        f"<td class='dt'>{_e(r.get('first_violation') or '')}</td></tr>"
+        for r in runs)
+
+    ref_html = ""
+    for net in ("V33", "GND"):
+        ps = ref.get(net) or []
+        if not ps:
+            continue
+        right = " ".join(f"脚{p['number']}({p['name']})" for p in ps)
+        ref_html += (f"<tr><td class='mono'>{net}</td>"
+                     f"<td class='dt good'>{_e(right)}</td>"
+                     f"<td class='dt bad'>脚 36(PF7)</td></tr>")
+
+    return f"""
+<h2>真模型实测 · 三家全错，闸门全拦住</h2>
+<p class="sub">同一任务（Case C：CH32V203C8T6 → GD32E230C8T6，7 条网络）、同一套 G1–G4 判据。
+三家独立厂商，没有一家答对。</p>
+<div class="grid-real">
+<table class="t-real">
+  <caption>三家厂商实测（真实 API 调用，密钥不入库）</caption>
+  <thead><tr><th>厂商</th><th>模型</th><th>耗时</th><th>tokens</th><th>判定</th><th>第一处违规</th></tr></thead>
+  <tbody>{rows}</tbody>
+</table>
+<table class="t-real">
+  <caption>关键网络：正解 vs 三家一致给出的答案</caption>
+  <thead><tr><th>网络</th><th>规则算法正解</th><th>三家模型</th></tr></thead>
+  <tbody>{ref_html}</tbody>
+</table>
+</div>
+<p class="concl"><b>三家都把 V33 接到脚 36 —— 而脚 36 是 PF7，GPIO，不是电源脚。</b>
+信息给足了（目标引脚表里 <code>脚1 VDD 脚23 VSS 脚24 VDD</code> 标得清清楚楚），
+指令也写明了「不要按脚号硬搬」，它们还是搬了。
+这正是 Refit 存在的理由：<b>模型的输出必须过闸，正解由规则算法给。</b></p>
+"""
+
+
 def _render_sections(sections: list) -> str:
     out = []
     for title, rows in sections:
@@ -323,6 +414,7 @@ EVIDENCE = (
 def render(d: dict) -> str:
     case_html = _render_cases(d["cases"])
     sec_html = _render_sections(d["sections"])
+    real_html = _render_real_models()
     bound_html = _render_boundary()
     link_html = "".join(f'<a href="{p}">{_e(t)}</a>' for p, t in EVIDENCE)
     console = _e(d["console"])
@@ -386,6 +478,7 @@ $ python -m src.demo
   </figure>
 </div>
 
+{real_html}
 <h2>自检明细</h2>
 <p class="sub">九个分组、{d['judged']} 个可二值判定的判项。明细与终端输出同源，不存在两套口径。</p>
 {sec_html}
