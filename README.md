@@ -51,7 +51,7 @@ refit/
 ├── fixtures/              可跑通的 .eprj3 工程（REFITCaseE 含真实 PCB）
 ├── src/                   核心代码（W2 起填充）
 ├── rules/                 体检规则定义 R1–R6
-└── tools/                 CLI 驱动脚本
+└── tools/                 在用的脚本（历史调试脚本归档在 _legacy/）
 ```
 
 ---
