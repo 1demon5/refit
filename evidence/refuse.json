@@ -1,0 +1,36 @@
+{
+ "checks": [
+  {
+   "label": "R1 封装不兼容（LQFP-48 → LQFP-64 · 构造样本）",
+   "ok": true,
+   "fails": [],
+   "refused": true,
+   "reasons": [
+    "封装不同：LQFP-48_L7.0-W7.0-P0.50-LS9.0-BL vs LQFP-64_L10.0-W10.0-P0.50-LS12.0-BL"
+   ],
+   "halfproduct": false
+  },
+  {
+   "label": "R2 信号缺失（板上用了 USBHS_DP，目标无此信号 · 构造样本）",
+   "ok": true,
+   "fails": [],
+   "refused": true,
+   "reasons": [
+    "N_LED: 目标无同信号脚（源 USBHS_DP）"
+   ],
+   "halfproduct": false
+  },
+  {
+   "label": "R3 电源脚缺失（目标无 VDD 脚 · 构造样本）",
+   "ok": true,
+   "fails": [],
+   "refused": true,
+   "reasons": [
+    "V33: 目标没有 VDD 脚"
+   ],
+   "halfproduct": false
+  }
+ ],
+ "pass": true,
+ "count": 3
+}

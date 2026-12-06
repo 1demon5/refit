@@ -257,6 +257,22 @@ def sec_triple() -> Section:
     return s
 
 
+def sec_refuse() -> Section:
+    """A8：硬冲突必须拒绝，且不产出半成品。"""
+    from src.verify.refuse import run as refuse_run
+
+    s = Section("硬冲突拒绝（A8：拒绝 + 说明原因 + 不留半成品）")
+    try:
+        r = refuse_run()
+    except Exception as e:
+        s.add("三类拒绝场景", None, f"{type(e).__name__}: {str(e)[:60]}")
+        return s
+    for c in r["checks"]:
+        s.add(c["label"], c["ok"],
+              "拒绝且无半成品" if c["ok"] else "；".join(c["fails"]))
+    return s
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Refit 全量自检")
     ap.add_argument("--live", action="store_true", help="追加现场项（需运行中的 EDA 客户端）")
@@ -265,7 +281,7 @@ def main(argv=None) -> int:
 
     t0 = time.time()
     sections = [sec_env(), sec_offline(), sec_eco(), sec_health(), sec_constraints(),
-                sec_bus(), sec_compat(), sec_triple(), sec_case_a(a.live)]
+                sec_bus(), sec_compat(), sec_triple(), sec_refuse(), sec_case_a(a.live)]
 
     print("=" * 68)
     print("Refit 全量自检" + ("（含现场项）" if a.live else "（离线）"))
