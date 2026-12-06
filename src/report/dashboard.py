@@ -199,6 +199,22 @@ figure:not(.wide) img{height:300px;object-fit:contain}
 figcaption{font-size:12.5px;color:var(--ink2);padding:10px 4px 2px;line-height:1.6;margin-top:auto}
 figcaption b{color:var(--ink);font-weight:500}
 
+.verdicts{display:grid;gap:8px;margin-bottom:10px}
+.vrow{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:10px;
+  background:var(--card);border:1px solid var(--line)}
+.vrow.ok{border-left:3px solid var(--green)}
+.vrow.part{border-left:3px solid var(--amber)}
+.vrow.fail{border-left:3px solid var(--red)}
+.vmark{font-size:17px;width:20px;text-align:center;flex:0 0 auto}
+.vrow.ok .vmark{color:var(--green)}
+.vrow.part .vmark{color:var(--amber)}
+.vrow.fail .vmark{color:var(--red)}
+.vlabel{flex:0 0 336px;font-weight:600;font-size:13px;color:var(--ink)}
+.vhead{flex:0 0 118px;font-size:13px;font-weight:600;color:var(--ink)}
+.vrow.ok .vhead{color:var(--green)}
+.vrow.part .vhead{color:var(--amber)}
+.vdetail{flex:1;font-size:12px;color:var(--ink2)}
+.vblock{margin:-4px 0 6px 34px;font-size:12px;color:var(--red)}
 .grid-real{display:grid;grid-template-columns:1.15fr 1fr;gap:14px;margin-bottom:6px}
 table.t-real{table-layout:auto}
 table.t-real th,table.t-real td{width:auto;white-space:nowrap;font-size:12.5px;padding:8px 10px}
@@ -232,6 +248,8 @@ footer b{color:var(--ink2);font-weight:500}
   .stats{grid-template-columns:repeat(2,1fr)}
   .bound{grid-template-columns:1fr}
   .grid-real{grid-template-columns:1fr}
+  .vlabel,.vhead{flex:1 0 100%}
+  .vrow{flex-wrap:wrap}
 }
 @media print{
   body{background:#fff}
@@ -321,6 +339,35 @@ def _reference_plan() -> dict:
         return r.get("plan") or {}
     except Exception:
         return {}
+
+
+def _render_verdicts() -> str:
+    """结论卡：客户只想知道「能不能打样」，不该让他自己翻译 43 个判项。"""
+    try:
+        from src.report.verdict import LEVEL_MARK, build_all
+        rows = build_all()
+    except Exception:
+        return ""
+    if not rows:
+        return ""
+    html = ""
+    for r in rows:
+        blk = (f"<div class='vblock'>卡在：{_e(r['blocked'])}</div>"
+               if r.get("blocked") else "")
+        html += (f"<div class='vrow {r['level']}'>"
+                 f"<span class='vmark'>{LEVEL_MARK[r['level']]}</span>"
+                 f"<span class='vlabel'>{_e(r['label'])}</span>"
+                 f"<span class='vhead'>{_e(r['headline'])}</span>"
+                 f"<span class='vdetail'>{_e(r['detail'])}</span></div>{blk}")
+    n_ok = sum(1 for r in rows if r["level"] == "ok")
+    return f"""
+<h2>结论：现在能打样吗</h2>
+<p class="sub">每个案例一行。不用看判项，直接看这一列 ——
+<b>✔ 可以打样</b>（原理图 + PCB + 铜全通）、
+<b>◐ 原理图可改</b>（PCB 侧未涉及）、<b>✘ 暂不可改</b>。
+目前 {n_ok}/{len(rows)} 个案例走到「可以打样」。</p>
+<div class="verdicts">{html}</div>
+"""
 
 
 def _render_real_models() -> str:
@@ -415,6 +462,7 @@ def render(d: dict) -> str:
     case_html = _render_cases(d["cases"])
     sec_html = _render_sections(d["sections"])
     real_html = _render_real_models()
+    verdict_html = _render_verdicts()
     bound_html = _render_boundary()
     link_html = "".join(f'<a href="{p}">{_e(t)}</a>' for p, t in EVIDENCE)
     console = _e(d["console"])
@@ -442,6 +490,7 @@ def render(d: dict) -> str:
 
 <div class="stats">{_render_stats(d)}</div>
 
+{verdict_html}
 <h2>一条命令复现全部判项</h2>
 <p class="sub">核心模块只用 Python 标准库。评委 clone 下来就能跑，不需要 EDA 客户端、不需要任何 API key。</p>
 <pre><span class="mono">$ git clone https://github.com/1demon5/refit &amp;&amp; cd refit
