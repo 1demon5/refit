@@ -183,6 +183,46 @@ def sec_compat() -> Section:
     return s
 
 
+def sec_offline() -> Section:
+    """离线直读：不启动客户端，直接解析 .eprj3 源文件，与已存网表图逐引脚对拍。"""
+    from src.ingest.esch import compare_with, project_to_graph
+
+    s = Section("离线直读（.eprj3 源文件，不启动客户端）")
+    pairs = [
+        ("REFITCaseA-base", "evidence/health/graph_clean.json"),
+        ("REFITCaseB0", "evidence/case-b/b2_before.json"),
+        ("REFITCaseB2", "evidence/case-b/b2_after.json"),
+        ("REFITCaseC", "evidence/case-c/g_after.json"),
+        ("REFITCaseD2", "evidence/case-d/g2_after.json"),
+        ("REFITCaseE0", "evidence/case-e/g_before.json"),
+        ("REFITCaseE", "evidence/case-e/g_after.json"),
+        ("REFITCaseF", "evidence/case-f/g_after.json"),
+    ]
+    proj_root = config.projects_dir()
+    if proj_root is None:
+        s.add("八个工程逐引脚对拍", None, "找不到工程目录（现场项），跳过")
+        return s
+
+    ok_cnt = 0
+    for name, ref_rel in pairs:
+        ep = proj_root / name / f"{name}.eprj3"
+        rp = ROOT / ref_rel
+        if not ep.exists() or not rp.exists():
+            s.add(name, None, "工程或参照缺失")
+            continue
+        g = project_to_graph(ep)
+        ref = json.loads(rp.read_text(encoding="utf-8"))
+        c = compare_with(ref, g)
+        ok_cnt += c["pass"]
+        detail = (f"{g['stats']['componentCount']} 器件 / {g['stats']['netCount']} 网络 / "
+                  f"{g['stats']['pinCount']} 引脚　")
+        detail += "零差异" if c["pass"] else (
+            f"仅参照 {len(c['onlyInNetlist'])} 仅本次 {len(c['onlyInFile'])} "
+            f"网络名不符 {len(c['mismatch'])}")
+        s.add(f"{name}（{g['stats']['componentCount']} 器件）", c["pass"], detail)
+    return s
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Refit 全量自检")
     ap.add_argument("--live", action="store_true", help="追加现场项（需运行中的 EDA 客户端）")
@@ -190,8 +230,8 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
 
     t0 = time.time()
-    sections = [sec_env(), sec_eco(), sec_health(), sec_constraints(), sec_bus(),
-                sec_compat(), sec_case_a(a.live)]
+    sections = [sec_env(), sec_offline(), sec_eco(), sec_health(), sec_constraints(),
+                sec_bus(), sec_compat(), sec_case_a(a.live)]
 
     print("=" * 68)
     print("Refit 全量自检" + ("（含现场项）" if a.live else "（离线）"))

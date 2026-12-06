@@ -139,6 +139,16 @@ python -m src.demo --live
 
 实测环境：`lceda-pro 4.1.126` / Windows / 半离线模式（`HALF_OFFLINE`）／耗时 20 秒。
 
+### 离线直读（不启动客户端）
+
+```bash
+python -m src.ingest.esch <工程.eprj3> --compare evidence/w1/design.graph.json
+```
+
+`.eprj3` 是「JSON + 纯文本」的文件夹工程（官方 `eprj3-intro.md` 原话：*便于脚本和 AI 工具读写*）。
+本模块直接解析源文件得到与网表**逐引脚一致**的语义图，八个测试工程已实测零差异。
+详见 [`docs/offline-ingest.md`](docs/offline-ingest.md)。
+
 ### 单模块用法
 
 ```bash
