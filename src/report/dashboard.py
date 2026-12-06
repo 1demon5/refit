@@ -374,6 +374,13 @@ $ python -m src.demo
     <figcaption><b>链路验证｜全自动生成的 555 呼吸灯板</b>　37 器件 / 103 网络标签 / DRC 0 错误，由 CLI 直接渲染出图。</figcaption>
   </figure>
   <figure>
+    <img src="evidence/pcb/breath555v3-pcb.png" alt="PCB 平面图离线渲染">
+    <figcaption><b>A6｜PCB 平面图（离线渲染）</b>　板框 / 焊盘 / 红顶层与蓝底层走线 / 丝印 / 过孔全部完整，1.6 秒出图，不开客户端。</figcaption>
+  </figure>
+</div>
+
+<div class="figs" style="grid-template-columns:1fr;margin-top:14px">
+  <figure class="wide">
     <img src="cases/555-board-test/pcb-3d-routed.png" alt="导入 PCB 后的 3D 布线视图">
     <figcaption><b>链路验证｜原理图导入 PCB 后的 3D 视图</b>　双层走线、飞线全消。导入需人工点一次确认——这是 CLI 的半自动接口，不是缺陷。</figcaption>
   </figure>

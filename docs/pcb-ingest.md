@@ -141,12 +141,29 @@ PAD_NET 的器件 uuid → COMPONENT → ATTR.Footprint（封装 uuid）
 | 项 | 更正后 |
 |---|---|
 | **读** PCB 器件 / 焊盘 / 网络 / 走线 / 过孔 | ✅ **可以**，`src/ingest/epcb.py`，离线 |
+| **PCB 平面图渲染出图** | ✅ **可以**，`tools/view_export.py`，离屏 1.6 秒（见下节） |
 | 写 PCB（挪器件、改走线） | ❌ 未验证（`.epcb2` 是纯文本，理论上可写，但没有回读验证的路径） |
 | 自动布局 / 布线 | ❌ 需要渲染上下文与 canvas 接口 |
 | 3D 渲染导出 | ❌ `exportImage` 在 headless 下返回 null |
 | 制造文件（Gerber / ODB++） | ❌ `getManufactureData` 只对私有化部署开放 |
 
 **"读"这一格从 ❌ 改成 ✅，是本轮最实质的边界修正。**
+
+### 补记（2026-12-06 晚）：平面图渲染也打通了
+
+同一套 `easyeda-viewer` 离屏渲染，传 `--doc PCB` 即可：
+
+```bash
+python tools/view_export.py <工程.eprj3> -o pcb.png --doc PCB --width 2200
+```
+
+`BREATH555v3` 实测：6 个文件、**1.6 秒**、2200×1715，板框 / 焊盘 / 双色走线（红顶层、蓝底层）/
+丝印位号 / 过孔全部完整，背景为 PCB 文档自身的黑底（EDA 里的标准呈现）。
+
+产物：`evidence/pcb/breath555v3-pcb.png`。
+
+**注意区分**：这里的"渲染"是把 PCB **画成平面图**，不是导出 3D 模型。上表"3D 渲染导出 ❌"
+指的是 STEP/OBJ 那类可再导入的三维文件，仍然是不可用的。
 
 ---
 
@@ -158,8 +175,17 @@ PAD_NET 的器件 uuid → COMPONENT → ATTR.Footprint（封装 uuid）
   （如 Type-C 的焊盘 1–16 对符号 A1/A4/B1/B4），T3 会误报。当前样本没触发。
 - **T2 的 BOM 归属用的是原理图的 `Add into BOM` 标记**，不是真实导出的 BOM 文件。
   给了 `--bom` 就改用文件（对应 `evidence/case-a/bom/*.csv`）。
-- **A3 的「板框开孔」仍未验证**——板框是 PCB 几何（`BOARD_OUTLINE`），与电气连接无关，
-  且 Case E 的 PCB 是空的，没有可判对象。A3 维持 🟨。
+- **A3 的「板框开孔」仍未验证，而且卡在一个必须人工的动作上。** 板框是 PCB 几何（`BOARD_OUTLINE`），
+  与电气连接无关；而 `REFITCaseE` 的 `pcb/` 目录只有 1 KB —— **是空的**，没有可判对象。
+  补这一步只能人工做一次导入：
+
+  ```
+  1. 打开 REFITCaseE → 原理图 →「设计」→「更新/转换 PCB」
+  2. 应用修改 → Ctrl+S        （CLI 的 importChanges 是半自动接口，必须人工确认）
+  3. 回仓库：python -m src.verify.triple REFITCaseE
+  ```
+
+  做完之后 `epcb.py` 才有对象可读，板框与坐标同步才判得了。**这是 A3 唯一的堵点，不是逻辑没想通。**
 - **写入路径未验证。** 能读不等于能写；`.epcb2` 的写回、客户端重载、DRC 复跑这条链没做过。
 
 ---
