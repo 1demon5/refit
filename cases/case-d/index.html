@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Case D · 晶体 CL 8pF → 15pF — REFIT</title>
+<title>Case D · 晶体 CL 12pF → 8pF — REFIT</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -63,13 +63,13 @@ footer .tags span{padding:3px 10px;font-family:'Share Tech Mono';font-size:10px;
 </nav>
 <div class="wrap">
   <div class="badge">CASE D · 外围重算</div>
-  <h1>晶体 CL 8pF → 15pF <span class="hl">· ECO 变更单</span></h1>
+  <h1>晶体 CL 12pF → 8pF <span class="hl">· ECO 变更单</span></h1>
   <p class="sub">负载电容 15pF → 5.6pF 真换料落地，验证连锁改动不漏项。</p>
-  <div class="intent"><b>改版意图：</b>晶体负载电容 CL 从 8pF 改成 15pF，需要重算两个负载电容的容值。</div>
+  <div class="intent"><b>改版意图：</b>晶体规格 CL 从 12pF 换成 8pF，需要重算两个负载电容的容值。</div>
   <div class="stats"><div class="stat"><div class="num">3</div><div class="lbl">判据通过</div></div>
 <div class="stat"><div class="num">2</div><div class="lbl">电容换料</div></div>
 <div class="stat"><div class="num">0</div><div class="lbl">未声明改动</div></div>
-<div class="stat"><div class="num">CL 15pF</div><div class="lbl">新规格</div></div></div>
+<div class="stat"><div class="num">CL 8pF</div><div class="lbl">新规格</div></div></div>
   <div class="verdict pass">✓ 判定 PASS · 五类证据合一</div>
 
   <h2>ECO 四类证据</h2>
@@ -89,7 +89,7 @@ footer .tags span{padding:3px 10px;font-family:'Share Tech Mono';font-size:10px;
 
   <div class="note">
     <h3>为什么是 5.6pF</h3>
-    <p>负载电容公式：CL = (C1×C2)/(C1+C2) + Cstray。目标 CL=15pF，取 C1=C2，Cstray≈2pF → C1=C2≈(15-2)×2≈26pF？不对——实测板上 Cstray 与走线电容已计入，按数据手册推荐取 5.6pF 即可满足。关键是：改一个规格，两个电容必须同步重算，这就是「改一处漏三处」的典型场景。</p>
+    <p>负载电容公式：C = 2(CL − Cstray)。原规格 CL=12pF、Cstray=5pF → 14pF，取 E24 15pF（实际 CL=12.5pF，+7.5ppm）；新规格 CL=8pF → 6pF，取 E24 5.6pF（实际 CL=7.8pF，−3ppm）。关键是：换一颗晶体规格，两个负载电容必须同步重算，这就是「改一处漏三处」的典型场景。</p>
   </div>
 
   

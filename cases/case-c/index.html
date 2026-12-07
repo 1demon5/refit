@@ -64,7 +64,7 @@ footer .tags span{padding:3px 10px;font-family:'Share Tech Mono';font-size:10px;
 <div class="wrap">
   <div class="badge">CASE C · 异引脚换主控</div>
   <h1>CH32V203C8T6 → GD32E230C8T6 <span class="hl">· ECO 变更单</span></h1>
-  <p class="sub">目标 35/36 脚是 GPIO，V33 5→4、GND 4→3，硬冲突拒绝执行。</p>
+  <p class="sub">目标 35/36 脚是 GPIO，V33 5→4、GND 4→3，约束求解后重映射执行。</p>
   <div class="intent"><b>改版意图：</b>换 GD32E230C8T6。引脚数不同（48→48 但定义不同），需要重映射。</div>
   <div class="stats"><div class="stat"><div class="num">5</div><div class="lbl">判据通过</div></div>
 <div class="stat"><div class="num">35/36</div><div class="lbl">脚为 GPIO</div></div>
@@ -92,7 +92,7 @@ footer .tags span{padding:3px 10px;font-family:'Share Tech Mono';font-size:10px;
 
   <div class="note">
     <h3>电源脚数量不同时的处理</h3>
-    <p>目标器件 V33 脚 5→4、GND 4→3。这类「电源脚个数变化」是硬冲突——不是映射问题，是封装级差异。判据要求：任何硬冲突必须拒绝执行并说明原因，不产出半成品工程。本次通过约束求解找到合法映射后才落地。</p>
+    <p>目标器件 V33 脚 5→4、GND 4→3 —— 不是少接了两根，是目标的电源脚本来就只有这些。判据对信号网（NRST/PAx/BOOT0）匹配不上时拒绝执行；本案例电源网经约束求解找到合法映射，判定 GO 可执行，脚 35/36 的旧电源连接按计划撤销。</p>
   </div>
 
   
