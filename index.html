@@ -9,16 +9,17 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <style>
-/* ============ RESET & TOKENS ============ */
 *{margin:0;padding:0;box-sizing:border-box}
 :root{
-  --bg:#07090d; --bg2:#0c1017; --panel:#111823; --panel2:#16202c;
-  --line:#1e2d3d; --line2:#2a3f55;
-  --txt:#e6eef6; --txt2:#8fa3b8; --txt3:#4d6377;
-  --orange:#ff6b2c; --orange2:#ff8f5a; --cyan:#00d4ff; --cyan2:#5ce8ff;
-  --green:#00e87b; --red:#ff3b5c; --yellow:#ffc53d;
-  --glow-o:0 0 18px rgba(255,107,44,.35);
-  --glow-c:0 0 18px rgba(0,212,255,.3);
+  --bg:#e9eef4; --bg2:#f2f6fa; --panel:#ffffff; --panel2:#e8eef5;
+  --line:#c3cfdd; --line2:#a8b8ca;
+  --txt:#16222f; --txt2:#4a5f75; --txt3:#7b8fa5;
+  --orange:#0b63e0; --orange2:#2b7fff; --cyan:#0096d6; --cyan2:#33b3ff;
+  --green:#0a9d5c; --red:#d92d48; --yellow:#c78300;
+  --glow-o:0 2px 18px rgba(11,99,224,.18);
+  --glow-c:0 2px 18px rgba(0,150,214,.16);
+  --metal:linear-gradient(135deg,#f7fafc 0%,#dce5ee 48%,#f2f7fb 52%,#c9d5e2 100%);
+  --edge:inset 0 1px 0 rgba(255,255,255,.9), inset 0 -1px 0 rgba(120,140,165,.18);
 }
 html{scroll-behavior:smooth}
 body{
@@ -26,22 +27,22 @@ body{
   font-family:'Rajdhani',system-ui,sans-serif;
   line-height:1.6; overflow-x:hidden;
 }
-/* 背景网格 */
+/* 浅色网格 */
 body::before{
   content:''; position:fixed; inset:0; z-index:-2;
   background:
-    linear-gradient(rgba(0,212,255,.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0,212,255,.03) 1px, transparent 1px);
+    linear-gradient(rgba(11,99,224,.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(11,99,224,.05) 1px, transparent 1px);
   background-size:48px 48px;
 }
-/* 扫描线 */
 body::after{
   content:''; position:fixed; inset:0; z-index:9999; pointer-events:none;
-  background:repeating-linear-gradient(0deg, transparent 0 2px, rgba(0,0,0,.06) 2px 4px);
+  background:repeating-linear-gradient(0deg, transparent 0 2px, rgba(255,255,255,.22) 2px 4px);
+  mix-blend-mode:overlay;
 }
-::selection{background:var(--orange); color:#000}
+::selection{background:var(--orange); color:#fff}
 
-a{color:var(--cyan); text-decoration:none}
+a{color:var(--orange); text-decoration:none}
 h1,h2,h3,.mono{font-family:'Orbitron',sans-serif; letter-spacing:.04em}
 .mono{font-family:'Share Tech Mono',monospace}
 
@@ -50,8 +51,9 @@ nav{
   position:fixed; top:0; left:0; right:0; z-index:100;
   display:flex; align-items:center; gap:28px;
   padding:0 32px; height:58px;
-  background:rgba(7,9,13,.82); backdrop-filter:blur(14px);
+  background:rgba(255,255,255,.82); backdrop-filter:blur(14px);
   border-bottom:1px solid var(--line);
+  box-shadow:0 1px 0 rgba(255,255,255,.9), 0 6px 20px rgba(90,115,145,.08);
 }
 .logo{
   display:flex; align-items:center; gap:10px;
@@ -65,10 +67,10 @@ nav{
   color:var(--txt2); font-weight:600; font-size:14px; letter-spacing:.06em;
   text-transform:uppercase; transition:color .2s;
 }
-.nav-links a:hover{color:var(--cyan)}
+.nav-links a:hover{color:var(--orange)}
 .nav-cta{
   padding:7px 18px; font-size:13px; font-weight:700; letter-spacing:.08em;
-  color:#000 !important; background:var(--orange);
+  color:#fff !important; background:var(--orange);
   clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
   transition:box-shadow .2s;
 }
@@ -82,10 +84,10 @@ nav{
   border:none; cursor:pointer; transition:all .2s;
   clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);
 }
-.btn-primary{background:var(--orange); color:#000}
+.btn-primary{background:var(--orange); color:#fff}
 .btn-primary:hover{background:var(--orange2); box-shadow:var(--glow-o); transform:translateY(-2px)}
-.btn-ghost{background:transparent; color:var(--cyan); border:1px solid var(--cyan)}
-.btn-ghost:hover{background:rgba(0,212,255,.1); box-shadow:var(--glow-c)}
+.btn-ghost{background:rgba(255,255,255,.6); color:var(--orange); border:1px solid var(--orange)}
+.btn-ghost:hover{background:rgba(11,99,224,.08); box-shadow:var(--glow-o)}
 
 /* ============ HERO ============ */
 header{
@@ -100,8 +102,8 @@ header{
 .badge{
   display:inline-flex; align-items:center; gap:8px;
   padding:5px 14px; font-size:11px; font-weight:700; letter-spacing:.18em;
-  text-transform:uppercase; color:var(--cyan);
-  border:1px solid rgba(0,212,255,.35); background:rgba(0,212,255,.06);
+  text-transform:uppercase; color:var(--orange);
+  border:1px solid rgba(11,99,224,.35); background:rgba(255,255,255,.7);
   clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px);
 }
 .badge .pulse{width:6px;height:6px;border-radius:50%;background:var(--green);
@@ -110,7 +112,7 @@ header{
 
 h1{
   font-size:clamp(36px,5.2vw,64px); font-weight:900; line-height:1.08;
-  margin:20px 0 18px;
+  margin:20px 0 18px; color:var(--txt);
 }
 h1 .hl{color:var(--orange); text-shadow:var(--glow-o)}
 h1 .line2{display:block; font-size:.62em; color:var(--txt2); font-weight:500; margin-top:10px}
@@ -127,6 +129,7 @@ h1 .line2{display:block; font-size:.62em; color:var(--txt2); font-weight:500; ma
 }
 .stat{
   background:var(--panel); padding:18px 16px; text-align:center;
+  box-shadow:var(--edge);
 }
 .stat .num{
   font-family:'Orbitron'; font-size:26px; font-weight:900; color:var(--orange);
@@ -140,18 +143,19 @@ h1 .line2{display:block; font-size:.62em; color:var(--txt2); font-weight:500; ma
 .hero-board{
   position:relative; border:1px solid var(--line2);
   background:var(--panel); padding:14px;
+  box-shadow:0 12px 36px rgba(90,115,145,.16), var(--edge);
   clip-path:polygon(18px 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%,0 18px);
 }
-.hero-board img{width:100%; display:block; border:1px solid var(--line)}
+.hero-board img{width:100%; display:block; border:1px solid var(--line); background:#0b1220}
 .board-tag{
   position:absolute; top:22px; left:22px; padding:4px 10px;
   font-family:'Share Tech Mono'; font-size:10px; letter-spacing:.14em;
-  background:rgba(0,0,0,.7); color:var(--green); border:1px solid var(--green);
+  background:rgba(255,255,255,.9); color:var(--green); border:1px solid var(--green);
 }
 .board-tag2{
   position:absolute; bottom:22px; right:22px; padding:4px 10px;
   font-family:'Share Tech Mono'; font-size:10px; letter-spacing:.14em;
-  background:rgba(0,0,0,.7); color:var(--cyan); border:1px solid var(--cyan);
+  background:rgba(255,255,255,.9); color:var(--orange); border:1px solid var(--orange);
 }
 
 /* ============ SECTION ============ */
@@ -161,7 +165,7 @@ section{max-width:1200px; margin:0 auto; padding:80px 32px}
   font-size:11px; font-weight:700; letter-spacing:.22em; text-transform:uppercase;
   color:var(--orange); margin-bottom:10px;
 }
-.sec-head h2{font-size:clamp(26px,3.2vw,40px); font-weight:900; line-height:1.15}
+.sec-head h2{font-size:clamp(26px,3.2vw,40px); font-weight:900; line-height:1.15; color:var(--txt)}
 .sec-head p{color:var(--txt2); font-size:16px; margin-top:12px; max-width:640px}
 
 /* ============ 两大杀器 ============ */
@@ -169,6 +173,7 @@ section{max-width:1200px; margin:0 auto; padding:80px 32px}
 .weapon{
   background:var(--panel); border:1px solid var(--line); padding:32px;
   position:relative; overflow:hidden;
+  box-shadow:0 10px 28px rgba(90,115,145,.1), var(--edge);
   clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);
   transition:border-color .25s, transform .25s;
 }
@@ -183,7 +188,7 @@ section{max-width:1200px; margin:0 auto; padding:80px 32px}
   font-family:'Orbitron'; font-size:52px; font-weight:900;
   color:var(--line2); line-height:1;
 }
-.weapon h3{font-size:20px; margin:10px 0 12px}
+.weapon h3{font-size:20px; margin:10px 0 12px; color:var(--txt)}
 .weapon p{color:var(--txt2); font-size:15px}
 .weapon ul{margin-top:16px; list-style:none}
 .weapon li{
@@ -191,17 +196,18 @@ section{max-width:1200px; margin:0 auto; padding:80px 32px}
   border-bottom:1px solid var(--line);
 }
 .weapon li::before{
-  content:'▸'; position:absolute; left:0; color:var(--orange); font-weight:700;
+  content:'\25B8'; position:absolute; left:0; color:var(--orange); font-weight:700;
 }
 .weapon.w2 li::before{color:var(--cyan)}
 
 /* ============ 交互演示：静默短路 ============ */
 .demo-panel{
   background:var(--panel); border:1px solid var(--line);
+  box-shadow:0 12px 32px rgba(90,115,145,.1), var(--edge);
   clip-path:polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%,0 16px);
   overflow:hidden;
 }
-.demo-tabs{display:flex; border-bottom:1px solid var(--line)}
+.demo-tabs{display:flex; border-bottom:1px solid var(--line); background:var(--panel2)}
 .demo-tab{
   flex:1; padding:16px; text-align:center; cursor:pointer;
   font-family:'Orbitron'; font-size:13px; font-weight:700; letter-spacing:.12em;
@@ -209,29 +215,29 @@ section{max-width:1200px; margin:0 auto; padding:80px 32px}
   border-bottom:2px solid transparent; transition:all .2s;
 }
 .demo-tab:hover{color:var(--txt)}
-.demo-tab.active{color:var(--orange); border-bottom-color:var(--orange); background:rgba(255,107,44,.05)}
+.demo-tab.active{color:var(--orange); border-bottom-color:var(--orange); background:var(--panel)}
 .demo-body{display:none; padding:28px}
 .demo-body.active{display:grid; grid-template-columns:1fr 1fr; gap:28px}
 .demo-img{
-  border:1px solid var(--line); background:#000; position:relative;
+  border:1px solid var(--line); background:#0b1220; position:relative;
   min-height:220px; overflow:hidden;
 }
 .demo-img img{width:100%; display:block; opacity:.92}
 .img-label{
   position:absolute; top:10px; left:10px; padding:3px 10px;
   font-family:'Share Tech Mono'; font-size:10px; letter-spacing:.14em;
-  background:rgba(0,0,0,.75);
+  background:rgba(255,255,255,.9);
 }
 .img-label.bad{color:var(--red); border:1px solid var(--red)}
 .img-label.good{color:var(--green); border:1px solid var(--green)}
-.demo-text h4{font-family:'Orbitron'; font-size:15px; margin-bottom:12px}
+.demo-text h4{font-family:'Orbitron'; font-size:15px; margin-bottom:12px; color:var(--txt)}
 .demo-text p{color:var(--txt2); font-size:14px; margin-bottom:12px}
 .verdict{
   display:inline-flex; align-items:center; gap:8px; padding:8px 16px;
   font-family:'Share Tech Mono'; font-size:12px; letter-spacing:.1em;
 }
-.verdict.pass{color:var(--green); border:1px solid var(--green); background:rgba(0,232,123,.07)}
-.verdict.fail{color:var(--red); border:1px solid var(--red); background:rgba(255,59,92,.07)}
+.verdict.pass{color:var(--green); border:1px solid var(--green); background:rgba(10,157,92,.08)}
+.verdict.fail{color:var(--red); border:1px solid var(--red); background:rgba(217,45,72,.07)}
 
 /* ============ 判据矩阵 ============ */
 .matrix{
@@ -242,14 +248,16 @@ section{max-width:1200px; margin:0 auto; padding:80px 32px}
   padding:14px 12px; text-align:center; cursor:default;
   transition:opacity .4s, transform .4s, border-color .2s, background .2s;
   position:relative;
+  box-shadow:var(--edge);
   clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px);
 }
-.mcell.anim{opacity:0; transform:translateY(14px)}
-.mcell:hover{border-color:var(--green); background:rgba(0,232,123,.05)}
+.mcell.anim{opacity:1; transform:translateY(10px)}
+@media(prefers-reduced-motion:reduce){.mcell.anim{opacity:1; transform:none}}
+.mcell:hover{border-color:var(--green); background:rgba(10,157,92,.06)}
 .mcell .id{font-family:'Share Tech Mono'; font-size:10px; color:var(--txt3); letter-spacing:.1em}
 .mcell .name{font-size:12px; font-weight:600; color:var(--txt); margin:4px 0}
 .mcell .st{font-family:'Share Tech Mono'; font-size:11px; color:var(--green)}
-.mcell .st::before{content:'● '; font-size:8px; vertical-align:1px}
+.mcell .st::before{content:'\25CF '; font-size:8px; vertical-align:1px}
 .matrix-foot{
   margin-top:20px; display:flex; align-items:center; gap:20px;
   padding:16px 20px; background:var(--panel2); border:1px solid var(--line);
@@ -262,18 +270,20 @@ section{max-width:1200px; margin:0 auto; padding:80px 32px}
 
 /* ============ 案例网格 ============ */
 .cases{display:grid; grid-template-columns:repeat(3,1fr); gap:18px}
-.case-card{cursor:pointer;text-decoration:none;color:inherit;
-  background:var(--panel); border:1px solid var(--line); padding:22px;
-  cursor:default; transition:all .25s;
+.case-card{
+  display:block; background:var(--panel); border:1px solid var(--line); padding:22px;
+  cursor:pointer; text-decoration:none; color:inherit;
+  transition:all .25s;
+  box-shadow:0 8px 22px rgba(90,115,145,.08), var(--edge);
   clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
 }
 .case-card:hover{border-color:var(--orange); transform:translateY(-3px); box-shadow:var(--glow-o)}
 .case-card .tag{
   display:inline-block; padding:2px 8px; font-family:'Share Tech Mono';
-  font-size:10px; letter-spacing:.12em; color:var(--cyan);
-  border:1px solid rgba(0,212,255,.3); margin-bottom:10px;
+  font-size:10px; letter-spacing:.12em; color:var(--orange);
+  border:1px solid rgba(11,99,224,.3); margin-bottom:10px;
 }
-.case-card h4{font-family:'Orbitron'; font-size:14px; margin-bottom:8px}
+.case-card h4{font-family:'Orbitron'; font-size:14px; margin-bottom:8px; color:var(--txt)}
 .case-card p{font-size:13px; color:var(--txt2); margin-bottom:12px}
 .case-card .result{
   font-family:'Share Tech Mono'; font-size:11px; color:var(--green);
@@ -285,6 +295,7 @@ section{max-width:1200px; margin:0 auto; padding:80px 32px}
 .flow-step{
   background:var(--panel); border:1px solid var(--line); padding:24px;
   position:relative;
+  box-shadow:var(--edge);
   clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
 }
 .flow-step::before{
@@ -297,14 +308,14 @@ section{max-width:1200px; margin:0 auto; padding:80px 32px}
 
 /* ============ CTA ============ */
 .cta-band{
-  background:var(--panel); border-top:1px solid var(--line); border-bottom:1px solid var(--line);
+  background:var(--metal); border-top:1px solid var(--line); border-bottom:1px solid var(--line);
   padding:64px 32px; text-align:center; position:relative; overflow:hidden;
 }
 .cta-band::before{
   content:''; position:absolute; inset:0;
-  background:radial-gradient(ellipse at 50% 0%, rgba(255,107,44,.1), transparent 60%);
+  background:radial-gradient(ellipse at 50% 0%, rgba(11,99,224,.1), transparent 60%);
 }
-.cta-band h2{font-size:clamp(24px,3vw,36px); margin-bottom:14px; position:relative}
+.cta-band h2{font-size:clamp(24px,3vw,36px); margin-bottom:14px; position:relative; color:var(--txt)}
 .cta-band p{color:var(--txt2); margin-bottom:28px; position:relative; font-size:16px}
 .cta-actions{display:flex; gap:14px; justify-content:center; flex-wrap:wrap; position:relative}
 
@@ -321,7 +332,25 @@ footer .tags span{
   border:1px solid var(--line); color:var(--txt2); letter-spacing:.08em;
 }
 footer a{color:var(--txt2)}
-footer a:hover{color:var(--cyan)}
+footer a:hover{color:var(--orange)}
+
+
+/* HUD 框角 */
+.hero-board::before,.hero-board::after,
+.demo-panel::before,.demo-panel::after{
+  content:''; position:absolute; width:22px; height:22px; pointer-events:none;
+  border-color:var(--orange); border-style:solid; opacity:.75;
+}
+.hero-board::before,.demo-panel::before{
+  top:-1px; left:-1px; border-width:2px 0 0 2px;
+}
+.hero-board::after,.demo-panel::after{
+  bottom:-1px; right:-1px; border-width:0 2px 2px 0;
+}
+.hero-board{position:relative}
+.demo-panel{position:relative}
+/* 机甲分节标 */
+.sec-tag::before{content:'// '; opacity:.6}
 
 /* ============ RESPONSIVE ============ */
 @media(max-width:900px){
@@ -624,14 +653,14 @@ CHECKS.forEach(([id,name],i)=>{
 });
 
 // 进入视口再点亮；2s 兜底强制显示（无 IO / 静态截图 / 打印）
-function reveal(){grid.querySelectorAll('.mcell').forEach(c=>c.classList.remove('anim'))}
+function reveal(){grid.querySelectorAll('.mcell').forEach(c=>{c.style.transitionDelay='0ms';c.classList.remove('anim')})}
 if('IntersectionObserver' in window){
   const io=new IntersectionObserver(es=>{
     es.forEach(e=>{if(e.isIntersecting){reveal();io.disconnect()}});
   },{threshold:.1});
   io.observe(grid);
 }
-setTimeout(reveal,2000);
+setTimeout(reveal,300);
 
 // ===== 演示 Tab 切换 =====
 document.querySelectorAll('.demo-tab').forEach(tab=>{
