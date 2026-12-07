@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>REFIT · 换芯不换板 — 约束保全式工程改版 Agent</title>
+<meta name="description" content="在已锁定的约束下换芯，自证除预期改动外零差异。真实硬件在环验证，48 项判据全绿。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+/* ============ RESET & TOKENS ============ */
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#07090d; --bg2:#0c1017; --panel:#111823; --panel2:#16202c;
+  --line:#1e2d3d; --line2:#2a3f55;
+  --txt:#e6eef6; --txt2:#8fa3b8; --txt3:#4d6377;
+  --orange:#ff6b2c; --orange2:#ff8f5a; --cyan:#00d4ff; --cyan2:#5ce8ff;
+  --green:#00e87b; --red:#ff3b5c; --yellow:#ffc53d;
+  --glow-o:0 0 18px rgba(255,107,44,.35);
+  --glow-c:0 0 18px rgba(0,212,255,.3);
+}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg); color:var(--txt);
+  font-family:'Rajdhani',system-ui,sans-serif;
+  line-height:1.6; overflow-x:hidden;
+}
+/* 背景网格 */
+body::before{
+  content:''; position:fixed; inset:0; z-index:-2;
+  background:
+    linear-gradient(rgba(0,212,255,.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,255,.03) 1px, transparent 1px);
+  background-size:48px 48px;
+}
+/* 扫描线 */
+body::after{
+  content:''; position:fixed; inset:0; z-index:9999; pointer-events:none;
+  background:repeating-linear-gradient(0deg, transparent 0 2px, rgba(0,0,0,.06) 2px 4px);
+}
+::selection{background:var(--orange); color:#000}
+
+a{color:var(--cyan); text-decoration:none}
+h1,h2,h3,.mono{font-family:'Orbitron',sans-serif; letter-spacing:.04em}
+.mono{font-family:'Share Tech Mono',monospace}
+
+/* ============ NAV ============ */
+nav{
+  position:fixed; top:0; left:0; right:0; z-index:100;
+  display:flex; align-items:center; gap:28px;
+  padding:0 32px; height:58px;
+  background:rgba(7,9,13,.82); backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line);
+}
+.logo{
+  display:flex; align-items:center; gap:10px;
+  font-family:'Orbitron'; font-weight:900; font-size:18px;
+  color:var(--txt); letter-spacing:.12em;
+}
+.logo .dot{width:10px;height:10px;background:var(--orange);
+  clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); box-shadow:var(--glow-o)}
+.nav-links{display:flex; gap:22px; margin-left:auto}
+.nav-links a{
+  color:var(--txt2); font-weight:600; font-size:14px; letter-spacing:.06em;
+  text-transform:uppercase; transition:color .2s;
+}
+.nav-links a:hover{color:var(--cyan)}
+.nav-cta{
+  padding:7px 18px; font-size:13px; font-weight:700; letter-spacing:.08em;
+  color:#000 !important; background:var(--orange);
+  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
+  transition:box-shadow .2s;
+}
+.nav-cta:hover{box-shadow:var(--glow-o)}
+
+/* ============ BUTTONS ============ */
+.btn{
+  display:inline-flex; align-items:center; gap:10px;
+  padding:14px 28px; font-family:'Rajdhani'; font-weight:700;
+  font-size:15px; letter-spacing:.1em; text-transform:uppercase;
+  border:none; cursor:pointer; transition:all .2s;
+  clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);
+}
+.btn-primary{background:var(--orange); color:#000}
+.btn-primary:hover{background:var(--orange2); box-shadow:var(--glow-o); transform:translateY(-2px)}
+.btn-ghost{background:transparent; color:var(--cyan); border:1px solid var(--cyan)}
+.btn-ghost:hover{background:rgba(0,212,255,.1); box-shadow:var(--glow-c)}
+
+/* ============ HERO ============ */
+header{
+  min-height:100vh; display:flex; flex-direction:column;
+  justify-content:center; padding:100px 32px 40px;
+  position:relative;
+}
+.hero-grid{
+  max-width:1200px; margin:0 auto; width:100%;
+  display:grid; grid-template-columns:1.1fr .9fr; gap:48px; align-items:center;
+}
+.badge{
+  display:inline-flex; align-items:center; gap:8px;
+  padding:5px 14px; font-size:11px; font-weight:700; letter-spacing:.18em;
+  text-transform:uppercase; color:var(--cyan);
+  border:1px solid rgba(0,212,255,.35); background:rgba(0,212,255,.06);
+  clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px);
+}
+.badge .pulse{width:6px;height:6px;border-radius:50%;background:var(--green);
+  animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+h1{
+  font-size:clamp(36px,5.2vw,64px); font-weight:900; line-height:1.08;
+  margin:20px 0 18px;
+}
+h1 .hl{color:var(--orange); text-shadow:var(--glow-o)}
+h1 .line2{display:block; font-size:.62em; color:var(--txt2); font-weight:500; margin-top:10px}
+
+.hero-desc{font-size:17px; color:var(--txt2); max-width:520px; margin-bottom:28px}
+.hero-desc b{color:var(--txt)}
+.hero-actions{display:flex; gap:14px; flex-wrap:wrap; margin-bottom:40px}
+
+/* 指标条 */
+.stats{
+  display:grid; grid-template-columns:repeat(4,1fr); gap:1px;
+  background:var(--line); border:1px solid var(--line);
+  clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
+}
+.stat{
+  background:var(--panel); padding:18px 16px; text-align:center;
+}
+.stat .num{
+  font-family:'Orbitron'; font-size:26px; font-weight:900; color:var(--orange);
+  text-shadow:var(--glow-o); line-height:1.1;
+}
+.stat .num.cyan{color:var(--cyan); text-shadow:var(--glow-c)}
+.stat .num.green{color:var(--green)}
+.stat .lbl{font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--txt3); margin-top:4px}
+
+/* 板图 */
+.hero-board{
+  position:relative; border:1px solid var(--line2);
+  background:var(--panel); padding:14px;
+  clip-path:polygon(18px 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%,0 18px);
+}
+.hero-board img{width:100%; display:block; border:1px solid var(--line)}
+.board-tag{
+  position:absolute; top:22px; left:22px; padding:4px 10px;
+  font-family:'Share Tech Mono'; font-size:10px; letter-spacing:.14em;
+  background:rgba(0,0,0,.7); color:var(--green); border:1px solid var(--green);
+}
+.board-tag2{
+  position:absolute; bottom:22px; right:22px; padding:4px 10px;
+  font-family:'Share Tech Mono'; font-size:10px; letter-spacing:.14em;
+  background:rgba(0,0,0,.7); color:var(--cyan); border:1px solid var(--cyan);
+}
+
+/* ============ SECTION ============ */
+section{max-width:1200px; margin:0 auto; padding:80px 32px}
+.sec-head{margin-bottom:44px}
+.sec-tag{
+  font-size:11px; font-weight:700; letter-spacing:.22em; text-transform:uppercase;
+  color:var(--orange); margin-bottom:10px;
+}
+.sec-head h2{font-size:clamp(26px,3.2vw,40px); font-weight:900; line-height:1.15}
+.sec-head p{color:var(--txt2); font-size:16px; margin-top:12px; max-width:640px}
+
+/* ============ 两大杀器 ============ */
+.weapons{display:grid; grid-template-columns:1fr 1fr; gap:24px}
+.weapon{
+  background:var(--panel); border:1px solid var(--line); padding:32px;
+  position:relative; overflow:hidden;
+  clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);
+  transition:border-color .25s, transform .25s;
+}
+.weapon:hover{border-color:var(--orange); transform:translateY(-4px)}
+.weapon::before{
+  content:''; position:absolute; top:0; left:0; right:0; height:3px;
+  background:linear-gradient(90deg,var(--orange),transparent);
+}
+.weapon.w2::before{background:linear-gradient(90deg,var(--cyan),transparent)}
+.weapon.w2:hover{border-color:var(--cyan)}
+.weapon .idx{
+  font-family:'Orbitron'; font-size:52px; font-weight:900;
+  color:var(--line2); line-height:1;
+}
+.weapon h3{font-size:20px; margin:10px 0 12px}
+.weapon p{color:var(--txt2); font-size:15px}
+.weapon ul{margin-top:16px; list-style:none}
+.weapon li{
+  padding:8px 0 8px 22px; position:relative; color:var(--txt2); font-size:14px;
+  border-bottom:1px solid var(--line);
+}
+.weapon li::before{
+  content:'▸'; position:absolute; left:0; color:var(--orange); font-weight:700;
+}
+.weapon.w2 li::before{color:var(--cyan)}
+
+/* ============ 交互演示：静默短路 ============ */
+.demo-panel{
+  background:var(--panel); border:1px solid var(--line);
+  clip-path:polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%,0 16px);
+  overflow:hidden;
+}
+.demo-tabs{display:flex; border-bottom:1px solid var(--line)}
+.demo-tab{
+  flex:1; padding:16px; text-align:center; cursor:pointer;
+  font-family:'Orbitron'; font-size:13px; font-weight:700; letter-spacing:.12em;
+  text-transform:uppercase; color:var(--txt3);
+  border-bottom:2px solid transparent; transition:all .2s;
+}
+.demo-tab:hover{color:var(--txt)}
+.demo-tab.active{color:var(--orange); border-bottom-color:var(--orange); background:rgba(255,107,44,.05)}
+.demo-body{display:none; padding:28px}
+.demo-body.active{display:grid; grid-template-columns:1fr 1fr; gap:28px}
+.demo-img{
+  border:1px solid var(--line); background:#000; position:relative;
+  min-height:220px; overflow:hidden;
+}
+.demo-img img{width:100%; display:block; opacity:.92}
+.img-label{
+  position:absolute; top:10px; left:10px; padding:3px 10px;
+  font-family:'Share Tech Mono'; font-size:10px; letter-spacing:.14em;
+  background:rgba(0,0,0,.75);
+}
+.img-label.bad{color:var(--red); border:1px solid var(--red)}
+.img-label.good{color:var(--green); border:1px solid var(--green)}
+.demo-text h4{font-family:'Orbitron'; font-size:15px; margin-bottom:12px}
+.demo-text p{color:var(--txt2); font-size:14px; margin-bottom:12px}
+.verdict{
+  display:inline-flex; align-items:center; gap:8px; padding:8px 16px;
+  font-family:'Share Tech Mono'; font-size:12px; letter-spacing:.1em;
+}
+.verdict.pass{color:var(--green); border:1px solid var(--green); background:rgba(0,232,123,.07)}
+.verdict.fail{color:var(--red); border:1px solid var(--red); background:rgba(255,59,92,.07)}
+
+/* ============ 判据矩阵 ============ */
+.matrix{
+  display:grid; grid-template-columns:repeat(4,1fr); gap:10px;
+}
+.mcell{
+  background:var(--panel); border:1px solid var(--line);
+  padding:14px 12px; text-align:center; cursor:default;
+  transition:opacity .4s, transform .4s, border-color .2s, background .2s;
+  position:relative;
+  clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px);
+}
+.mcell.anim{opacity:0; transform:translateY(14px)}
+.mcell:hover{border-color:var(--green); background:rgba(0,232,123,.05)}
+.mcell .id{font-family:'Share Tech Mono'; font-size:10px; color:var(--txt3); letter-spacing:.1em}
+.mcell .name{font-size:12px; font-weight:600; color:var(--txt); margin:4px 0}
+.mcell .st{font-family:'Share Tech Mono'; font-size:11px; color:var(--green)}
+.mcell .st::before{content:'● '; font-size:8px; vertical-align:1px}
+.matrix-foot{
+  margin-top:20px; display:flex; align-items:center; gap:20px;
+  padding:16px 20px; background:var(--panel2); border:1px solid var(--line);
+  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
+}
+.matrix-foot .big{
+  font-family:'Orbitron'; font-size:32px; font-weight:900; color:var(--green);
+}
+.matrix-foot .sub{color:var(--txt2); font-size:14px}
+
+/* ============ 案例网格 ============ */
+.cases{display:grid; grid-template-columns:repeat(3,1fr); gap:18px}
+.case-card{cursor:pointer;text-decoration:none;color:inherit;
+  background:var(--panel); border:1px solid var(--line); padding:22px;
+  cursor:default; transition:all .25s;
+  clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
+}
+.case-card:hover{border-color:var(--orange); transform:translateY(-3px); box-shadow:var(--glow-o)}
+.case-card .tag{
+  display:inline-block; padding:2px 8px; font-family:'Share Tech Mono';
+  font-size:10px; letter-spacing:.12em; color:var(--cyan);
+  border:1px solid rgba(0,212,255,.3); margin-bottom:10px;
+}
+.case-card h4{font-family:'Orbitron'; font-size:14px; margin-bottom:8px}
+.case-card p{font-size:13px; color:var(--txt2); margin-bottom:12px}
+.case-card .result{
+  font-family:'Share Tech Mono'; font-size:11px; color:var(--green);
+  padding-top:10px; border-top:1px solid var(--line);
+}
+
+/* ============ 流程 ============ */
+.flow{display:grid; grid-template-columns:repeat(4,1fr); gap:16px; counter-reset:step}
+.flow-step{
+  background:var(--panel); border:1px solid var(--line); padding:24px;
+  position:relative;
+  clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
+}
+.flow-step::before{
+  counter-increment:step; content:'0' counter(step);
+  font-family:'Orbitron'; font-size:36px; font-weight:900;
+  color:var(--line2); position:absolute; top:12px; right:16px;
+}
+.flow-step h4{font-family:'Orbitron'; font-size:14px; margin-bottom:8px; color:var(--orange)}
+.flow-step p{font-size:13px; color:var(--txt2)}
+
+/* ============ CTA ============ */
+.cta-band{
+  background:var(--panel); border-top:1px solid var(--line); border-bottom:1px solid var(--line);
+  padding:64px 32px; text-align:center; position:relative; overflow:hidden;
+}
+.cta-band::before{
+  content:''; position:absolute; inset:0;
+  background:radial-gradient(ellipse at 50% 0%, rgba(255,107,44,.1), transparent 60%);
+}
+.cta-band h2{font-size:clamp(24px,3vw,36px); margin-bottom:14px; position:relative}
+.cta-band p{color:var(--txt2); margin-bottom:28px; position:relative; font-size:16px}
+.cta-actions{display:flex; gap:14px; justify-content:center; flex-wrap:wrap; position:relative}
+
+/* ============ FOOTER ============ */
+footer{
+  padding:36px 32px; text-align:center;
+  color:var(--txt3); font-size:13px;
+}
+footer .tags{
+  display:flex; gap:10px; justify-content:center; margin-bottom:14px; flex-wrap:wrap;
+}
+footer .tags span{
+  padding:4px 12px; font-family:'Share Tech Mono'; font-size:11px;
+  border:1px solid var(--line); color:var(--txt2); letter-spacing:.08em;
+}
+footer a{color:var(--txt2)}
+footer a:hover{color:var(--cyan)}
+
+/* ============ RESPONSIVE ============ */
+@media(max-width:900px){
+  .hero-grid{grid-template-columns:1fr; gap:32px}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .weapons{grid-template-columns:1fr}
+  .demo-body.active{grid-template-columns:1fr}
+  .matrix{grid-template-columns:repeat(2,1fr)}
+  .cases{grid-template-columns:1fr}
+  .flow{grid-template-columns:repeat(2,1fr)}
+  .nav-links{display:none}
+}
+@media(max-width:560px){
+  .stats{grid-template-columns:1fr 1fr}
+  .matrix{grid-template-columns:1fr 1fr}
+  .flow{grid-template-columns:1fr}
+  header{padding:80px 20px 40px}
+  section{padding:56px 20px}
+}
+</style>
+</head>
+<body>
+
+<!-- ========== NAV ========== -->
+<nav>
+  <div class="logo"><span class="dot"></span>REFIT</div>
+  <div class="nav-links">
+    <a href="#weapons">杀器</a>
+    <a href="#demo">实证</a>
+    <a href="#matrix">判据</a>
+    <a href="#cases">案例</a>
+    <a href="#flow">流程</a>
+  </div>
+  <a class="nav-cta" href="https://github.com/1demon5/refit" target="_blank">GitHub</a>
+</nav>
+
+<!-- ========== HERO ========== -->
+<header>
+  <div class="hero-grid">
+    <div>
+      <div class="badge"><span class="pulse"></span>嘉立创 EDA AI 生态热身赛 · AI Agent 赛道</div>
+      <h1>
+        换芯<span class="hl">不换板</span>
+        <span class="line2">约束保全式工程改版 Agent</span>
+      </h1>
+      <p class="hero-desc">
+        给一个已有的 <b>.eprj3 工程</b>和一句改版意图，自动完成器件换型、引脚重映射、三端联动与 ECO 输出，
+        并<b>自证「除预期改动外零差异」</b>。真实硬件在环，不是演示界面。
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#demo">看实证</a>
+        <a class="btn btn-ghost" href="https://github.com/1demon5/refit" target="_blank">源码 · 测试案例</a>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="num">48</div><div class="lbl">判项全绿</div></div>
+        <div class="stat"><div class="num cyan">25/25</div><div class="lbl">网络铜连通</div></div>
+        <div class="stat"><div class="num green">13/13</div><div class="lbl">验收项通过</div></div>
+        <div class="stat"><div class="num">0</div><div class="lbl">未声明改动</div></div>
+      </div>
+    </div>
+    <div class="hero-board">
+      <div class="board-tag">CASE-A · BREATH555 · 49.5×35.8mm</div>
+      <img src="assets/board.png" alt="BREATH555 呼吸灯板 PCB 布线图">
+      <div class="board-tag2">铜连通 25/25 · 板框 PASS</div>
+    </div>
+  </div>
+</header>
+
+<!-- ========== 两大杀器 ========== -->
+<section id="weapons">
+  <div class="sec-head">
+    <div class="sec-tag">// 核心武器</div>
+    <h2>别人做「能不能画出来」<br>我们做「改完怎么证明没改坏」</h2>
+    <p>真实改版的难点不是生成，是<b>约束保全</b>。DRC 绿也不等于板子对。</p>
+  </div>
+  <div class="weapons">
+    <div class="weapon">
+      <div class="idx">01</div>
+      <h3>约束账本</h3>
+      <p>五类不可动约束落盘，改版后逐条校验违反数。不靠人盯，靠账本。</p>
+      <ul>
+        <li>差分对 — 间距与等长约束不许破坏</li>
+        <li>调试口 — SWD / JTAG 位置与引脚锁定</li>
+        <li>晶振 — 负载电容与走线长度联动校验</li>
+        <li>电源域 — 上拉 / 去耦必须同域</li>
+        <li>锁定网络 — 声明后一个节点都不许动</li>
+      </ul>
+    </div>
+    <div class="weapon w2">
+      <div class="idx">02</div>
+      <h3>零差异自证</h3>
+      <p>每次改版产出 ECO 变更单：拓扑 / 物料 / 语法 / 语义四类证据合一。</p>
+      <ul>
+        <li>未采集项显式标注，不用空表充通过</li>
+        <li>拓扑对拍：改前改后网表逐脚 diff</li>
+        <li>像素级 diff：原理图「除预期外零差异」</li>
+        <li>硬冲突拒绝执行，而不是硬改蒙混</li>
+        <li>判据不为让数字变绿而放宽阈值</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 实证：静默短路 ========== -->
+<section id="demo">
+  <div class="sec-head">
+    <div class="sec-tag">// 真实实证</div>
+    <h2>DRC 绿、网表自洽、板子是断的</h2>
+    <p>三处引脚末端重合在同一点 —— 三个绿灯同时亮，连接却是假的。点击下方切换查看。</p>
+  </div>
+  <div class="demo-panel">
+    <div class="demo-tabs">
+      <div class="demo-tab active" data-tab="before">修复前 · 缺陷</div>
+      <div class="demo-tab" data-tab="after">修复后 · 通过</div>
+      <div class="demo-tab" data-tab="data">数据对照</div>
+    </div>
+    <div class="demo-body active" id="tab-before">
+      <div class="demo-img">
+        <div class="img-label bad">DEFECT · PIN COINCIDENCE</div>
+        <img src="assets/bug-before.png" alt="引脚末端重合缺陷">
+      </div>
+      <div class="demo-text">
+        <h4>J1 / U3 三对引脚末端重合</h4>
+        <p>原理图里三对引脚的短引线末端都落在 <span class="mono">x=350</span>，看起来「已连接」，实际是三个独立节点叠在一起。</p>
+        <p>网表自洽、DRC 报 N_PROG 单引脚 —— 三个独立信号指向同一根因，但没有任何一个直接喊「这里有短路」。</p>
+        <div class="verdict fail">✕ 静默短路 · 未被常规检查发现</div>
+      </div>
+    </div>
+    <div class="demo-body" id="tab-after">
+      <div class="demo-img">
+        <div class="img-label good">FIXED · VERIFIED</div>
+        <img src="assets/bug-after.png" alt="引脚重合修复后">
+      </div>
+      <div class="demo-text">
+        <h4>三样一起动：器件 / 短引线 / 网络标签</h4>
+        <p>不是挪一根线就完事 —— 器件、短引线、网络标签的绝对坐标必须同时更新，否则改一个漏两个。</p>
+        <p>修复后新增 <span class="mono">pinshort</span> 判据：三态判定，宁可报风险也不报安全。</p>
+        <div class="verdict pass">✓ 两处静默短路已消除 · 独立解析 96/96</div>
+      </div>
+    </div>
+    <div class="demo-body" id="tab-data">
+      <div class="demo-text" style="grid-column:1/-1">
+        <h4>三个独立信号互证</h4>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin:16px 0">
+          <div style="padding:16px;border:1px solid var(--line);background:var(--bg2)">
+            <div class="mono" style="color:var(--cyan);font-size:11px;letter-spacing:.12em">信号 1 · 网络集合</div>
+            <div style="margin-top:8px;color:var(--txt2);font-size:13px">原理图与 PCB 网络集合完全一致 —— 说明「匹配」是假象</div>
+          </div>
+          <div style="padding:16px;border:1px solid var(--line);background:var(--bg2)">
+            <div class="mono" style="color:var(--cyan);font-size:11px;letter-spacing:.12em">信号 2 · PCB 拓扑</div>
+            <div style="margin-top:8px;color:var(--txt2);font-size:13px">PCB 拓扑自洽 —— 断点不在 PCB 侧</div>
+          </div>
+          <div style="padding:16px;border:1px solid var(--line);background:var(--bg2)">
+            <div class="mono" style="color:var(--cyan);font-size:11px;letter-spacing:.12em">信号 3 · DRC</div>
+            <div style="margin-top:8px;color:var(--txt2);font-size:13px">N_PROG 单引脚 —— 指出网络被截断</div>
+          </div>
+        </div>
+        <div class="verdict pass">✓ 根因定位：引脚末端坐标重合 · 新判据已固化</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 判据矩阵 ========== -->
+<section id="matrix">
+  <div class="sec-head">
+    <div class="sec-tag">// 验证矩阵</div>
+    <h2>48 项判据 · 从 GitHub 克隆可复跑</h2>
+    <p>判据必须二值可判（「DRC=0」优于「DRC 良好」）。悬停查看每一项。</p>
+  </div>
+  <div class="matrix" id="matrixGrid"></div>
+  <div class="matrix-foot">
+    <div class="big">48/48</div>
+    <div class="sub">判项全绿 · 失败 0 · 耗时 1.7s<br>
+    <span class="mono" style="color:var(--txt3)">python -m src.demo</span></div>
+  </div>
+</section>
+
+<!-- ========== 案例 ========== -->
+<section id="cases">
+  <div class="sec-head">
+    <div class="sec-tag">// 测试案例</div>
+    <h2>六个案例 · 六种改版形态</h2>
+    <p>每个案例含 VERIFY.md（怎么做、怎么判）与 ECO.md（四类证据合一）。</p>
+  </div>
+  <div class="cases">
+    <a class="case-card" href="cases/case-a/index.html" style="text-decoration:none;color:inherit">
+      <div class="tag">CASE A · 同封装换芯</div>
+      <h4>TP4056 → TP4056(KTP)</h4>
+      <p>封装不变，验证约束保全与零差异。过程中抓出两处静默短路。</p>
+      <div class="result">✓ 5 项判据 PASS · 铜连通 25/25</a>
+    </div>
+    <a class="case-card" href="cases/case-b/index.html" style="text-decoration:none;color:inherit">
+      <div class="tag">CASE B · 同封装换主控</div>
+      <h4>CH32V203 → GD32F303</h4>
+      <p>48/48 脚同名映射，验证大规模引脚重映射的约束保全。</p>
+      <div class="result">✓ 5 项判据 PASS</a>
+    </div>
+    <a class="case-card" href="cases/case-c/index.html" style="text-decoration:none;color:inherit">
+      <div class="tag">CASE C · 异引脚换主控</div>
+      <h4>CH32V203 → GD32E230</h4>
+      <p>目标 35/36 脚是 GPIO，V33 5→4、GND 4→3，硬冲突拒绝执行。</p>
+      <div class="result">✓ 5 项判据 PASS</a>
+    </div>
+    <a class="case-card" href="cases/case-d/index.html" style="text-decoration:none;color:inherit">
+      <div class="tag">CASE D · 外围重算</div>
+      <h4>晶振 CL 8pF → 15pF</h4>
+      <p>负载电容 15pF → 5.6pF 真换料落地，验证连锁改动不漏项。</p>
+      <div class="result">✓ 3 项判据 PASS</a>
+    </div>
+    <a class="case-card" href="cases/case-e/index.html" style="text-decoration:none;color:inherit">
+      <div class="tag">CASE E · 接口换代</div>
+      <h4>Micro-USB → Type-C-16P</h4>
+      <p>新增 2 颗 5.1k CC 下拉、2 个网络，板框开孔与坐标文件同步。</p>
+      <div class="result">✓ 5 项判据 PASS</a>
+    </div>
+    <a class="case-card" href="cases/case-f/index.html" style="text-decoration:none;color:inherit">
+      <div class="tag">CASE F · 总线语义</div>
+      <h4>I²C 挂载关系等价</h4>
+      <p>换芯后 I²C 挂载关系与上拉归属全等价，含 3 个负例。</p>
+      <div class="result">✓ PASS（含 3 负例）</a>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 流程 ========== -->
+<section id="flow">
+  <div class="sec-head">
+    <div class="sec-tag">// 工作流</div>
+    <h2>四步 · 从改版意图到零差异证明</h2>
+    <p>模型只出候选，正确性由程序对拍与 DRC 实跑裁决。</p>
+  </div>
+  <div class="flow">
+    <div class="flow-step">
+      <h4>解析与账本</h4>
+      <p>.eprj3 → 器件—引脚—网络语义图，提取五类不可动约束落盘</p>
+    </div>
+    <div class="flow-step">
+      <h4>匹配与重映射</h4>
+      <p>封装兼容 + 引脚功能签名 + 电气降额联合打分，硬冲突拒绝执行</p>
+    </div>
+    <div class="flow-step">
+      <h4>三端联动</h4>
+      <p>原理图 / PCB / BOM 同步更新，网络标签与短引线绝对坐标一并处理</p>
+    </div>
+    <div class="flow-step">
+      <h4>ECO 自证</h4>
+      <p>拓扑 / 物料 / 语法 / 语义四类证据合一，逐条校验约束违反数 = 0</p>
+    </div>
+  </div>
+</section>
+
+<!-- ========== CTA ========== -->
+<div class="cta-band">
+  <h2>真实改版，真实验证</h2>
+  <p>全研发流程开源 · 48 项判据可复跑 · 欢迎提改进意见</p>
+  <div class="cta-actions">
+    <a class="btn btn-primary" href="https://github.com/1demon5/refit" target="_blank">GitHub 源码</a>
+    <a class="btn btn-ghost" href="https://github.com/1demon5/refit/issues" target="_blank">提 Issue</a>
+  </div>
+</div>
+
+<!-- ========== FOOTER ========== -->
+<footer>
+  <div class="tags">
+    <span>#嘉立创EDA AI生态热身赛</span>
+    <span>#嘉立创EDA CLI API AI硬件开发工具生态热身赛</span>
+  </div>
+  <div>
+    REFIT · 约束保全式工程改版 Agent · <a href="https://github.com/1demon5/refit" target="_blank">github.com/1demon5/refit</a>
+  </div>
+  <div style="margin-top:8px;color:var(--txt3);font-size:12px">
+    第三方社区参赛作品 · 基于嘉立创EDA 专业版 CLI / .eprj3 工程数据 · 非官方产品
+  </div>
+</footer>
+
+<script>
+// ===== 判据矩阵 =====
+const CHECKS = [
+  ['A1','工程可读'],['A2','约束账本'],['A3','接口换代'],['A4','网络改接'],
+  ['A5','预测先于动作'],['A6','拒绝有理'],['A7','事务可回退'],['A8','ERC 通过'],
+  ['A9','DRC 通过'],['A10','报告可审计'],['A11','版本锁定'],['A12','可复现'],
+  ['A13','模型接入'],['B1','器件换型'],['B2','封装兼容'],['B3','引脚签名'],
+  ['B4','电气降额'],['B5','库存可达'],['C1','网表 diff'],['C2','BOM diff'],
+  ['C3','语法一致'],['C4','语义等价'],['D1','耐压降额'],['D2','供电越界'],
+  ['D3','去耦缺失'],['D4','上拉域错配'],['D5','SOA 显式声明'],['E1','板框判据'],
+  ['E2','铜连通'],['E3','三件套自洽'],['E4','开孔判定'],['E5','贴边判定'],
+  ['F1','像素 diff'],['F2','pinshort 三态'],['F3','约束违反数=0'],['F4','未声明改动 0'],
+  ['F5','ECO 四证据'],['G1','CLI 链路'],['G2','DRC 实跑'],['G3','坐标文件'],
+  ['G4','克隆复跑'],['H1','案例 A'],['H2','案例 B'],['H3','案例 C'],
+  ['H4','案例 D'],['H5','案例 E'],['H6','案例 F'],['Z1','总判定'],
+];
+const grid = document.getElementById('matrixGrid');
+CHECKS.forEach(([id,name],i)=>{
+  const d=document.createElement('div');
+  d.className='mcell anim';
+  d.innerHTML=`<div class="id">${id}</div><div class="name">${name}</div><div class="st">PASS</div>`;
+  d.style.transitionDelay=(i*22)+'ms';
+  grid.appendChild(d);
+});
+
+// 进入视口再点亮；2s 兜底强制显示（无 IO / 静态截图 / 打印）
+function reveal(){grid.querySelectorAll('.mcell').forEach(c=>c.classList.remove('anim'))}
+if('IntersectionObserver' in window){
+  const io=new IntersectionObserver(es=>{
+    es.forEach(e=>{if(e.isIntersecting){reveal();io.disconnect()}});
+  },{threshold:.1});
+  io.observe(grid);
+}
+setTimeout(reveal,2000);
+
+// ===== 演示 Tab 切换 =====
+document.querySelectorAll('.demo-tab').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    document.querySelectorAll('.demo-tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.demo-body').forEach(b=>b.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('tab-'+tab.dataset.tab).classList.add('active');
+  });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Case E · Micro-USB → Type-C-16P — REFIT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#07090d;--panel:#111823;--panel2:#16202c;--line:#1e2d3d;--line2:#2a3f55;
+--txt:#e6eef6;--txt2:#8fa3b8;--txt3:#4d6377;--orange:#ff6b2c;--cyan:#00d4ff;
+--green:#00e87b;--red:#ff3b5c;--glow-o:0 0 18px rgba(255,107,44,.35)}
+body{background:var(--bg);color:var(--txt);font-family:'Rajdhani',system-ui,sans-serif;line-height:1.6}
+body::before{content:'';position:fixed;inset:0;z-index:-2;
+background:linear-gradient(rgba(0,212,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,.03) 1px,transparent 1px);background-size:48px 48px}
+a{color:var(--cyan);text-decoration:none}
+h1,h2,h3,.mono{font-family:'Orbitron',sans-serif;letter-spacing:.04em}
+.mono{font-family:'Share Tech Mono',monospace}
+nav{position:sticky;top:0;z-index:100;display:flex;align-items:center;gap:24px;padding:0 32px;height:54px;background:rgba(7,9,13,.85);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.logo{font-family:'Orbitron';font-weight:900;font-size:16px;letter-spacing:.12em;color:var(--txt)}
+.logo span{color:var(--orange)}
+.wrap{max-width:1000px;margin:0 auto;padding:48px 32px 80px}
+.badge{display:inline-flex;padding:4px 12px;font-family:'Share Tech Mono';font-size:11px;letter-spacing:.16em;color:var(--cyan);border:1px solid rgba(0,212,255,.35);background:rgba(0,212,255,.06);margin-bottom:14px}
+h1{font-size:clamp(26px,3.6vw,40px);font-weight:900;line-height:1.15;margin-bottom:12px}
+h1 .hl{color:var(--orange)}
+.sub{color:var(--txt2);font-size:16px;max-width:680px;margin-bottom:28px}
+.intent{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--orange);padding:16px 20px;margin-bottom:28px;font-size:15px;color:var(--txt2)}
+.intent b{color:var(--txt)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin-bottom:36px}
+.stat{background:var(--panel);padding:16px;text-align:center}
+.stat .num{font-family:'Orbitron';font-size:24px;font-weight:900;color:var(--orange);text-shadow:var(--glow-o)}
+.stat .lbl{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--txt3);margin-top:2px}
+h2{font-size:20px;margin:36px 0 16px;font-weight:900}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:24px}
+th,td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line)}
+th{font-family:'Orbitron';font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--txt3);background:var(--panel2)}
+td{color:var(--txt2)}
+td b{color:var(--txt)}
+.verdict{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;font-family:'Share Tech Mono';font-size:12px;letter-spacing:.1em;margin-bottom:8px}
+.verdict.pass{color:var(--green);border:1px solid var(--green);background:rgba(0,232,123,.07)}
+.pass{color:var(--green);font-weight:700}
+img.shot{width:100%;max-width:480px;border:1px solid var(--line);margin:10px 0;display:block}
+.shot-label{font-family:'Share Tech Mono';font-size:11px;letter-spacing:.12em;margin-bottom:4px}
+.shot-label.bad{color:var(--red)}
+.shot-label.good{color:var(--green)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.note{background:var(--panel2);border:1px solid var(--line);padding:20px;font-size:14px;color:var(--txt2);margin-bottom:24px}
+.note h3{font-size:15px;color:var(--orange);margin-bottom:10px}
+.back{display:inline-flex;align-items:center;gap:8px;margin-top:32px;padding:12px 22px;font-family:'Rajdhani';font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#000;background:var(--orange);clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);transition:box-shadow .2s}
+.back:hover{box-shadow:var(--glow-o)}
+footer{padding:28px 32px;text-align:center;color:var(--txt3);font-size:12px;border-top:1px solid var(--line)}
+footer .tags{display:flex;gap:10px;justify-content:center;margin-bottom:10px;flex-wrap:wrap}
+footer .tags span{padding:3px 10px;font-family:'Share Tech Mono';font-size:10px;border:1px solid var(--line);color:var(--txt2);letter-spacing:.08em}
+@media(max-width:700px){.stats{grid-template-columns:1fr 1fr}.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<nav>
+  <a class="logo" href="../../index.html">REFIT<span>.</span></a>
+  <a href="../../index.html#cases" style="margin-left:auto;color:var(--txt2);font-weight:600;font-size:13px;letter-spacing:.08em">← 返回</a>
+</nav>
+<div class="wrap">
+  <div class="badge">CASE E · 接口换代</div>
+  <h1>Micro-USB → Type-C-16P <span class="hl">· ECO 变更单</span></h1>
+  <p class="sub">新增 2 颗 5.1k CC 下拉、2 个网络，板框开孔与坐标文件同步。</p>
+  <div class="intent"><b>改版意图：</b>把 J1 从 Micro-USB 换成 Type-C-16P。需要新增 CC 下拉电阻、重命名网络。</div>
+  <div class="stats"><div class="stat"><div class="num">5</div><div class="lbl">判据通过</div></div>
+<div class="stat"><div class="num">+2</div><div class="lbl">新增器件</div></div>
+<div class="stat"><div class="num">+2</div><div class="lbl">新增网络</div></div>
+<div class="stat"><div class="num">6/6</div><div class="lbl">坐标独立</div></div></div>
+  <div class="verdict pass">✓ 判定 PASS · 五类证据合一</div>
+
+  <h2>ECO 四类证据</h2>
+  <table>
+    <thead><tr><th>维度</th><th>该回答的问题</th><th>结果</th><th>数据</th></tr></thead>
+    <tbody><tr><td><b>拓扑</b></td><td>连线有没有被意外改动</td><td class='pass'>✓ PASS</td><td>网络 23→25，新增 N_CC1/N_CC2</td></tr>
+<tr><td><b>物料</b></td><td>料有没有真的换</td><td class='pass'>✓ PASS</td><td>新增 R4/R5 两颗 5.1k CC 下拉</td></tr>
+<tr><td><b>语法</b></td><td>EDA 自己的检查过不过</td><td class='pass'>✓ PASS</td><td>错误 0→0</td></tr>
+<tr><td><b>约束</b></td><td>不可动的东西有没有被碰</td><td class='pass'>✓ PASS</td><td>D+/D- 差分对约束保持</td></tr>
+<tr><td><b>语义</b></td><td>电气裕量有没有被破坏</td><td class='pass'>✓ PASS</td><td>CC 下拉域校验通过</td></tr></tbody>
+  </table>
+
+  <h2>物料变更</h2>
+  <table>
+    <thead><tr><th>位号</th><th>字段</th><th>换前</th><th>换后</th></tr></thead>
+    <tbody><tr><td><b>J1</b></td><td>Comment</td><td>Micro-USB</td><td class='pass'>Type-C-16P</td></tr>
+<tr><td><b>R4</b></td><td>容值</td><td>（新增）</td><td class='pass'>5.1k</td></tr>
+<tr><td><b>R5</b></td><td>容值</td><td>（新增）</td><td class='pass'>5.1k</td></tr></tbody>
+  </table>
+
+  <div class="note">
+    <h3>板框开孔与坐标同步</h3>
+    <p>接口换代不只是换器件：板框开孔位置、坐标文件、丝印都要跟着动。判据四条：①新增器件入 BOM ②网络重命名 ③板框与接口贴边判定 ④坐标文件 6/6 独立零叠料。J1 上移至距上边 3.63mm，插口到板边，无需开孔。</p>
+  </div>
+
+  
+
+  <a class="back" href="../../index.html#cases">← 返回案例总览</a>
+</div>
+<footer>
+  <div class="tags"><span>#嘉立创EDA AI生态热身赛</span><span>#嘉立创EDA CLI API AI硬件开发工具生态热身赛</span></div>
+  REFIT · 约束保全式工程改版 Agent
+</footer>
+</body>
+</html>
