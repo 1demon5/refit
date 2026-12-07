@@ -262,7 +262,7 @@ section{max-width:1200px; margin:0 auto; padding:80px 32px}
 
 /* ============ 案例网格 ============ */
 .cases{display:grid; grid-template-columns:repeat(3,1fr); gap:18px}
-.case-card{
+.case-card{cursor:pointer;text-decoration:none;color:inherit;
   background:var(--panel); border:1px solid var(--line); padding:22px;
   cursor:default; transition:all .25s;
   clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
@@ -508,41 +508,41 @@ footer a:hover{color:var(--cyan)}
     <p>每个案例含 VERIFY.md（怎么做、怎么判）与 ECO.md（四类证据合一）。</p>
   </div>
   <div class="cases">
-    <div class="case-card">
+    <a class="case-card" href="cases/case-a/index.html" style="text-decoration:none;color:inherit">
       <div class="tag">CASE A · 同封装换芯</div>
       <h4>TP4056 → TP4056(KTP)</h4>
       <p>封装不变，验证约束保全与零差异。过程中抓出两处静默短路。</p>
-      <div class="result">✓ 5 项判据 PASS · 铜连通 25/25</div>
+      <div class="result">✓ 5 项判据 PASS · 铜连通 25/25</a>
     </div>
-    <div class="case-card">
+    <a class="case-card" href="cases/case-b/index.html" style="text-decoration:none;color:inherit">
       <div class="tag">CASE B · 同封装换主控</div>
       <h4>CH32V203 → GD32F303</h4>
       <p>48/48 脚同名映射，验证大规模引脚重映射的约束保全。</p>
-      <div class="result">✓ 5 项判据 PASS</div>
+      <div class="result">✓ 5 项判据 PASS</a>
     </div>
-    <div class="case-card">
+    <a class="case-card" href="cases/case-c/index.html" style="text-decoration:none;color:inherit">
       <div class="tag">CASE C · 异引脚换主控</div>
       <h4>CH32V203 → GD32E230</h4>
       <p>目标 35/36 脚是 GPIO，V33 5→4、GND 4→3，硬冲突拒绝执行。</p>
-      <div class="result">✓ 5 项判据 PASS</div>
+      <div class="result">✓ 5 项判据 PASS</a>
     </div>
-    <div class="case-card">
+    <a class="case-card" href="cases/case-d/index.html" style="text-decoration:none;color:inherit">
       <div class="tag">CASE D · 外围重算</div>
       <h4>晶振 CL 8pF → 15pF</h4>
       <p>负载电容 15pF → 5.6pF 真换料落地，验证连锁改动不漏项。</p>
-      <div class="result">✓ 3 项判据 PASS</div>
+      <div class="result">✓ 3 项判据 PASS</a>
     </div>
-    <div class="case-card">
+    <a class="case-card" href="cases/case-e/index.html" style="text-decoration:none;color:inherit">
       <div class="tag">CASE E · 接口换代</div>
       <h4>Micro-USB → Type-C-16P</h4>
       <p>新增 2 颗 5.1k CC 下拉、2 个网络，板框开孔与坐标文件同步。</p>
-      <div class="result">✓ 5 项判据 PASS</div>
+      <div class="result">✓ 5 项判据 PASS</a>
     </div>
-    <div class="case-card">
+    <a class="case-card" href="cases/case-f/index.html" style="text-decoration:none;color:inherit">
       <div class="tag">CASE F · 总线语义</div>
       <h4>I²C 挂载关系等价</h4>
       <p>换芯后 I²C 挂载关系与上拉归属全等价，含 3 个负例。</p>
-      <div class="result">✓ PASS（含 3 负例）</div>
+      <div class="result">✓ PASS（含 3 负例）</a>
     </div>
   </div>
 </section>
