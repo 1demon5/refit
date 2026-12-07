@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>REFIT · 换芯不换板 — 约束保全式工程改版 Agent</title>
-<meta name="description" content="在已锁定的约束下换芯，自证除预期改动外零差异。真实硬件在环验证，48 项判据全绿。">
+<meta name="description" content="在已锁定的约束下换芯，自证除预期改动外零差异。真实 EDA 工程在环验证，46 项判据全绿。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -369,14 +369,14 @@ footer a:hover{color:var(--cyan)}
       </h1>
       <p class="hero-desc">
         给一个已有的 <b>.eprj3 工程</b>和一句改版意图，自动完成器件换型、引脚重映射、三端联动与 ECO 输出，
-        并<b>自证「除预期改动外零差异」</b>。真实硬件在环，不是演示界面。
+        并<b>自证「除预期改动外零差异」</b>。真实 .eprj3/.epcb2 工程在环、真 DRC、真 PCB 布线，不是演示界面。
       </p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="#demo">看实证</a>
         <a class="btn btn-ghost" href="https://github.com/1demon5/refit" target="_blank">源码 · 测试案例</a>
       </div>
       <div class="stats">
-        <div class="stat"><div class="num">48</div><div class="lbl">判项全绿</div></div>
+        <div class="stat"><div class="num">46+2</div><div class="lbl">判项全绿</div></div>
         <div class="stat"><div class="num cyan">25/25</div><div class="lbl">网络铜连通</div></div>
         <div class="stat"><div class="num green">13/13</div><div class="lbl">验收项通过</div></div>
         <div class="stat"><div class="num">0</div><div class="lbl">未声明改动</div></div>
@@ -489,13 +489,13 @@ footer a:hover{color:var(--cyan)}
 <section id="matrix">
   <div class="sec-head">
     <div class="sec-tag">// 验证矩阵</div>
-    <h2>48 项判据 · 从 GitHub 克隆可复跑</h2>
+    <h2>46 项已判全绿 + 2 项现场项 · 从 GitHub 克隆可复跑</h2>
     <p>判据必须二值可判（「DRC=0」优于「DRC 良好」）。悬停查看每一项。</p>
   </div>
   <div class="matrix" id="matrixGrid"></div>
   <div class="matrix-foot">
-    <div class="big">48/48</div>
-    <div class="sub">判项全绿 · 失败 0 · 耗时 1.7s<br>
+    <div class="big">46/46</div>
+    <div class="sub">已判 46 项全绿 · 失败 0 · 2 项现场项离线不判<br>
     <span class="mono" style="color:var(--txt3)">python -m src.demo</span></div>
   </div>
 </section>
@@ -517,25 +517,25 @@ footer a:hover{color:var(--cyan)}
     <a class="case-card" href="cases/case-b/index.html" style="text-decoration:none;color:inherit">
       <div class="tag">CASE B · 同封装换主控</div>
       <h4>CH32V203 → GD32F303</h4>
-      <p>48/48 脚同名映射，验证大规模引脚重映射的约束保全。</p>
+      <p>48/48 脚同名映射，验证同封装换型的身份保持与约束保全。</p>
       <div class="result">✓ 5 项判据 PASS</a>
     </div>
     <a class="case-card" href="cases/case-c/index.html" style="text-decoration:none;color:inherit">
       <div class="tag">CASE C · 异引脚换主控</div>
       <h4>CH32V203 → GD32E230</h4>
-      <p>目标 35/36 脚是 GPIO，V33 5→4、GND 4→3，硬冲突拒绝执行。</p>
+      <p>目标 35/36 脚是 GPIO，V33 5→4、GND 4→3，约束求解后重映射执行。</p>
       <div class="result">✓ 5 项判据 PASS</a>
     </div>
     <a class="case-card" href="cases/case-d/index.html" style="text-decoration:none;color:inherit">
       <div class="tag">CASE D · 外围重算</div>
-      <h4>晶振 CL 8pF → 15pF</h4>
+      <h4>晶体 CL 12pF → 8pF</h4>
       <p>负载电容 15pF → 5.6pF 真换料落地，验证连锁改动不漏项。</p>
       <div class="result">✓ 3 项判据 PASS</a>
     </div>
     <a class="case-card" href="cases/case-e/index.html" style="text-decoration:none;color:inherit">
       <div class="tag">CASE E · 接口换代</div>
       <h4>Micro-USB → Type-C-16P</h4>
-      <p>新增 2 颗 5.1k CC 下拉、2 个网络，板框开孔与坐标文件同步。</p>
+      <p>新增 2 颗 5.1k CC 下拉、2 个网络，坐标文件同步。</p>
       <div class="result">✓ 5 项判据 PASS</a>
     </div>
     <a class="case-card" href="cases/case-f/index.html" style="text-decoration:none;color:inherit">

@@ -64,7 +64,7 @@ footer .tags span{padding:3px 10px;font-family:'Share Tech Mono';font-size:10px;
 <div class="wrap">
   <div class="badge">CASE B · 同封装换主控</div>
   <h1>CH32V203C8T6 → GD32F303CCT6 <span class="hl">· ECO 变更单</span></h1>
-  <p class="sub">48/48 脚同名映射，验证大规模引脚重映射的约束保全。</p>
+  <p class="sub">48/48 脚同名映射，验证同封装换型的身份保持与约束保全。</p>
   <div class="intent"><b>改版意图：</b>沁恒缺货，换兆易创新 GD32F303CCT6。48 脚全部同名，允许直接映射。</div>
   <div class="stats"><div class="stat"><div class="num">5</div><div class="lbl">判据通过</div></div>
 <div class="stat"><div class="num">48/48</div><div class="lbl">同名引脚映射</div></div>
@@ -93,7 +93,7 @@ footer .tags span{padding:3px 10px;font-family:'Share Tech Mono';font-size:10px;
 
   <div class="note">
     <h3>48 脚同名映射</h3>
-    <p>两颗主控 48 脚功能签名逐脚一致，映射表全等。约束账本 7 条（调试口 / 锁定网络 / 电源轨）改前改后违反数均为 0。这类换型风险最高——脚多、映射对不上就是整板返工——所以要靠账本逐条对，不靠人眼。</p>
+    <p>两颗主控同为 LQFP-48，脚位一一对应，重映射表 14/14 全是同脚号。约束账本 7 条（调试口 / 锁定网络 / 电源轨）改前改后违反数均为 0。注意：这不是异引脚场景（脚号不变），真正的异引脚重映射见 Case C。</p>
   </div>
 
   
