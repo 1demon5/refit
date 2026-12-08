@@ -1,0 +1,421 @@
+"""编排：一句话 → 判定 → 报告。
+
+一条流水线做完「工程师拿到一句话之后本该自己做的判断」：
+读工程 → 认位号 → 认型号 → 封装闸 → 引脚踏勘 → 重映射计划 → 沙盘推演
+→ 约束账本 → 体检对比 → 越界检查 → 判定。
+
+每一阶段都标了**谁做的**（auto / manual）。不改工程，一个字节都不写。
+判定只有四种，含义写死，不许含糊：
+
+    GO        计划成立，可以交给人去落地
+    HOLD      计划成立，但引入了新隐患 / 出现悬空网，要人看一眼
+    REFUSE    存在硬冲突，不产出半成品计划
+    NEED_INFO 缺信息（型号、位号、意图），把缺什么原样告诉用户
+    ERROR     工程读不进来
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+from pathlib import Path
+
+from src.agent import intent as intent_mod
+from src.agent import parts as parts_mod
+from src.agent import sandbox as sandbox_mod
+from src.constraints import ledger as ledger_mod
+from src.decide import pinmap as pinmap_mod
+from src.decide import remap as remap_mod
+from src.health import inspect as health_mod
+from src.ingest.esch import load_design
+
+ROOT = Path(__file__).resolve().parents[2]
+
+VERDICT_TEXT = {
+    "GO": "可以改　计划成立，按下面的清单落地",
+    "HOLD": "建议先看一眼　计划成立，但出现了需要人判断的变化",
+    "REFUSE": "拒绝执行　存在硬冲突，不产出半成品计划",
+    "NEED_INFO": "缺信息　还差一项才能算",
+    "ERROR": "读不到工程",
+}
+
+MANUAL_STEPS = [
+    ("在 EDA 里执行替换", "原理图级可脚本化（src/decide/replace.js），也可手动改；改完必须回读确认器件位号与引脚"),
+    ("原理图 → PCB 导入变更", "CLI 的 importChanges 返回 true 却可能零变更，**必须人工点「应用修改」**，并核对焊盘数"),
+    ("保存落盘", "界面改动默认不写盘，**必须人工 Ctrl+S**，然后查文件大小与时间戳是否变化"),
+    ("PCB 复验", "python -m src.verify.connectivity / board / pinshort，三个都要跑，网表对 ≠ 铜连上"),
+    ("打样前核对网表", "官方教程明确要求人工核对；AI 与规则生成的连接都要过目"),
+]
+
+
+class Run:
+    def __init__(self, text: str, project: str, db_path: str | None = None,
+                 pins_file: str | None = None, assume_same: bool = False,
+                 lcsc: str | None = None, live: bool = False):
+        self.text = text
+        self.project = Path(project) if project else None
+        self.db_path = db_path
+        self.pins_file = pins_file
+        self.assume_same = assume_same
+        self.lcsc = lcsc
+        self.live = live
+        self.steps: list[dict] = []
+        self.ctx: dict = {}
+        self.verdict = "ERROR"
+        self.verdict_why: list[str] = []
+        self.manual: list[tuple[str, str]] = []
+
+    # ---- 目标型号解析：内置库 → 现场缓存 → 用户引脚表 → 用户断言同脚位 ----
+    def _resolve_target(self, name: str, source_pins: list[dict], source_fp: str):
+        db = parts_mod.load(self.db_path)
+        self.ctx["db_size"] = len(db)
+        entry = parts_mod.lookup(db, name)
+        if entry:
+            return entry, "内置库" if entry.get("source", "").endswith("mcus.json") else "现场缓存"
+
+        if self.live or self.lcsc:
+            try:
+                from src.agent import parts_live
+                got = parts_live.fetch(keyword=name, lcsc=self.lcsc,
+                                       project=str(self.project), limit=5)
+                hit = None
+                for p in got["parts"]:
+                    if parts_mod._norm(p["name"]) == parts_mod._norm(name):
+                        hit = p
+                        break
+                hit = hit or got["parts"][0]
+                parts_live.save_cache(got["parts"])
+                self.step("fetch", "现场取引脚表", "PASS",
+                          f"从 EDA 器件库取到 {len(got['parts'])} 个，"
+                          f"采用 {hit['name']}（{len(hit['pins'])} 脚），已缓存")
+                return ({"name": hit["name"], "footprint": hit.get("footprint", ""),
+                         "lcsc": hit.get("lcsc", ""),
+                         "pins": [{"n": str(x["n"]), "name": x.get("name", "")} for x in hit["pins"]],
+                         "source": "eda-live", "verified": True}, "EDA 器件库")
+            except Exception as e:  # noqa: BLE001
+                self.step("fetch", "现场取引脚表", "SKIP", str(e).split("\n")[0][:90])
+
+        if self.pins_file:
+            try:
+                e = parts_mod.from_pins_file(self.pins_file, name, footprint=source_fp)
+                self.step("fetch", "读引脚表文件", "PASS",
+                          f"{self.pins_file}　{len(e['pins'])} 脚")
+                return e, "你的引脚表"
+            except Exception as e:  # noqa: BLE001
+                self.step("fetch", "读引脚表文件", "FAIL", str(e)[:90])
+
+        if self.assume_same:
+            e = parts_mod.assume_same(source_pins, name, footprint=source_fp)
+            self.step("fetch", "同脚位断言", "PASS",
+                      f"按你的断言：{name} 与源器件脚位一一对应（未核验引脚功能）")
+            return e, "你的断言"
+        return None, ""
+
+    # ---- 步骤记录 ----
+    def step(self, key: str, title: str, status: str, detail: str = "",
+             mode: str = "auto", data: dict | None = None):
+        self.steps.append({
+            "key": key, "title": title, "mode": mode,
+            "status": status, "detail": detail, "data": data or {},
+        })
+
+    def stop(self, verdict: str, why: list[str], key: str, title: str, detail: str):
+        self.step(key, title, "FAIL", detail)
+        self.verdict = verdict
+        self.verdict_why = why
+        return self
+
+    # ---- 主流程 ----
+    def execute(self) -> "Run":
+        # 0. 读工程（也接受已经建好的 design.graph.json，方便离线复算与单测）
+        try:
+            if self.project and self.project.suffix.lower() == ".json":
+                graph = json.loads(self.project.read_text(encoding="utf-8"))
+                if not {"nets", "components", "pins"} <= set(graph):
+                    raise ValueError("不是 design.graph.json（缺 nets/components/pins）")
+                src_desc = f"图文件 {self.project.name}"
+            else:
+                graph = load_design(self.project)
+                src_desc = ""
+        except Exception as e:  # noqa: BLE001
+            return self.stop("ERROR", [f"工程读不进来：{e}"],
+                             "load", "读工程", f"{self.project}　{e}")
+        self.ctx["graph"] = graph
+        self.step("load", "读工程", "PASS",
+                  (src_desc + "　" if src_desc else "")
+                  + f"{len(graph['components'])} 器件 / {len(graph['nets'])} 网络 / "
+                  f"{len(graph['pins'])} 引脚",
+                  data={"components": len(graph["components"]), "nets": len(graph["nets"])})
+
+        # 1. 意图
+        it = intent_mod.parse(self.text)
+        self.ctx["intent"] = it
+        if not it["ok"]:
+            return self.stop("NEED_INFO", [f"{m}" for m in it["missing"]],
+                             "intent", "解析意图", "；".join(it["missing"]))
+        self.step("intent", "解析意图", "PASS",
+                  f"{it['action']}　{it['designator'] or it['role'] or ''}"
+                  f"{' → ' + it['target'] if it['target'] else ''}".strip())
+
+        if it["action"] == "audit":
+            return self._audit()
+
+        # 2. 认位号
+        mcu = it["designator"]
+        if not mcu and it["role"] == "mcu":
+            cands = [d for d, c in graph["components"].items()
+                     if len(c.get("pins") or []) >= 16]
+            if len(cands) == 1:
+                mcu = cands[0]
+                self.step("ref", "认主控", "PASS",
+                          f"按「{it['role']}」认定为 {mcu}（全板唯一 ≥16 脚器件）")
+            elif not cands:
+                return self.stop("NEED_INFO", ["板上没有 ≥16 脚的器件，认不出主控"],
+                                 "ref", "认主控", "候选 0 个")
+            else:
+                return self.stop("NEED_INFO",
+                                 [f"板上有 {len(cands)} 个 ≥16 脚器件：{', '.join(sorted(cands))}，请指明位号"],
+                                 "ref", "认主控", f"候选 {len(cands)} 个，不猜")
+        if not mcu:
+            return self.stop("NEED_INFO", ["没说换哪一颗"], "ref", "认位号", "位号为空")
+        if mcu not in graph["components"]:
+            return self.stop("NEED_INFO", [f"工程里没有位号 {mcu}"],
+                             "ref", "认位号", f"{mcu} 不在 {len(graph['components'])} 个器件里")
+        if it["designator"]:
+            self.step("ref", "认位号", "PASS", f"{mcu} 在工程里")
+        self.ctx["mcu"] = mcu
+
+        # 3. 源型号：从工程实读，不信用户口述
+        comp = graph["components"][mcu]
+        source_name = comp.get("manufacturerPart") or ""
+        source_fp = comp.get("footprintName") or ""
+        self.ctx["source"] = {"name": source_name, "footprint": source_fp,
+                              "lcsc": comp.get("supplierPart", "")}
+        if not source_name:
+            return self.stop("NEED_INFO", [f"{mcu} 在工程里没有型号字段"],
+                             "source", "读源型号", "manufacturerPart 为空")
+        hint = it.get("source_hint")
+        note = f"{source_name}　{source_fp}"
+        if hint and hint.upper() != source_name.upper():
+            note += f"　（你提到 {hint}，与工程实读不一致，按工程为准）"
+        self.step("source", "读源型号", "PASS", note)
+
+        # 4. 目标型号：内置库 → 现场缓存 → 用户引脚表 → 用户断言同脚位
+        src_graph_pins = [p for p in graph["pins"].values() if p["designator"] == mcu]
+        src_pin_list = [{"n": str(p["pinNumber"]), "name": p.get("pinName") or ""}
+                        for p in sorted(src_graph_pins,
+                                        key=lambda x: int(x["pinNumber"])
+                                        if str(x["pinNumber"]).isdigit() else 999)]
+        tgt, how = self._resolve_target(it["target"], src_pin_list, source_fp)
+        if not tgt:
+            db = parts_mod.load(self.db_path)
+            cands = parts_mod.suggest(db, source_fp, exclude=source_name)
+            self.ctx["suggest"] = cands
+            why = [f"型号库里没有 {it['target']} 的引脚表，不算"]
+            if cands:
+                why.append(f"同封装（{source_fp}）库里现成可换 {len(cands)} 个："
+                           + "、".join(c["name"] for c in cands))
+            why.append("三种补数据的办法：--lcsc <立创编号>（客户端开着时现场取）、"
+                       "--pins-file <引脚表>、或 --assume-same-pinout（你自己确认脚位一致）")
+            return self.stop("NEED_INFO", why, "target", "查目标型号",
+                             f"{it['target']} 不在库（{len(db)} 个型号）")
+        self.step("target", "查目标型号", "PASS",
+                  f"{tgt['name']}　{tgt['footprint'] or '（封装未给）'}　"
+                  f"{tgt['lcsc'] or '—'}　{len(tgt['pins'])} 脚　来源：{how}")
+        self.ctx["target"] = tgt
+
+        # 5. 封装闸：换封装等于换板，超出范围，直接拒
+        if tgt["footprint"] and source_fp and tgt["footprint"] != source_fp:
+            return self.stop("REFUSE",
+                             [f"封装不同：{source_fp} ≠ {tgt['footprint']}",
+                              "换封装等于重做 PCB，不在改版范围"],
+                             "gate", "封装闸", "封装不同")
+        if len(src_graph_pins) != len(tgt["pins"]):
+            return self.stop("REFUSE",
+                             [f"引脚数不同：工程 {len(src_graph_pins)} ≠ 目标 {len(tgt['pins'])}",
+                              "脚数不同必然有网络无处可去"],
+                             "gate", "封装闸", "脚数不同")
+        self.step("gate", "封装闸", "PASS", f"同封装 {source_fp}，同 {len(tgt['pins'])} 脚")
+
+        # 6. 引脚踏勘（不是闸，是让人先看清差多少）
+        src_cmp = {
+            "name": source_name, "footprint": source_fp, "lcsc": self.ctx["source"]["lcsc"],
+            "pins": [{"n": str(p["pinNumber"]), "name": p.get("pinName") or ""}
+                     for p in sorted(src_graph_pins,
+                                     key=lambda x: int(x["pinNumber"])
+                                     if str(x["pinNumber"]).isdigit() else 999)],
+        }
+        cmpres = pinmap_mod.compare(src_cmp, parts_mod.as_compare_input(tgt))
+        from collections import Counter
+        cnt = Counter(r["verdict"] for r in cmpres["rows"])
+        self.ctx["pinmap"] = {"counts": dict(cnt), "rows": cmpres["rows"]}
+        if not tgt.get("verified", True):
+            # 引脚名是从源器件抄来的，这时候做逐脚比对是自证，没有信息量
+            self.step("pinmap", "引脚踏勘", "SKIP",
+                      "目标引脚表未核验，逐脚比对无意义（等于自己比自己），已跳过")
+        else:
+            self.step("pinmap", "引脚踏勘", "PASS",
+                      f"{len(cmpres['rows'])} 脚：同信号 {cnt.get('SAME_SIGNAL', 0)} / "
+                      f"仅改名 {cnt.get('NAME_ONLY', 0)} / 电源角色不同 {cnt.get('ROLE_DIFF', 0)} / "
+                      f"同脚位异信号 {cnt.get('CONFLICT', 0)}"
+                      "　（后者由重映射按信号名重新分配，不构成拒绝）")
+
+        # 7. 重映射计划
+        planres = remap_mod.make_plan(
+            graph, mcu, tgt["pins"],
+            source_footprint=source_fp, target_footprint=tgt["footprint"])
+        self.ctx["plan"] = planres
+        moves = sum(1 for e in planres["eco"] if e["action"] == "move")
+        keeps = sum(1 for e in planres["eco"] if e["action"] == "keep")
+        pwr = sum(1 for e in planres["eco"] if e["action"] == "reallocate_power")
+        detail = (f"{len(graph['nets'])} 网络 / 计划 {len(planres['plan'])} / "
+                  f"移位 {moves} · 保持 {keeps} · 电源重分配 {pwr} / "
+                  f"冲突 {len(planres['conflicts'])}")
+        if planres["refused"]:
+            return self.stop("REFUSE",
+                             [f"硬冲突 {len(planres['conflicts'])} 处： "
+                              + "；".join(str(c.get("reason", c)) for c in planres["conflicts"][:3]),
+                              "拒绝而不是硬改：硬改出来的是错的板子"],
+                             "plan", "重映射计划", detail)
+        self.step("plan", "重映射计划", "PASS", detail)
+
+        # 8. 沙盘推演
+        after = sandbox_mod.apply_plan(graph, mcu, planres["plan"], tgt)
+        self.ctx["after"] = after
+        self.step("sandbox", "沙盘推演", "PASS",
+                  f"合成后 {len(after['nets'])} 网络 / {len(after['pins'])} 引脚"
+                  "　（未写盘）")
+
+        # 9. 越界检查：除本器件外，成员一格都不许动
+        dif = sandbox_mod.diff_outside(graph, after, mcu)
+        self.ctx["diff"] = dif
+        dang = sandbox_mod.dangling(graph, after)
+        self.ctx["dangling"] = dang
+        if dif["ok"]:
+            self.step("diff", "越界检查", "PASS",
+                      f"{dif['nets_checked']} 个网络，非 {mcu} 成员零变化")
+        else:
+            self.step("diff", "越界检查", "FAIL",
+                      f"{len(dif['changed'])} 个网络被计划外的改动波及")
+
+        # 10. 约束账本
+        locks = intent_mod.resolve_locks(it["locks"], list(graph["nets"]))
+        ledger = ledger_mod.build(graph, lock=locks or None)
+        self.ctx["ledger"] = ledger
+        lcheck = ledger_mod.check(ledger, after, mcu)
+        vios = lcheck["violations"]
+        ldetail = (f"{ledger['count']} 条约束"
+                   + (f"（含你锁定的 {len(locks)} 个网络）" if locks else "")
+                   + f" / 违反 {len(vios)}")
+        if vios:
+            self.step("ledger", "约束账本", "FAIL", ldetail,
+                      data={"violations": vios[:5]})
+        else:
+            self.step("ledger", "约束账本", "PASS", ldetail)
+
+        # 11. 体检对比
+        rails = health_mod.infer_rails(list(graph["nets"]))
+        rails_after = health_mod.infer_rails(list(after["nets"]))
+        hb = health_mod.inspect(graph, rails)
+        ha = health_mod.inspect(after, rails_after)
+        kb = {(f["rule"], f.get("ref", ""), f.get("net", "")) for f in hb["findings"]}
+        ka = {(f["rule"], f.get("ref", ""), f.get("net", "")) for f in ha["findings"]}
+        new = sorted(ka - kb)
+        gone = sorted(kb - ka)
+        self.ctx["health"] = {"before": hb["summary"], "after": ha["summary"],
+                              "new": [list(x) for x in new], "gone": [list(x) for x in gone]}
+        self.step("health", "体检对比", "PASS" if not new else "FAIL",
+                  f"error {hb['summary']['error']}→{ha['summary']['error']}"
+                  f" / warn {hb['summary']['warn']}→{ha['summary']['warn']}"
+                  f" / 新增 {len(new)} / 消失 {len(gone)}")
+
+        # 12. 判定
+        blockers = []
+        if not dif["ok"]:
+            blockers.append(f"越界检查失败：{len(dif['changed'])} 个网络被波及")
+        if vios:
+            blockers.append(f"约束账本违反 {len(vios)} 条")
+        if blockers:
+            self.verdict = "REFUSE"
+            self.verdict_why = blockers
+        elif new or dang:
+            self.verdict = "HOLD"
+            if new:
+                self.verdict_why.append(f"新增隐患 {len(new)} 条，多为换料后外围需重算")
+            if dang:
+                self.verdict_why.append(
+                    f"{len(dang)} 个网络改完后只剩 1 个成员："
+                    + "、".join(d["net"] for d in dang[:4]))
+        elif not tgt.get("verified", True):
+            self.verdict = "HOLD"
+            self.verdict_why.append(
+                f"目标型号 {tgt['name']} 的引脚表**未核验**（来源：{tgt.get('source')}）。"
+                "计划按「脚位一一对应」得出，若目标真有改脚，这份计划就是错的。")
+            self.verdict_why.append("请对一遍数据手册，或提供 --pins-file / 用 --lcsc 现场取")
+        else:
+            self.verdict = "GO"
+            self.verdict_why.append(
+                f"{len(planres['plan'])} 个网络重映射完成，约束 {ledger['count']} 条零违反，"
+                f"非 {mcu} 成员零变化")
+        self.step("verdict", "判定", "PASS" if self.verdict == "GO" else "FAIL",
+                  VERDICT_TEXT[self.verdict])
+        self.manual = list(MANUAL_STEPS)
+        return self
+
+    # ---- 只体检 ----
+    def _audit(self) -> "Run":
+        from src.verify import board as board_mod
+        from src.verify import connectivity as conn_mod
+        from src.verify import pinshort as short_mod
+
+        graph = self.ctx["graph"]
+        ledger = ledger_mod.build(graph)
+        lcheck = ledger_mod.check(ledger, graph, target="__none__")
+        self.ctx["ledger"] = ledger
+        self.step("ledger", "约束账本", "PASS" if lcheck["ok"] else "FAIL",
+                  f"{ledger['count']} 条约束 / 违反 {len(lcheck['violations'])}")
+
+        rails = health_mod.infer_rails(list(graph["nets"]))
+        hres = health_mod.inspect(graph, rails)
+        self.ctx["health"] = {"before": hres["summary"], "new": [], "gone": []}
+        self.step("health", "电气裕量体检", "PASS" if not hres["summary"]["error"] else "FAIL",
+                  f"error {hres['summary']['error']} / warn {hres['summary']['warn']}")
+
+        try:
+            sc = short_mod.find_coincident(self.project)
+            self.ctx["pinshort"] = sc
+            self.step("pinshort", "引脚末端重合", "PASS" if sc["ok"] else "FAIL", sc["note"])
+        except Exception as e:  # noqa: BLE001
+            self.step("pinshort", "引脚末端重合", "SKIP", f"跳过：{e}")
+
+        try:
+            cr = conn_mod.analyse(self.project)
+            if cr.get("ok") is None:
+                self.step("connectivity", "铜连通", "SKIP", cr.get("note", "未判"))
+            else:
+                self.ctx["connectivity"] = {"nets": cr["nets_checked"],
+                                            "broken": cr["broken"]}
+                self.step("connectivity", "铜连通", "PASS" if cr["ok"] else "FAIL",
+                          f"{cr['nets_checked']} 个网络 / 断 {cr['nets_broken']}")
+        except Exception as e:  # noqa: BLE001
+            self.step("connectivity", "铜连通", "SKIP", f"没有 PCB 数据：{e}")
+
+        try:
+            br = board_mod.board_report(self.project)
+            self.ctx["board"] = br
+            self.step("board", "板框与接口", "PASS" if br.get("ok") else "FAIL",
+                      str(br.get("note") or br.get("summary") or ""))
+        except Exception as e:  # noqa: BLE001
+            self.step("board", "板框与接口", "SKIP", f"跳过：{e}")
+
+        bad = [s for s in self.steps if s["status"] == "FAIL"]
+        self.verdict = "GO" if not bad else "HOLD"
+        self.verdict_why = ["只体检，未改任何东西"]
+        if bad:
+            self.verdict_why += [f"{s['title']}：{s['detail']}" for s in bad]
+        return self
+
+
+def run(text: str, project: str, db_path: str | None = None, **kw) -> Run:
+    return Run(text, project, db_path, **kw).execute()

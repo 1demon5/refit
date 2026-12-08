@@ -1,0 +1,255 @@
+"""把一次 Run 渲染成终端表格与 RUN.md。
+
+原则：**先说是什么方式做的，再说结论。** 人工步骤单独成段，不混在自动结果里。
+"""
+
+from __future__ import annotations
+
+import json
+import unicodedata
+from pathlib import Path
+
+from src.agent.pipeline import MANUAL_STEPS, VERDICT_TEXT
+
+W = 74
+
+MARKS = {
+    "PASS": "√", "FAIL": "×", "SKIP": "–",
+    "auto": "自动", "manual": "人工",
+}
+
+
+def w(s: str) -> int:
+    """显示宽度：中文/全角算 2。终端对齐必须按这个算，不能按 len()。"""
+    return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in str(s))
+
+
+def pad(s: str, width: int) -> str:
+    return s + " " * max(0, width - w(s))
+
+
+def trunc(s: str, width: int) -> str:
+    if w(s) <= width:
+        return s
+    out, acc = "", 0
+    for c in s:
+        cw = 2 if unicodedata.east_asian_width(c) in "WF" else 1
+        if acc + cw > width - 1:
+            break
+        out += c
+        acc += cw
+    return out + "…"
+
+
+def wrap_pins(items: list[str], per_line: int = 6) -> list[str]:
+    return [", ".join(items[i:i + per_line]) for i in range(0, len(items), per_line)]
+
+
+def _group_plan(eco: list[dict]) -> dict:
+    """同一个网络上有多个脚时（比如 GND 同时接 EP 和 CE），合成一块显示。"""
+    out: dict[str, dict] = {}
+    for e in eco:
+        g = out.setdefault(e["net"], {"action": "keep", "from": [], "to": []})
+        f = [e["from"]] if isinstance(e["from"], str) else list(e["from"])
+        t = [e["to"]] if isinstance(e["to"], str) else list(e["to"])
+        g["from"] += [x for x in f if x not in g["from"]]
+        g["to"] += [x for x in t if x not in g["to"]]
+        if e["action"] != "keep":
+            g["action"] = e["action"]
+    return out
+
+
+def _rule(ch: str = "-") -> str:
+    return ch * W
+
+
+def render_terminal(run) -> str:
+    out: list[str] = []
+    out.append(_rule("="))
+    out.append(f"REFIT · 换芯不换板　改版推演")
+    out.append(_rule("="))
+    out.append(f"一句话　{run.text or '（未给）'}")
+    out.append(f"工程　　{run.project}")
+    out.append("")
+
+    out.append(f"{pad('阶段', 20)}{pad('方式', 8)}{pad('结论', 6)}说明")
+    out.append(_rule())
+    for i, s in enumerate(run.steps, 1):
+        title = f"{i:>2} {s['title']}"
+        head = (f"{pad(trunc(title, 18), 20)}{pad(MARKS.get(s['mode'], s['mode']), 8)}"
+                f"{pad(MARKS.get(s['status'], s['status']), 6)}")
+        if w(s["detail"]) <= 38:
+            out.append(head + s["detail"])
+        else:
+            out.append(head.rstrip())
+            out.append(" " * 34 + s["detail"])
+    out.append(_rule())
+
+    v = run.verdict
+    out.append(f"判定　{v}　{VERDICT_TEXT.get(v, '')}")
+    for why in run.verdict_why:
+        out.append(f"　　　· {why}")
+    out.append("")
+
+    # 重映射计划
+    planres = run.ctx.get("plan")
+    if planres and planres.get("plan"):
+        out.append(f"重映射计划（{len(planres['plan'])} 个网络）")
+        out.append(_rule())
+        sym = {"reallocate_power": "电源重分配", "move": "移位", "keep": "保持"}
+        for net, g in _group_plan(planres["eco"]).items():
+            out.append(f"  {net}　{sym.get(g['action'], g['action'])}")
+            for ln in wrap_pins(g["from"]):
+                out.append(f"     源   {ln}")
+            for ln in wrap_pins(g["to"]):
+                out.append(f"     目标 {ln}")
+        if planres.get("dropped"):
+            out.append("")
+            out.append("撤销的源电源脚（目标该脚位是 GPIO）：")
+            for d in planres["dropped"]:
+                out.append(f"  · {d['net']} 的 {d['pin']}({d['name']})　"
+                           f"目标该脚是 {d['targetThatPin']}")
+        out.append("")
+
+    # 需要人做的事
+    if run.manual:
+        out.append(f"需要你动手（{len(run.manual)} 步）")
+        out.append(_rule())
+        for i, (t, d) in enumerate(run.manual, 1):
+            out.append(f"  {i}. {t}")
+            out.append(f"     {d}")
+        out.append("")
+
+    # 缺信息时的候选
+    sug = run.ctx.get("suggest")
+    if sug:
+        out.append("同封装现成可换（库里有的）")
+        out.append(_rule())
+        for s in sug:
+            out.append(f"  · {s['name']:<18}{s['lcsc']}")
+        out.append("")
+
+    out.append(_rule("="))
+    out.append("本工具不改工程：沙盘在内存里推演，落地由人执行。")
+    return "\n".join(out)
+
+
+def render_md(run, art_dir: Path | None = None) -> str:
+    L: list[str] = []
+    L.append(f"# 改版推演　{run.verdict}")
+    L.append("")
+    L.append(f"> **一句话**：{run.text or '（未给）'}")
+    L.append(f"> **工程**：`{run.project}`")
+    if art_dir:
+        L.append(f"> **产物目录**：`{art_dir}`")
+    L.append("")
+    L.append(f"**判定 {run.verdict}** —— {VERDICT_TEXT.get(run.verdict, '')}")
+    L.append("")
+    for why in run.verdict_why:
+        L.append(f"- {why}")
+    L.append("")
+
+    L.append("## 流程")
+    L.append("")
+    L.append("| # | 阶段 | 谁做的 | 结论 | 说明 |")
+    L.append("|---|---|---|---|---|")
+    for i, s in enumerate(run.steps, 1):
+        m = {"PASS": "✅", "FAIL": "❌", "SKIP": "⏭"}.get(s["status"], s["status"])
+        L.append(f"| {i} | {s['title']} | {'自动' if s['mode'] == 'auto' else '人工'} "
+                 f"| {m} | {s['detail']} |")
+    L.append("")
+
+    intent = run.ctx.get("intent")
+    if intent:
+        L.append("## 意图解析")
+        L.append("")
+        L.append("| 字段 | 值 |")
+        L.append("|---|---|")
+        for k, kk in (("action", "动作"), ("designator", "位号"), ("target", "目标型号"),
+                      ("source_hint", "你提到的源型号"), ("locks", "锁定约束")):
+            v = intent.get(k)
+            L.append(f"| {kk} | {('、'.join(v) if isinstance(v, list) else v) or '—'} |")
+        L.append("")
+
+    planres = run.ctx.get("plan")
+    if planres and planres.get("plan"):
+        L.append("## 重映射计划")
+        L.append("")
+        L.append("| 网络 | 动作 | 源引脚 | 目标引脚 |")
+        L.append("|---|---|---|---|")
+        sym = {"reallocate_power": "电源重分配", "move": "移位", "keep": "保持"}
+        for net, g in _group_plan(planres["eco"]).items():
+            L.append(f"| `{net}` | {sym.get(g['action'], g['action'])} "
+                     f"| {', '.join(g['from'])} | {', '.join(g['to'])} |")
+        L.append("")
+        if planres.get("dropped"):
+            L.append("**撤销的源电源脚**（目标该脚位是 GPIO，连接必须撤掉）：")
+            L.append("")
+            for d in planres["dropped"]:
+                L.append(f"- `{d['net']}` 的 {d['pin']}({d['name']})　目标该脚是 `{d['targetThatPin']}`")
+            L.append("")
+        pf = planres.get("peripheral") or {}
+        if pf:
+            L.append(f"**外围核对**：目标 VDD 脚 {len(pf.get('target_vdd_pins') or [])} 个，"
+                     f"去耦需求 {pf.get('decoupling_needed')} 颗，"
+                     f"现有 {pf.get('decoupling_present')} 颗 → {pf.get('verdict')}")
+            L.append("")
+
+    dif = run.ctx.get("diff")
+    if dif:
+        L.append("## 零意外差异（沙盘）")
+        L.append("")
+        L.append(f"把 `{dif['mcu']}` 从两侧成员里剔掉后，逐网络比对 {dif['nets_checked']} 个网络："
+                 + ("**非本器件成员零变化**。" if dif["ok"] else f"**{len(dif['changed'])} 个网络被波及**。"))
+        L.append("")
+        for c in dif["changed"][:10]:
+            L.append(f"- `{c['net']}` {c['kind']}：缺 {c.get('gone')} 多 {c.get('added')}")
+        if not dif["ok"]:
+            L.append("")
+
+    hl = run.ctx.get("health")
+    if hl and hl.get("new"):
+        L.append("## 新增隐患")
+        L.append("")
+        for n in hl["new"]:
+            L.append(f"- {n[0]}　{n[1]}　{n[2]}")
+        L.append("")
+
+    if run.manual:
+        L.append("## 需要人做的事")
+        L.append("")
+        for i, (t, d) in enumerate(run.manual, 1):
+            L.append(f"{i}. **{t}** —— {d}")
+        L.append("")
+
+    L.append("## 本工具没做的事")
+    L.append("")
+    L.append("- 没有改工程文件的任何一个字节（沙盘在内存里推演）")
+    L.append("- 没有替换器件库 uuid / 符号（库里没有这项信息，不猜）")
+    L.append("- 没有做 PCB 布局布线（CLI 自动布线不可用，且不在改版范围）")
+    L.append("- 没有验证实物（尚未打样）")
+    L.append("")
+    return "\n".join(L)
+
+
+def write_artifacts(run, out_root: Path) -> Path:
+    stamp = __import__("time").strftime("%Y%m%d-%H%M%S")
+    slug = "".join(ch for ch in (run.text or "run")
+                   if ch.isascii() and (ch.isalnum() or ch in "-_"))[:24] or "run"
+    d = out_root / f"{stamp}-{slug}"
+    d.mkdir(parents=True, exist_ok=True)
+
+    def dump(name, obj):
+        (d / name).write_text(json.dumps(obj, ensure_ascii=False, indent=1), encoding="utf-8")
+
+    dump("intent.json", run.ctx.get("intent") or {})
+    dump("plan.json", run.ctx.get("plan") or {})
+    dump("ledger.json", run.ctx.get("ledger") or {})
+    dump("report.json", {
+        "text": run.text, "project": str(run.project), "verdict": run.verdict,
+        "why": run.verdict_why, "steps": run.steps,
+    })
+    if run.ctx.get("after"):
+        dump("after.graph.json", run.ctx["after"])
+    (d / "RUN.md").write_text(render_md(run, d), encoding="utf-8")
+    return d
