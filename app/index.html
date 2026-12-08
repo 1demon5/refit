@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REFIT · 一句话改版推演（静态演示）</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#ffffff; --line:#e2e6ec; --ink:#1a2028; --mid:#5a6572;
+    --dim:#8b96a3; --accent:#2b5cff; --accent-soft:#eef2ff;
+    --go:#0d8a5f; --hold:#b0730f; --refuse:#c0392b; --need:#2b6cb0; --err:#6b7280;
+    --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  header{background:linear-gradient(180deg,#fff,#fafbfc);border-bottom:1px solid var(--line);
+    padding:18px 28px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .logo{font-weight:700;font-size:18px;letter-spacing:.5px}
+  .logo span{color:var(--accent)}
+  .tag{font-size:12px;color:var(--mid);border:1px solid var(--line);border-radius:999px;
+    padding:2px 10px;background:#fff}
+  .tag.ro{color:var(--go);border-color:#c8e6d8;background:#f2fbf7}
+  .spacer{flex:1}
+  main{max-width:1180px;margin:0 auto;padding:22px 20px 60px;
+    display:grid;grid-template-columns:360px minmax(0,1fr);gap:18px;align-items:start}
+  @media(max-width:900px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .card h2{margin:0 0 10px;font-size:13px;letter-spacing:.6px;color:var(--mid);
+    text-transform:uppercase;font-weight:600}
+  label{display:block;font-size:12px;color:var(--mid);margin:12px 0 5px}
+  select,input,textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;
+    font:inherit;color:var(--ink);background:#fff;outline:none}
+  select:focus,input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  textarea{resize:vertical;min-height:62px}
+  button{width:100%;margin-top:14px;padding:11px;border:0;border-radius:9px;background:var(--accent);
+    color:#fff;font-weight:600;font-size:14px;cursor:pointer}
+  button:disabled{opacity:.55;cursor:default}
+  button.ghost{background:#fff;color:var(--mid);border:1px solid var(--line);font-weight:500;
+    margin-top:8px;padding:8px;font-size:12px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .chip{font-size:12px;color:var(--mid);border:1px solid var(--line);background:#fbfcfd;
+    border-radius:999px;padding:4px 9px;cursor:pointer}
+  .chip:hover{border-color:var(--accent);color:var(--accent)}
+  .hint{font-size:12px;color:var(--dim);margin-top:12px;line-height:1.7}
+  .plist{max-height:264px;overflow:auto;border:1px solid var(--line);border-radius:8px;
+    margin-top:6px;background:#fff}
+  .plist.fold{display:none}
+  .pitem{display:flex;align-items:center;gap:8px;padding:6px 9px;font-size:12.5px;
+    border-bottom:1px solid #f2f4f7;cursor:pointer}
+  .pitem:last-child{border-bottom:0}
+  .pitem:hover{background:var(--accent-soft)}
+  .pitem.on{background:var(--accent-soft);box-shadow:inset 2px 0 0 var(--accent)}
+  .pitem .d{font-family:var(--mono);font-weight:600;flex:0 0 42px}
+  .pitem .m{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pitem .m i{font-style:normal;color:var(--dim);font-size:11.5px;margin-left:5px}
+  .pitem .pc{font-family:var(--mono);font-size:11px;color:var(--dim);flex:0 0 auto}
+  .pitem.mcu .d{color:var(--accent)}
+  .pitem .dot{width:5px;height:5px;border-radius:50%;background:#c9d2de;flex:0 0 5px}
+  .pitem.mcu .dot{background:var(--go)}
+  .pcat{padding:4px 9px;font-size:10.5px;letter-spacing:.6px;color:var(--dim);
+    background:#fafbfc;border-bottom:1px solid #f2f4f7;text-transform:uppercase}
+  .pick{background:#f7f9ff;border-bottom:1px solid #eef1f7;padding:7px 9px 9px}
+  .pick .t{font-size:11px;color:var(--mid);margin-bottom:5px}
+  .pick .chips{margin-top:0}
+  .pick .chip{background:#fff;font-family:var(--mono);font-size:11.5px}
+  .pempty{padding:16px 10px;text-align:center;color:var(--dim);font-size:12px}
+  .pnote{font-size:11px;color:var(--dim);margin-top:5px;line-height:1.65}
+  .lab{display:flex;align-items:center;gap:8px;margin:12px 0 5px;font-size:12px;color:var(--mid)}
+  .lab b{font-weight:500;color:var(--mid)}
+  .lab .cut{margin-left:auto;cursor:pointer;color:var(--dim);font-size:11px;
+    border-bottom:1px dotted var(--dim)}
+  .lab .cut:hover{color:var(--accent);border-color:var(--accent)}
+  .verdict{border-radius:12px;padding:16px 18px;border:1px solid var(--line);background:#fff;
+    display:flex;gap:16px;align-items:flex-start}
+  .vbadge{font-family:var(--mono);font-weight:700;font-size:22px;letter-spacing:1px;
+    padding:4px 0;min-width:86px}
+  .vtext{font-size:15px;font-weight:600}
+  .vwhy{margin:6px 0 0;padding-left:18px;color:var(--mid);font-size:13px}
+  .vwhy li{margin:2px 0}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;font-weight:600;color:var(--dim);font-size:11px;letter-spacing:.5px;
+    text-transform:uppercase;padding:6px 8px;border-bottom:1px solid var(--line)}
+  td{padding:7px 8px;border-bottom:1px solid #f0f2f5;vertical-align:top}
+  tr:last-child td{border-bottom:0}
+  td.n{font-family:var(--mono);color:var(--dim);width:26px}
+  td.k{width:auto}
+  .st{font-family:var(--mono);font-size:12px;white-space:nowrap}
+  .st.PASS{color:var(--go)} .st.FAIL{color:var(--refuse)} .st.SKIP{color:var(--dim)}
+  .mode{font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:4px;
+    padding:0 4px;margin-left:4px}
+  .detail{color:var(--mid);font-size:12.5px;font-family:var(--mono);word-break:break-all}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:760px){.grid2{grid-template-columns:1fr}}
+  .kv{font-family:var(--mono);font-size:12.5px;color:var(--mid)}
+  .man{display:flex;gap:10px;padding:8px 0;border-bottom:1px dashed #eef0f4}
+  .man:last-child{border-bottom:0}
+  .man .no{width:18px;height:18px;flex:0 0 18px;border-radius:50%;background:var(--accent-soft);
+    color:var(--accent);font-size:11px;font-weight:700;display:flex;align-items:center;
+    justify-content:center;margin-top:2px}
+  .man b{font-weight:600}
+  .man p{margin:2px 0 0;color:var(--mid);font-size:12.5px}
+  .empty{color:var(--dim);font-size:13px;padding:24px 0;text-align:center}
+  .err{border-color:#f0c9c4;background:#fdf4f3;color:#9b2c20}
+  .spin{display:inline-block;width:12px;height:12px;border:2px solid rgba(255,255,255,.4);
+    border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;margin-right:6px;
+    vertical-align:-1px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  pre{background:#fbfcfd;border:1px solid var(--line);border-radius:8px;padding:12px;
+    font-family:var(--mono);font-size:12px;overflow:auto;max-height:320px;color:var(--mid)}
+  .foot{color:var(--dim);font-size:12px;text-align:center;margin-top:26px;line-height:1.9}
+  .sub{font-weight:400;color:var(--dim);font-size:11.5px;text-transform:none;letter-spacing:0}
+  .vizgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+  @media(max-width:820px){.vizgrid{grid-template-columns:1fr}}
+  .vizbox{border:1px solid var(--line);border-radius:10px;padding:8px;background:#fff;overflow:auto}
+  .vizbox svg{display:block;width:100%;height:auto}
+  .boardwrap{border:1px solid var(--line);border-radius:10px;padding:6px;background:#f7f9fc;overflow:auto}
+  .boardwrap svg{display:block;width:100%;height:auto}
+  .tabs{display:flex;gap:6px;margin:2px 0 10px;flex-wrap:wrap}
+  .tab{font-size:12px;padding:4px 11px;border:1px solid var(--line);border-radius:999px;
+    cursor:pointer;background:#fff;color:var(--mid)}
+  .tab:hover{border-color:var(--accent);color:var(--accent)}
+  .tab.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .vnote{font-size:11.5px;color:var(--dim);margin-top:9px;line-height:1.7}
+  .vload{color:var(--dim);font-size:12px;padding:18px;text-align:center}
+</style>
+<script src="static.js"></script>
+</head>
+<body>
+<header>
+  <div class="logo">REFIT <span>·</span> 换芯不换板</div>
+  <span class="tag">一句话改版推演</span>
+  <span class="tag ro">静态演示 · 结果已预演</span>
+  <div class="spacer"></div>
+  <span class="tag" id="meta">未运行</span>
+</header>
+
+<main>
+  <section class="card">
+    <h2>要改什么</h2>
+
+    <label for="proj">工程目录</label>
+    <select id="proj"><option value="">读取中…</option></select>
+
+    <div class="lab">
+      <b>工程里的器件</b><span id="pcount">—</span>
+      <span class="cut" id="fold">收起</span>
+    </div>
+    <input id="q" placeholder="搜位号或型号，如 U1 / CH32">
+    <div class="plist" id="plist"><div class="pempty">选一个工程后自动列出</div></div>
+    <div class="pnote" id="pnote">型号读自工程文件。点一行 → 填进「一句话」；
+      能不能换由推演判定，标「可换」只代表库里有同封装的引脚表。</div>
+
+    <label for="text">一句话</label>
+    <textarea id="text" placeholder="把 U1 换成 GD32E230C8T6"></textarea>
+
+    <div class="chips">
+      <span class="chip" data-t="把 U1 换成 GD32E230C8T6">换同封装主控</span>
+      <span class="chip" data-t="把 U1 换成 STM32F407VGT6">换一个库里没有的</span>
+      <span class="chip" data-t="把芯片换了">只说半句</span>
+      <span class="chip" data-t="检查一下这块板">只体检不改</span>
+    </div>
+
+    <button id="run">开始推演</button>
+    <button class="ghost" id="expert">展开原始 JSON</button>
+
+    <div class="hint">
+      <b>它做判断，不改工程。</b><br>
+      读工程 → 认位号 → 认型号 → 封装闸 → 引脚踏勘 → 重映射计划 → 沙盘推演 →
+      约束账本 → 体检 → 判定。落地那 5 步仍要人执行。
+    </div>
+  </section>
+
+  <section id="out">
+    <div class="card"><div class="empty">选一个工程，说一句要改什么。</div></div>
+  </section>
+</main>
+
+<div class="foot" style="max-width:1180px;margin:0 auto">
+  推演在内存里完成，工程文件一个字节都不动 · 沙盘结果仅供参考，落地前请按清单人工复核
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const VC = {GO:"var(--go)",HOLD:"var(--hold)",REFUSE:"var(--refuse)",
+            NEED_INFO:"var(--need)",ERROR:"var(--err)"};
+let last = null;
+let cat = null, picked = null;
+
+/* 静态演示模式：GitHub Pages 上只有静态文件，接口由 prebuilt 的 JSON 顶替。
+   本地跑服务时 STATIC 为 false，一切照旧走真实后端。 */
+const STATIC = !!window.REFIT_STATIC;
+
+async function api(path, opts){
+  if(!STATIC){
+    const r = await fetch(path, opts);
+    return r.json();
+  }
+  const P = window.REFIT_STATIC;
+  const u = new URL(path, location.href);
+  const p = u.pathname;
+  if(p.endsWith("/api/projects")) return {projects: P.projects};
+  if(p.endsWith("/api/catalog"))
+    return P.catalog[u.searchParams.get("project")] || {error:"静态版没收录这个工程的器件清单"};
+  if(p.endsWith("/api/run")){
+    const b = JSON.parse((opts && opts.body) || "{}");
+    const hit = (P.runs||[]).find(r=>r.project===b.project &&
+      (r.text===b.text || (r.alias||[]).includes(b.text)));
+    if(!hit) return {error: P.hint || "静态演示版只带了几个预演好的问句"};
+    const d = await (await fetch("run/"+hit.id+".json")).json();
+    window.__last = d;
+    return d.run;
+  }
+  if(p.endsWith("/api/tracks")) return window.__last ? window.__last.tracks : {error:"还没有推演结果"};
+  if(p.endsWith("/api/pins")) return window.__last ? window.__last.pins : {error:"还没有推演结果"};
+  if(p.endsWith("/api/board")){
+    const m = u.searchParams.get("mode") || "layout";
+    if(!window.__last) return {error:"还没有推演结果"};
+    const b = window.__last.board[m];
+    if(b && b.svg) return b;
+    // 走线图跟「改版落在哪」那张是同一份，静态包里只存一份
+    if(m === "tracks" && window.__last.tracks && window.__last.tracks.board)
+      return {svg: window.__last.tracks.board, mode:"tracks"};
+    return b || {error:"没有这张图"};
+  }
+  if(p.endsWith("/api/ping")) return {ok:true};
+  return {error:"静态演示版不支持这个接口"};
+}
+
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>
+  ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+
+async function loadProjects(){
+  try{
+    const d = await api("/api/projects");
+    const sel = $("#proj");
+    if(!d.projects || !d.projects.length){
+      sel.innerHTML = '<option value="">没找到 LCEDA 工程目录（可手工粘贴路径）</option>';
+      return;
+    }
+    sel.innerHTML = d.projects.map(p =>
+      `<option value="${esc(p.path)}" ${p.valid?"":"data-x=1"}>${esc(p.name)}${p.valid?"":"（无 .eprj3）"}</option>`
+    ).join("");
+    const first = d.projects.find(p=>p.valid);
+    if(first){ sel.value = first.path; loadCatalog(first.path); }
+    // ?case=xxx 直接落到某个预演用例（静态演示分享链接用）
+    const want = new URLSearchParams(location.search).get("case");
+    if(want && window.REFIT_STATIC){
+      const hit = (window.REFIT_STATIC.runs||[]).find(x=>x.id===want);
+      if(hit){
+        sel.value = hit.project;
+        await loadCatalog(hit.project);
+        $("#text").value = hit.text;
+        run();
+      }
+    }
+  }catch(e){
+    $("#proj").innerHTML = '<option value="">读取失败</option>';
+  }
+}
+
+async function loadCatalog(path){
+  const box = $("#plist");
+  cat = null; picked = null;
+  if(!path){ box.innerHTML = '<div class="pempty">先选一个工程</div>'; $("#pcount").textContent="—"; return; }
+  box.innerHTML = '<div class="pempty">读取器件清单…</div>';
+  try{
+    const d = await api("/api/catalog?project="+encodeURIComponent(path));
+    if(d.error){ box.innerHTML = `<div class="pempty">${esc(d.error)}</div>`; return; }
+    cat = d;
+    $("#pcount").textContent = `${d.total} 个`
+      + (d.mcuCandidates.length?` · 主控 ${d.mcuCandidates.join(" / ")}`:"");
+    const mcu = d.components.find(r=>r.pins>=16);
+    if(mcu){
+      const alt0 = (mcu.swappable||[])[0] || "";
+      $("#text").placeholder = alt0
+        ? `把 ${mcu.designator} 换成 ${alt0}`
+        : `把 ${mcu.designator} 换成 型号`;
+    }
+    renderParts(); syncChips();
+  }catch(e){
+    box.innerHTML = `<div class="pempty">清单读不到：${esc(e.message)}</div>`;
+  }
+}
+
+function renderParts(){
+  if(!cat) return;
+  const q = ($("#q").value||"").trim().toUpperCase();
+  let rows = cat.components;
+  if(q) rows = rows.filter(r =>
+    (r.designator||"").toUpperCase().includes(q) ||
+    (r.part||"").toUpperCase().includes(q) ||
+    (r.footprint||"").toUpperCase().includes(q));
+  const box = $("#plist");
+  if(!rows.length){ box.innerHTML = '<div class="pempty">没有匹配的器件</div>';
+    $("#pcount").textContent = `0 / ${cat.total}`; return; }
+  $("#pcount").textContent = q ? `${rows.length} / ${cat.total}`
+    : `${cat.total} 个` + (cat.mcuCandidates.length?` · 主控 ${cat.mcuCandidates.join(" / ")}`:"");
+  let html = "", lastCat = null;
+  rows.forEach(r=>{
+    if(!q && r.category !== lastCat){
+      html += `<div class="pcat">${esc(r.category)}</div>`; lastCat = r.category;
+    }
+    const mcu = r.pins >= 16;
+    const on = picked === r.designator;
+    const tip = `封装 ${r.footprint}｜${r.pins} 脚｜${r.nets} 个网络｜${r.lcsc||"无编号"}`
+      + (r.swapCount ? `｜库内可换 ${r.swapCount} 个` : "");
+    html += `<div class="pitem ${mcu?"mcu":""} ${on?"on":""}" data-d="${esc(r.designator)}" title="${esc(tip)}">
+      <span class="dot"></span>
+      <span class="d">${esc(r.designator)}</span>
+      <span class="m">${esc(r.part||"(未填型号)")}${mcu?"":`<i>${esc(r.footprint)}</i>`}</span>
+      <span class="pc">${r.pins}脚</span></div>`;
+    if(on && r.swappable.length){
+      html += `<div class="pick"><div class="t">点一下填进输入框（库内同封装；能否换由推演判定）</div>
+        <div class="chips">` + r.swappable.map(n=>
+          `<span class="chip" data-d="${esc(r.designator)}" data-n="${esc(n)}">${esc(n)}</span>`
+        ).join("") + `</div></div>`;
+    }
+  });
+  box.innerHTML = html;
+  box.querySelectorAll(".pitem").forEach(el=>{ el.onclick = ()=>pick(el.dataset.d); });
+  box.querySelectorAll(".pick .chip").forEach(el=>{
+    el.onclick = ev=>{ ev.stopPropagation(); fill(`把 ${el.dataset.d} 换成 ${el.dataset.n}`); };
+  });
+}
+
+function pick(des){
+  picked = (picked === des) ? null : des;
+  renderParts();
+  if(picked) fill(`把 ${picked} 换成 `);
+}
+
+function fill(t){
+  const ta = $("#text");
+  ta.value = t; ta.focus();
+  ta.selectionStart = ta.selectionEnd = ta.value.length;
+}
+
+function syncChips(){
+  if(!cat) return;
+  const c = document.querySelector('.chip[data-t]');
+  const mcu = cat.components.find(r=>r.pins>=16);
+  if(!c || !mcu) return;
+  const alt = (mcu.swappable||[])[0] || "";
+  c.dataset.t = alt ? `把 ${mcu.designator} 换成 ${alt}` : `把 ${mcu.designator} 换成 `;
+  c.textContent = alt ? `换 ${mcu.designator} → ${alt}` : `换 ${mcu.designator}`;
+}
+
+function render(d){
+  const v = d.verdict || "ERROR";
+  const steps = (d.steps||[]).map((s,i)=>`
+    <tr>
+      <td class="n">${i+1}</td>
+      <td class="k">${esc(s.title)}<span class="mode">${s.mode==="manual"?"人工":"自动"}</span></td>
+      <td class="st ${esc(s.status)}">${esc(s.status)}</td>
+      <td class="detail">${esc(s.detail)}</td>
+    </tr>`).join("");
+
+  const eco = (d.eco||[]).map(e=>{
+    const f = Array.isArray(e.from)?e.from.join(", "):e.from;
+    const t = Array.isArray(e.to)?e.to.join(", "):e.to;
+    return `<tr><td class="detail">${esc(e.net)}</td><td class="detail">${esc(e.action)}</td>
+            <td class="detail">${esc(f)}</td><td class="detail">${esc(t)}</td></tr>`;
+  }).join("");
+
+  const man = (d.manual||[]).map((m,i)=>`
+    <div class="man"><div class="no">${i+1}</div>
+      <div><b>${esc(m.title)}</b><p>${esc(m.detail)}</p></div></div>`).join("");
+
+  const why = (d.why||[]).map(x=>`<li>${esc(x)}</li>`).join("");
+
+  const tgt = d.target && d.target.name ? `
+    <div class="kv">目标型号　${esc(d.target.name)}　${esc(d.target.footprint||"")}
+    ${d.target.lcsc?("　"+esc(d.target.lcsc)):""}　${(d.target.pins||[]).length} 脚</div>` : "";
+
+  const conn = d.connectivity && d.connectivity.nets != null ? `
+    <div class="kv">铜连通　${d.connectivity.nets} 个网络 / 断 ${d.connectivity.broken||0}</div>` : "";
+
+  const src = d.source && d.source.name ? `
+    <div class="kv">源型号　${esc(d.source.name)}　${esc(d.source.footprint||"")}
+    ${d.source.lcsc?("　"+esc(d.source.lcsc)):""}</div>` : "";
+
+  const html = `
+    <div class="verdict" style="border-left:4px solid ${VC[v]||"#999"}">
+      <div class="vbadge" style="color:${VC[v]||"#999"}">${esc(v)}</div>
+      <div>
+        <div class="vtext">${esc(d.verdictText||"")}</div>
+        ${why?`<ul class="vwhy">${why}</ul>`:""}
+        ${src}${tgt}${conn}
+      </div>
+    </div>
+
+    <div id="viz"></div>
+
+    <div class="card" style="margin-top:14px">
+      <h2>推演过程（${(d.steps||[]).length} 步）</h2>
+      <table><thead><tr><th></th><th>阶段</th><th>结论</th><th>说明</th></tr></thead>
+      <tbody>${steps}</tbody></table>
+    </div>
+
+    ${eco?`<div class="card" style="margin-top:14px">
+      <h2>重映射计划（${(d.eco||[]).length} 个网络）</h2>
+      <table><thead><tr><th>网络</th><th>动作</th><th>源引脚</th><th>目标引脚</th></tr></thead>
+      <tbody>${eco}</tbody></table>
+    </div>`:""}
+
+    ${man?`<div class="card" style="margin-top:14px">
+      <h2>需要你动手（${(d.manual||[]).length} 步）</h2>
+      ${man}
+    </div>`:""}
+
+    <div class="card" style="margin-top:14px;display:none" id="rawcard">
+      <h2>原始 JSON</h2><pre id="raw"></pre>
+    </div>
+  `;
+  $("#out").innerHTML = html;
+  $("#meta").textContent = `${d.elapsed||"?"}s · ${(d.steps||[]).length} 步 · ${v}`;
+  last = d;
+  $("#raw").textContent = JSON.stringify(d,null,1);
+  loadViz(d);
+}
+
+async function loadViz(d){
+  const root = $("#viz");
+  if(!root) return;
+  root.innerHTML = '<div class="card" style="margin-top:14px"><div class="vload">正在画图…</div></div>';
+
+  const mcu = d.mcu || "";
+  const tgt = (d.target && d.target.name) || "";
+  const pinRows = d.mcuPins || [];
+  const des0 = mcu || ((d.intent||{}).designator || "");
+  const label0 = (mcu && tgt) ? `${mcu} → ${tgt}` : des0;
+  let html = "";
+
+  // ---- 第一张：走线 + 换版脚。工程师第一眼要知道「改在板的哪儿、动哪几根线」
+  if(mcu){
+    try{
+      const t = await api("/api/tracks",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({project:d.project, des:mcu, rows:pinRows, label:label0})});
+      if(t && !t.error && !t.nopcb){
+        const chg = t.changed || [];
+        html += `<div class="card" style="margin-top:14px">
+          <h2>改版落在哪 <span class="sub">${esc(mcu)} · ${t.tracks||0} 段真实走线 · ${chg.length} 个脚要动</span></h2>
+          ${t.zoom ? `<div class="boardwrap">${t.zoom}</div>
+            <div class="vnote" style="margin-top:7px">↑ ${esc(mcu)} 周边放大。橙色圆圈 = 要改的脚，
+              引线接到左边标签，第二行是「改前网络 → 改后网络」，写「悬空」表示这个脚不再接东西。</div>` : ""}
+          ${t.board ? `<div class="boardwrap" style="margin-top:10px">${t.board}</div>
+            <div class="vnote" style="margin-top:7px">↑ 整板。橙色框是 ${esc(mcu)}，橙色粗线是这个脚在板上现有的走线。</div>` : ""}
+          ${(t.notes||[]).map(n=>`<div class="vnote">· ${esc(n)}</div>`).join("")}
+        </div>`;
+      } else if(t && t.nopcb){
+        html += `<div class="card" style="margin-top:14px"><h2>改版落在哪</h2>
+          <div class="vnote">${esc(t.nopcb)}　这个工程只有原理图、没有 PCB，画不出板级位置，只能按下面的表格核对。</div></div>`;
+      }
+    }catch(e){ /* 图是辅助，画不出不影响判定 */ }
+  }
+
+  if(pinRows.length && mcu){
+    try{
+      const p = await api("/api/pins",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({rows:pinRows,des:mcu,from:(d.source&&d.source.name)||"",to:tgt})});
+      if(p.before){
+        const ch = p.changed || [];
+        const rows = ch.map(c=>`<tr>
+            <td class="detail">${esc(c.n)}</td>
+            <td class="detail">${esc(c.name||"")}</td>
+            <td class="detail">${esc(c.before||"—")}</td>
+            <td class="detail" style="color:var(--refuse);font-weight:600">${c.after?esc(c.after):"（悬空）"}</td>
+          </tr>`).join("");
+        html += `<div class="card" style="margin-top:14px">
+          <h2>换版前后对比 · 引脚级 <span class="sub">${esc(mcu)} 共 ${pinRows.length} 脚，${ch.length} 脚有变化</span></h2>
+          <div class="vizgrid">
+            <div class="vizbox">${p.before}</div>
+            <div class="vizbox">${p.after}</div>
+          </div>
+          ${ch.length ? `<table style="margin-top:10px"><thead><tr><th>脚号</th><th>脚名</th>
+              <th>改前网络</th><th>改后网络</th></tr></thead><tbody>${rows}</tbody></table>`
+            : `<div class="vnote">${pinRows.length} 个脚的网络一个都没变 —— 这是同名同脚位的直接替换。</div>`}
+          <div class="vnote">红色 = 这个脚换版后接到了别的网络，或不再接任何东西。
+            其余脚两栏逐行对齐，未标红即未变。</div>
+        </div>`;
+      }
+    }catch(e){ /* 图是辅助，画不出不影响判定 */ }
+  }
+
+  const base = `/api/board?project=${encodeURIComponent(d.project||"")}`
+    + `&des=${encodeURIComponent(des0)}&label=${encodeURIComponent(label0)}&mode=`;
+  try{
+    const b = await api(base+"layout");
+    if(b.nopcb){
+      if(!html) html += `<div class="card" style="margin-top:14px"><h2>板子</h2>
+        <div class="vnote">${esc(b.nopcb)}　这个工程没有 PCB，画不出板级视图，只能按表格核对。</div></div>`;
+    }else if(b.error){
+      html += `<div class="card err" style="margin-top:14px"><h2>板子</h2>
+        <div class="vnote">${esc(b.error)}</div></div>`;
+    }else{
+      html += `<div class="card" style="margin-top:14px">
+        <h2>板子全貌 <span class="sub">${b.board.mmW} × ${b.board.mmH} mm · ${b.layers} 层 · ${b.components} 器件</span></h2>
+        <div class="tabs" id="vtabs">
+          <span class="tab on" data-mode="layout">布局</span>
+          <span class="tab" data-mode="tracks">走线</span>
+          ${des0?`<span class="tab" data-mode="part">${esc(des0)} 放大</span>`:""}
+        </div>
+        <div class="boardwrap" id="bsvg">${b.svg}</div>
+        <div class="vnote">由 ${esc(b.pcb)} 的真实坐标绘制：器件框 = 该器件焊盘的外接框，
+          橙色虚线框与标签就是被换的那颗。这里只标位置，不带换版标注（标注在上面那张）。
+          不是 3D 渲染，不含丝印、铜皮填充与阻焊；比例即实际尺寸。</div>
+      </div>`;
+    }
+  }catch(e){}
+
+  root.innerHTML = html || '<div class="card" style="margin-top:14px"><div class="vnote">这次没有可画的图。</div></div>';
+
+  const tabs = $("#vtabs");
+  if(tabs){
+    tabs.querySelectorAll(".tab").forEach(t=>{
+      t.onclick = async ()=>{
+        tabs.querySelectorAll(".tab").forEach(x=>x.classList.remove("on"));
+        t.classList.add("on");
+        const zone = $("#bsvg");
+        zone.innerHTML = '<div class="vload">绘制中…</div>';
+        try{
+          const bb = await api(base + t.dataset.mode);
+          zone.innerHTML = bb.svg
+            || `<div class="vload">${esc(bb.error || bb.nopcb || "画不出来")}</div>`;
+        }catch(err){
+          zone.innerHTML = `<div class="vload">${esc(err.message)}</div>`;
+        }
+      };
+    });
+  }
+}
+
+async function run(){
+  const project = $("#proj").value;
+  const text = $("#text").value.trim();
+  if(!project){ return; }
+  if(!text){ $("#text").focus(); return; }
+  const btn = $("#run");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span>推演中…';
+  try{
+    const d = await api("/api/run",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({project,text})});
+    if(d.error){
+      $("#out").innerHTML = `<div class="card err"><b>没跑成</b><div style="margin-top:6px">${esc(d.error)}</div></div>`;
+      $("#meta").textContent = "出错";
+    } else render(d);
+  }catch(e){
+    $("#out").innerHTML = `<div class="card err">连不上本地服务：${esc(e.message)}</div>`;
+  }finally{
+    btn.disabled = false;
+    btn.textContent = "开始推演";
+  }
+}
+
+$("#run").onclick = run;
+$("#proj").addEventListener("change", e=>{ loadCatalog(e.target.value); });
+$("#q").addEventListener("input", renderParts);
+$("#fold").onclick = ()=>{
+  const box = $("#plist");
+  const folded = box.classList.toggle("fold");
+  $("#q").style.display = folded ? "none" : "";
+  $("#pnote").style.display = folded ? "none" : "";
+  $("#fold").textContent = folded ? "展开" : "收起";
+};
+$("#text").addEventListener("keydown", e=>{ if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); run(); }});
+document.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{ $("#text").value=c.dataset.t; $("#text").focus();});
+$("#expert").onclick = ()=>{
+  const c = $("#rawcard"); if(!c) return;
+  const hidden = c.style.display === "none";
+  c.style.display = hidden ? "block" : "none";
+  $("#expert").textContent = hidden ? "收起源始 JSON" : "展开原始 JSON";
+};
+
+loadProjects();
+</script>
+</body>
+</html>
