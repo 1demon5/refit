@@ -1,0 +1,68 @@
+{
+ "label": "合成六层样本（非真实板）",
+ "project": "samples\\synthetic-6layer",
+ "source": {
+  "kind": "epcb2",
+  "path": "samples\\synthetic-6layer\\pcb\\PCB1.epcb2",
+  "sizeKB": 4908.1,
+  "board": "PCB1"
+ },
+ "layers": {
+  "count": 6,
+  "names": [
+   "Top",
+   "Bottom",
+   "Inner1",
+   "Inner2",
+   "Inner3",
+   "Inner4"
+  ],
+  "ids": [
+   1,
+   2,
+   15,
+   16,
+   17,
+   18
+  ],
+  "poursByLayer": {
+   "1": [
+    "GND"
+   ],
+   "2": [
+    "GND"
+   ],
+   "15": [
+    "GND"
+   ],
+   "16": [
+    "GND"
+   ],
+   "17": [
+    "GND"
+   ],
+   "18": [
+    "5V"
+   ]
+  }
+ },
+ "counts": {
+  "components": 295,
+  "pads": 717,
+  "nets": 74,
+  "vias": 380,
+  "pours": 6,
+  "trackSegments": 2475
+ },
+ "connectivity": {
+  "ok": true,
+  "netsChecked": 74,
+  "broken": [],
+  "undecided": [],
+  "note": "74 个网络全部连通"
+ },
+ "board": {
+  "ok": true,
+  "note": "J2 距右边 2.79 mm，插口已到板边 → 插头可进（无需开孔）"
+ }
+}

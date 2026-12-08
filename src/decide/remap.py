@@ -34,7 +34,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from src.decide.pinmap import canon  # noqa: E402
+from src.decide.pinmap import canon, func_role  # noqa: E402
 from src.health.inspect import infer_rails, is_gnd  # noqa: E402
 
 VDD_FAMILY = ("VDD", "VDDA", "VDDIO", "IOVDD")
@@ -81,6 +81,13 @@ def make_plan(graph: dict, mcu: str, target_pins: list[dict], *,
         tgt_sig.setdefault(m, p["n"])
         tgt_name[p["n"]] = p["name"]
 
+    # 目标脚 → 功能角色（晶振/复位/调试口这些「名字各异、用途固定」的脚）
+    tgt_by_func: dict[str, list[str]] = {}
+    for p in sorted(target_pins, key=lambda x: int(x["n"]) if str(x["n"]).isdigit() else 999):
+        r = func_role(p["name"])
+        if r:
+            tgt_by_func.setdefault(r, []).append(p["n"])
+
     # 源器件：每个网络的引脚
     mcu_pins = [p for p in graph["pins"].values() if p["designator"] == mcu]
     nets: dict[str, list[dict]] = {}
@@ -111,19 +118,26 @@ def make_plan(graph: dict, mcu: str, target_pins: list[dict], *,
             for p in pins:
                 m, _ = canon(p["pinName"])
                 tn = tgt_sig.get(m)
+                by_func = False
+                if tn is None:
+                    # 名字对不上，退一步按功能角色对（晶振/复位/调试口）。
+                    # 目标同功能脚**必须唯一**，否则不猜——宁可拒绝。
+                    fr = func_role(p["pinName"])
+                    cand = tgt_by_func.get(fr or "", [])
+                    if len(cand) == 1:
+                        tn, by_func = cand[0], True
                 if tn is None:
                     conflicts.append({"net": net, "pin": p["pinNumber"],
                                       "signal": m, "reason": f"目标无同信号脚（源 {p['pinName']}）"})
                     continue
                 plan.setdefault(net, []).append({"number": tn, "name": tgt_name[tn], "net": net})
-                if tn != p["pinNumber"]:
-                    eco.append({"net": net, "action": "move",
-                                "from": f"{p['pinNumber']}({p['pinName']})",
-                                "to": f"{tn}({tgt_name[tn]})", "note": "同信号不同脚号"})
-                else:
-                    eco.append({"net": net, "action": "keep",
-                                "from": f"{p['pinNumber']}({p['pinName']})",
-                                "to": f"{tn}({tgt_name[tn]})", "note": "同信号同脚号"})
+                note = ("按功能角色匹配（非同名），需人工确认外围取值" if by_func
+                        else ("同信号不同脚号" if tn != p["pinNumber"] else "同信号同脚号"))
+                eco.append({"net": net,
+                            "action": "func_match" if by_func else
+                                      ("move" if tn != p["pinNumber"] else "keep"),
+                            "from": f"{p['pinNumber']}({p['pinName']})",
+                            "to": f"{tn}({tgt_name[tn]})", "note": note})
 
     # 掉队的源电源脚：目标在那些脚上是 GPIO，连接必须撤掉
     dropped = []

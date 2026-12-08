@@ -1,0 +1,155 @@
+"""改版推演的本地交互界面（只读）。
+
+    python -m src.web            # 起在 127.0.0.1:8899，浏览器打开
+    python -m src.web --port 9000 --host 127.0.0.1
+
+设计约束（与项目纪律一致）：
+1. **只读**：这个服务不会往你的工程里写任何字节，所有推演都在内存里做；
+   落地动作由 RUN 里那 5 步人工清单承担。
+2. **只绑本机**：默认 127.0.0.1，不对外暴露。
+3. **零依赖**：只用标准库 http.server，不需要装 flask/uvicorn。
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import threading
+import time
+import traceback
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from src.agent import pipeline  # noqa: E402
+from src.agent.report import to_dict  # noqa: E402
+
+HERE = Path(__file__).resolve().parent
+INDEX = HERE / "index.html"
+
+
+def list_projects() -> list[dict]:
+    """列出可选的工程：本机 LCEDA 工程 + 仓库里的多层样本。
+
+    样本单独分组，因为它们是**验证用**的第三方/合成板，不是用户自己的工程。
+    """
+    out: list[dict] = []
+    try:
+        from src import config
+        base = config.projects_dir()
+    except Exception:  # noqa: BLE001
+        base = None
+    if base and Path(base).exists():
+        for p in sorted(Path(base).iterdir()):
+            if p.is_dir() and any(p.glob("*.eprj3")):
+                out.append({"name": p.name, "path": str(p), "valid": True, "kind": "local"})
+
+    samples = ROOT / "samples"
+    if samples.exists():
+        for p in sorted(samples.rglob("*.eprj3")):
+            d = p.parent
+            if len(d.relative_to(samples).parts) > 3:
+                continue
+            label = "四层样本" if "4layer" in str(d).lower() and "synthetic" not in str(d).lower() \
+                else ("六层样本（合成）" if "6layer" in str(d).lower() else d.name)
+            out.append({"name": f"[{label}] {d.name}", "path": str(d),
+                        "valid": True, "kind": "sample"})
+    # 样本排前面（它们是拿来看效果的），本机工程按名字排后面
+    out.sort(key=lambda x: (0 if x.get("kind") == "sample" else 1, x["name"]))
+    return out
+
+
+def run_one(text: str, project: str, **kw) -> dict:
+    t0 = time.time()
+    run = pipeline.run(text, project, **kw)
+    d = to_dict(run)
+    d["elapsed"] = round(time.time() - t0, 2)
+    return d
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "refit/1.0"
+
+    def log_message(self, fmt, *args):  # 静音访问日志，只在出错时说话
+        pass
+
+    def _send(self, code: int, body: bytes, ctype: str):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def _json(self, obj, code: int = 200):
+        self._send(code, json.dumps(obj, ensure_ascii=False).encode("utf-8"),
+                   "application/json; charset=utf-8")
+
+    def do_GET(self):
+        if self.path in ("/", "/index.html"):
+            if not INDEX.exists():
+                return self._send(500, b"index.html missing", "text/plain")
+            return self._send(200, INDEX.read_bytes(), "text/html; charset=utf-8")
+        if self.path.startswith("/api/projects"):
+            return self._json({"projects": list_projects()})
+        if self.path.startswith("/api/ping"):
+            return self._json({"ok": True, "t": time.time()})
+        return self._send(404, b"not found", "text/plain")
+
+    def do_POST(self):
+        if not self.path.startswith("/api/run"):
+            return self._send(404, b"not found", "text/plain")
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(n) or b"{}")
+        except Exception:  # noqa: BLE001
+            return self._json({"error": "请求体不是合法 JSON"}, 400)
+
+        text = (body.get("text") or "").strip()
+        project = (body.get("project") or "").strip()
+        if not text:
+            return self._json({"error": "说一句要改什么，例如「把 U1 换成 GD32E230C8T6」"}, 400)
+        if not project:
+            return self._json({"error": "先选一个工程"}, 400)
+        if not Path(project).exists():
+            return self._json({"error": f"工程目录不存在：{project}"}, 400)
+
+        try:
+            return self._json(run_one(text, project))
+        except Exception as e:  # noqa: BLE001
+            traceback.print_exc()
+            return self._json({"error": f"{type(e).__name__}: {e}"}, 500)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="改版推演本地界面（只读，不写工程）")
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=8899)
+    ap.add_argument("--open", action="store_true", help="起服务后自动开浏览器")
+    a = ap.parse_args(argv)
+
+    srv = ThreadingHTTPServer((a.host, a.port), Handler)
+    url = f"http://{a.host}:{a.port}/"
+    print(f"改版推演界面：{url}")
+    print("只读模式：不会改写任何工程文件。Ctrl+C 退出。")
+    if a.open:
+        threading.Timer(0.6, lambda: webbrowser.open(url)).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        print("\n已退出。")
+    finally:
+        srv.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

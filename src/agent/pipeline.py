@@ -331,6 +331,9 @@ class Run:
                   f" / 新增 {len(new)} / 消失 {len(gone)}")
 
         # 12. 判定
+        # 按功能角色匹配的引脚（晶振/复位这类「名字不同、用途相同」）必须让人看一眼，
+        # 因为脚的用途对了不代表外围取值还对（晶振负载电容、复位 RC）。
+        funcs = [e for e in (planres.get("eco") or []) if e.get("action") == "func_match"]
         blockers = []
         if not dif["ok"]:
             blockers.append(f"越界检查失败：{len(dif['changed'])} 个网络被波及")
@@ -339,7 +342,7 @@ class Run:
         if blockers:
             self.verdict = "REFUSE"
             self.verdict_why = blockers
-        elif new or dang:
+        elif new or dang or funcs:
             self.verdict = "HOLD"
             if new:
                 self.verdict_why.append(f"新增隐患 {len(new)} 条，多为换料后外围需重算")
@@ -347,6 +350,11 @@ class Run:
                 self.verdict_why.append(
                     f"{len(dang)} 个网络改完后只剩 1 个成员："
                     + "、".join(d["net"] for d in dang[:4]))
+            if funcs:
+                self.verdict_why.append(
+                    f"{len(funcs)} 个引脚按**功能角色**匹配（两边名字不同）："
+                    + "、".join(f"{e['from']}→{e['to']}" for e in funcs[:3])
+                    + "　须人工确认外围取值（晶振负载电容 / 复位电路）")
         elif not tgt.get("verified", True):
             self.verdict = "HOLD"
             self.verdict_why.append(

@@ -206,5 +206,131 @@ class TestPipeline(unittest.TestCase):
         self.assertEqual(r.verdict, "GO")
 
 
+class TestFuncRole(unittest.TestCase):
+    """晶振/复位这类「名字各异、用途固定」的脚，要能按功能对上。"""
+
+    def test_osc_aliases(self):
+        from src.decide.pinmap import func_role
+        self.assertEqual(func_role("OSC_IN/PD0"), "OSC_IN")
+        self.assertEqual(func_role("OSCIN"), "OSC_IN")
+        self.assertEqual(func_role("PF0-OSCIN"), "OSC_IN")
+        self.assertEqual(func_role("PF1-OSCOUT"), "OSC_OUT")
+
+    def test_osc32_is_not_main_osc(self):
+        from src.decide.pinmap import func_role
+        # GD32E230 同时有 PC14-OSC32IN 和 PF0-OSCIN；混为一谈会让「同功能脚有两根」而误拒
+        self.assertEqual(func_role("PC14-OSC32IN"), "OSC32_IN")
+        self.assertEqual(func_role("PC15-OSC32OUT"), "OSC32_OUT")
+
+    def test_plain_gpio_has_no_role(self):
+        from src.decide.pinmap import func_role
+        self.assertIsNone(func_role("PA1"))
+        self.assertIsNone(func_role("VDD"))
+
+
+class TestFuncMatchPlan(unittest.TestCase):
+    def _plan(self, graph, target):
+        from src.decide.remap import make_plan
+        return make_plan(graph, "U1", target)
+
+    def test_func_match_when_name_differs(self):
+        g = {"components": {"U1": {"designator": "U1"}},
+             "pins": {
+                 "U1.5": {"designator": "U1", "pinNumber": "5", "pinName": "OSC_IN/PD0", "net": "OSC_IN"},
+                 "U1.6": {"designator": "U1", "pinNumber": "6", "pinName": "OSC_OUT/PD1", "net": "OSC_OUT"},
+             }, "nets": {"OSC_IN": [], "OSC_OUT": []}}
+        tgt = [{"n": "5", "name": "PF0-OSCIN"}, {"n": "6", "name": "PF1-OSCOUT"}]
+        res = self._plan(g, tgt)
+        self.assertFalse(res["conflicts"], res["conflicts"])
+        acts = {e["net"]: e["action"] for e in res["eco"]}
+        self.assertEqual(acts["OSC_IN"], "func_match")
+        self.assertEqual(acts["OSC_OUT"], "func_match")
+
+    def test_ambiguous_func_refuses(self):
+        # 目标有两根 OSC_IN（主晶振 + 32k 之外再来一根同名）→ 不猜，直接冲突
+        g = {"components": {"U1": {"designator": "U1"}},
+             "pins": {
+                 "U1.5": {"designator": "U1", "pinNumber": "5", "pinName": "OSC_IN/PD0", "net": "OSC_IN"},
+             }, "nets": {"OSC_IN": []}}
+        tgt = [{"n": "5", "name": "PF0-OSCIN"}, {"n": "9", "name": "PB0-OSCIN"}]
+        res = self._plan(g, tgt)
+        self.assertTrue(res["conflicts"])
+        self.assertEqual(res["conflicts"][0]["net"], "OSC_IN")
+
+
+class TestConnectivityLayers(unittest.TestCase):
+    """分层连通性：铜皮、过孔、线宽、坐标系。"""
+
+    def test_in_pour_rect_and_circle(self):
+        from src.verify.connectivity import in_pour
+        self.assertTrue(in_pour([["R", 0, 0, 100, 50, 0, 0]], 50, 25))
+        self.assertFalse(in_pour([["R", 0, 0, 100, 50, 0, 0]], 150, 25))
+        self.assertTrue(in_pour([["C", 0, 0, 10, 0]], 3, 4))
+
+    def test_in_pour_unknown_shape_is_none(self):
+        # 没见过的形状参数 → 不猜，返回 None，调用方据此标「判不了」
+        from src.verify.connectivity import in_pour
+        self.assertIsNone(in_pour([["WEIRD", 1, 2, 3]], 0, 0))
+        self.assertIsNone(in_pour([], 0, 0))
+
+    def test_seg_dist(self):
+        from src.verify.connectivity import _seg_dist
+        self.assertAlmostEqual(_seg_dist(5, 5, 0, 0, 10, 0), 5.0)
+        self.assertAlmostEqual(_seg_dist(-3, 4, 0, 0, 10, 0), 5.0)
+
+    def test_two_layer_boards_unchanged(self):
+        from src.verify import connectivity
+        r = connectivity.analyse(CASE_E / "REFITCaseE.eprj3")
+        self.assertEqual(r["nets_checked"], 7)
+        self.assertEqual(r["nets_broken"], 0)
+
+
+FOUR_LAYER = ROOT / "samples" / "official-4layer" / "board" / "rev3-4layer"
+
+
+@unittest.skipUnless(FOUR_LAYER.exists(),
+                     "四层样本未下载：跑 tools/fetch-4layer-sample.sh")
+class TestFourLayer(unittest.TestCase):
+    """官方四层参考板（294 器件 / 74 网络 / GND+5V 内层铜皮）。"""
+
+    def test_layer_count(self):
+        from src.ingest.epcb import project_boards
+        b = project_boards(FOUR_LAYER)[0]
+        self.assertEqual(b["copperLayers"], [1, 2, 15, 16])
+        self.assertEqual(b["layerCount"], 4)
+
+    def test_all_nets_connected(self):
+        from src.verify import connectivity
+        r = connectivity.analyse(FOUR_LAYER)
+        self.assertEqual(r["nets_checked"], 74)
+        self.assertEqual(r["nets_broken"], 0, r["broken"])
+
+    def test_crystal_pins_match_by_function(self):
+        r = pipeline.run("把 U1 换成 GD32E230C8T6", str(FOUR_LAYER))
+        # 晶振脚靠功能角色对上，但这属于「要人看一眼」的变化
+        self.assertEqual(r.verdict, "HOLD")
+        self.assertTrue(any("功能角色" in w for w in r.verdict_why))
+
+
+SIX_LAYER = ROOT / "samples" / "synthetic-6layer"
+
+
+@unittest.skipUnless(SIX_LAYER.exists(),
+                     "合成六层样本未生成：python tools/make-6layer-variant.py")
+class TestSixLayerSynthetic(unittest.TestCase):
+    """合成六层样本：只证明「层数不写死」，不代表真实六层板能力。"""
+
+    def test_six_copper_layers(self):
+        from src.ingest.epcb import project_boards
+        b = project_boards(SIX_LAYER)[0]
+        self.assertEqual(b["layerCount"], 6)
+        self.assertEqual(b["copperLayers"], [1, 2, 15, 16, 17, 18])
+
+    def test_connectivity_still_ok(self):
+        from src.verify import connectivity
+        r = connectivity.analyse(SIX_LAYER)
+        self.assertEqual(r["nets_broken"], 0, r["broken"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,58 @@
+{
+ "label": "官方四层参考板（AI 生成）",
+ "project": "samples\\official-4layer\\board\\rev3-4layer",
+ "source": {
+  "kind": "epcb2",
+  "path": "samples\\official-4layer\\board\\rev3-4layer\\pcb\\PCB1.epcb2",
+  "sizeKB": 4879.1,
+  "board": "PCB1"
+ },
+ "layers": {
+  "count": 4,
+  "names": [
+   "Top",
+   "Bottom",
+   "Inner1",
+   "Inner2"
+  ],
+  "ids": [
+   1,
+   2,
+   15,
+   16
+  ],
+  "poursByLayer": {
+   "1": [
+    "GND"
+   ],
+   "2": [
+    "GND"
+   ],
+   "15": [
+    "GND"
+   ],
+   "16": [
+    "5V"
+   ]
+  }
+ },
+ "counts": {
+  "components": 295,
+  "pads": 717,
+  "nets": 74,
+  "vias": 380,
+  "pours": 4,
+  "trackSegments": 2475
+ },
+ "connectivity": {
+  "ok": true,
+  "netsChecked": 74,
+  "broken": [],
+  "undecided": [],
+  "note": "74 个网络全部连通"
+ },
+ "board": {
+  "ok": true,
+  "note": "J2 距右边 2.79 mm，插口已到板边 → 插头可进（无需开孔）"
+ }
+}

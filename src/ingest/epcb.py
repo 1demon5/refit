@@ -39,6 +39,16 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 
+# 铜层 id 约定（实测 LCEDA Pro 4.1.x）
+#   1 = Top，2 = Bottom，15..46 = Inner1..Inner32
+#   `LAYER` 记录是固定模板（32 个内层永远都在），**数不出层数**；
+#   真实叠层只看 `LAYER_PHYS` 里出现了哪些 id。
+MULTI_LAYER = 12          # 通孔焊盘所在层（贯穿所有铜层）
+OUTLINE_LAYER = 11        # 板框所在的绘图层
+COPPER_LAYERS = {1, 2} | set(range(15, 47))
+LAYER_NAMES = {1: "Top", 2: "Bottom", **{i: f"Inner{i - 14}" for i in range(15, 47)}}
+
+
 
 def split_records(path: Path):
     """逐行产出 (doc_type, doc_uuid, type, head, body)。
@@ -149,6 +159,9 @@ def parse_board(path: Path) -> dict[str, Any]:
     # 它们的 PAD_NET 引用的是同一批焊盘 id，字典会互相覆盖（实测只剩 25/97）。
     net_names: set[str] = set()
     vias: list[dict] = []
+    pours: list[dict] = []
+    phys_layers: set[int] = set()
+    used_layers: set[int] = set()     # 走线/铜皮/焊盘真正落在哪些层上
     tracks = 0
     board: dict | None = None
     problems: list[dict] = []
@@ -165,6 +178,8 @@ def parse_board(path: Path) -> dict[str, Any]:
                 comp_attr.setdefault((duid, pid), {})[b.get("key")] = b.get("value")
                 pad_attrs.setdefault((duid, pid), {})[b.get("key")] = b.get("value")
         elif t == "PAD":
+            if isinstance(b.get("layerId"), int):
+                used_layers.add(b["layerId"])
             pads_by_doc[(duid, h.get("id"))] = {
                 "num": b.get("num") or "",
                 "netName": b.get("netName") or "",
@@ -174,6 +189,9 @@ def parse_board(path: Path) -> dict[str, Any]:
                 "angle": b.get("padAngle") or 0,
                 "w": (b.get("defaultPad") or {}).get("width"),
                 "h": (b.get("defaultPad") or {}).get("height"),
+                # 通孔焊盘（layerId=12 MULTI 或带孔）在所有铜层上都存在，贴片只在自己的层
+                "plated": bool(b.get("plated")),
+                "hole": (b.get("hole") or {}).get("width") or 0,
             }
         elif t == "PAD_NET":
             key = _as_list(h.get("id"))
@@ -185,14 +203,48 @@ def parse_board(path: Path) -> dict[str, Any]:
             if len(key) >= 2:
                 net_names.add(str(key[1]))
         elif t == "VIA":
+            # 盲埋孔：不同版本可能有 startLayer/endLayer 之类的字段，实测的四层板里没有
+            # （全是 NORMAL 通孔）。这里**只做有则取、无则留空**，绝不假设。
+            pair = None
+            for a, z in (("startLayer", "endLayer"), ("startLayerId", "endLayerId"),
+                         ("fromLayer", "toLayer"), ("layerFrom", "layerTo")):
+                if a in b and z in b:
+                    pair = (b.get(a), b.get(z))
+                    break
             vias.append({"net": b.get("netName") or "",
                          "x": b.get("centerX"), "y": b.get("centerY"),
-                         "drill": b.get("holeDiameter")})
+                         "drill": b.get("holeDiameter"),
+                         "diameter": b.get("viaDiameter"),
+                         "type": b.get("viaType") or "NORMAL",
+                         "layerRange": pair,
+                         # 通孔过孔把「除这些内层以外」的所有铜层短接起来
+                         "skipLayers": _as_list(b.get("unusedInnerLayers"))})
+        elif t == "POUR":
+            # 内层铜皮/覆铜：四层以上板的 GND/5V 平面就靠它连，不看它必误判断路
+            pours.append({"net": b.get("netName") or "",
+                          "layer": b.get("layerId"),
+                          "name": b.get("name") or "",
+                          "shapes": b.get("path") or [],
+                          "pourType": (b.get("pourType") or {}).get("pourType", "")})
+            if isinstance(b.get("layerId"), int):
+                used_layers.add(b["layerId"])
+        elif t == "LAYER_PHYS":
+            # 物理叠层表：铜层 id 只在这里出现（LAYER 表是固定模板，数不出层数）
+            key = _as_list(h.get("id"))
+            if len(key) >= 2 and isinstance(key[1], int):
+                phys_layers.add(key[1])
         elif t == "LINE":
             tracks += 1
+            if isinstance(b.get("layerId"), int):
+                used_layers.add(b["layerId"])
         elif t == "POLY" and doc == "PCB" and isinstance(b, dict):
-            # 板框是唯一带 polyType 标记的 POLY。path 首段 "R" + 4 个参数 = 矩形。
-            if b.get("polyType") == "BOARD_OUTLINE" and board is None:
+            # 板框有两种存法：
+            #   ① polyType = "BOARD_OUTLINE"（我们自己的工程）
+            #   ② 就是画在 OUTLINE 层（layerId=11）上的普通 POLY（官方四层参考板就是这样，
+            #      polyType 只是 "NORMAL"，path 为 ["R",0,0,3800,1950,0,130]）
+            # 只认 ① 的话，别人的板子一律「没有板框」。
+            if board is None and (b.get("polyType") == "BOARD_OUTLINE"
+                                  or b.get("layerId") == OUTLINE_LAYER):
                 board = _board_outline(b)
 
     # 器件位号
@@ -258,13 +310,19 @@ def parse_board(path: Path) -> dict[str, Any]:
         ax, ay = _abs_pad(comp, pad)
         pins[key_pin] = {"designator": des, "pinNumber": str(pin_num),
                          "pinName": pin_name, "net": net, "x": ax, "y": ay,
-                         "w": pad.get("w"), "h": pad.get("h")}
+                         "w": pad.get("w"), "h": pad.get("h"),
+                         "layer": pad.get("layer"),
+                         "through": (pad.get("layer") == MULTI_LAYER) or bool(pad.get("plated"))}
         if net:
             nets[net].append({"designator": des, "pinNumber": str(pin_num),
                               "pinName": pin_name})
 
     if unresolved_pads:
         problems.append({"kind": "pad_without_footprint_match", "count": unresolved_pads})
+
+    # 铜层 = 物理叠层里出现的 ∪ 实际被走线/铜皮/焊盘用到的
+    # （只走铜皮的内层不会进 LAYER_PHYS，官方四层板就是这样：Inner1/Inner2 只在 POUR 里出现）
+    copper_layers = sorted((phys_layers | used_layers) & COPPER_LAYERS)
 
     return {
         "source": {"kind": "epcb2", "path": str(path),
@@ -276,6 +334,8 @@ def parse_board(path: Path) -> dict[str, Any]:
             "netCount": len({n for (_c, _p, n) in pad_net if n}),
             "netDefCount": len(net_names),
             "viaCount": len(vias),
+            "pourCount": len(pours),
+            "layerCount": len(copper_layers),
             "trackSegments": tracks,
             "hasBoardOutline": board is not None,
         },
@@ -286,6 +346,10 @@ def parse_board(path: Path) -> dict[str, Any]:
         "pins": pins,
         "nets": dict(nets),
         "vias": vias,
+        "pours": pours,
+        # 铜层清单：只认物理叠层里真正存在的
+        "copperLayers": copper_layers,
+        "layerCount": len(copper_layers),
         "problems": problems,
     }
 

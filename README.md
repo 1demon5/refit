@@ -58,9 +58,12 @@ refit/
 │   ├── constraints/       约束账本（五类不可动项）
 │   ├── health/            电气裕量体检 + 改版前后隐患差分
 │   ├── eda/               CLI 桥接（写操作一律留给人工）
+│   ├── web/               本地只读界面（http.server，零依赖）
+│   ├── bench/             多层板基准（层数 / 过孔 / 铜皮 / 连通性）
 │   └── demo.py            48 判项离线自检（离线读 evidence/，验判据本身）
 ├── tests/                 单测（标准库 unittest，不依赖 EDA 客户端）
 ├── fixtures/              可跑通的 .eprj3 工程（REFITCaseE 含真实 PCB）
+├── samples/               多层样本（四层官方的 + 六层合成的，gitignore，脚本可取）
 ├── evidence/              原始存证：网表 / DRC / 图 / 像素差分（demo 读的就是这些）
 ├── cases/                 五案例 ECO 变更单 + 555 链路验证用例
 ├── compat/                多模型兼容性矩阵与真实运行记录
@@ -154,6 +157,40 @@ python -m src.agent "检查一下这块板" --project <工程目录>
 ```bash
 python -m unittest discover -s tests -v
 ```
+
+界面（本地起、只绑 127.0.0.1、同样只读，不用装 flask）：
+
+```bash
+python -m src.web          # 浏览器打开 http://127.0.0.1:8899
+```
+
+选工程 → 说一句话 → 看 13 阶段推演、重映射计划、判定和「需要你动手 5 步」。
+
+---
+
+## 多层板（四层 / 六层）
+
+**四层板能读、能判、能改，有真实样本为证；六层板没有真实样本，只用合成样本验过「层数没写死」。**
+
+```bash
+bash tools/fetch-4layer-sample.sh                     # 取官方四层参考板（294 器件）
+python -m src.bench.multilayer samples/official-4layer/board/rev3-4layer
+```
+
+```
+铜层　4 层　Top / Bottom / Inner1 / Inner2
+　铜皮 L15：GND　　L16：5V
+规模　295 器件 / 717 焊盘 / 74 网络 / 380 过孔 / 2475 走线段
+连通　74 个网络　断 0　74 个网络全部连通
+```
+
+两层板上的旧判法（只认走线端点）在这块板上报了 **5 个假断路**；补齐四件事之后归零：
+**内层铜皮（POUR）**、**过孔跨层**、**走线宽度**（0.1 mm 的间隙其实已压上）、**T 型接头**。
+另外还踩到两个坑：铜皮的 y 与焊盘**不同向**、板框存在 OUTLINE 层的普通 POLY 里。
+细节与证据见 [`docs/multilayer.md`](docs/multilayer.md)。
+
+在四层板上换芯，晶振脚会遇到「用途相同、名字不同」（`OSC_IN/PD0` vs `PF0-OSCIN`），
+所以补了一层**功能角色匹配**；凡是靠功能对上的，判定**降为 HOLD**，要人确认晶振负载电容等外围取值。
 
 ---
 

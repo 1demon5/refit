@@ -101,6 +101,45 @@ def canon(pin_name: str) -> tuple[str, str]:
     return (ts[0] if ts else ""), "raw"
 
 
+# 功能角色：换芯时按**用途**对，而不是按名字对。
+#
+# 实测撞出来的：官方四层板 CH32V203 的晶振脚叫 `OSC_IN/PD0` / `OSC_OUT/PD1`，
+# 而 GD32E230C8T6 对应的是 `PF0-OSCIN` / `PF1-OSCOUT`。
+# 名字一个都对不上，但物理上就是同一件事——不按功能对，四层板一上来就被误拒。
+FUNC_ROLES = {
+    "OSC_IN": {"OSCIN", "XTALIN", "XIN", "XI"},
+    "OSC_OUT": {"OSCOUT", "XTALOUT", "XOUT", "XO"},
+    # 32.768 kHz 低速晶振是**另一件事**，不能和主晶振混为一谈。
+    # GD32E230 同时有 PC14-OSC32IN 和 PF0-OSCIN，不区分就会「同功能脚有两根」而误拒。
+    "OSC32_IN": {"OSC32IN", "XTAL32IN", "LSEIN"},
+    "OSC32_OUT": {"OSC32OUT", "XTAL32OUT", "LSEOUT"},
+    "NRST": {"NRST", "RESET", "RST", "NMI"},
+    "SWDIO": {"SWDIO", "SWIO", "DIO"},
+    "SWCLK": {"SWCLK", "SWCK", "CLK_SWD"},
+    "BOOT0": {"BOOT0", "BOOT"},
+}
+_FUNC_LOOKUP = {alias: role for role, aliases in FUNC_ROLES.items() for alias in aliases}
+
+
+def func_role(pin_name: str) -> str | None:
+    """把一个引脚名归到「功能角色」，认不出返回 None。
+
+    先按 token 精确查，再按「去掉分隔符后包含」兜底（`OSC_IN`/`OSCIN`/`PF0-OSCIN` 都算）。
+    """
+    for t in tokens(pin_name):
+        key = "".join(ch for ch in t.upper() if ch.isalnum())
+        if key in _FUNC_LOOKUP:
+            return _FUNC_LOOKUP[key]
+        if "OSC32" in key or "XTAL32" in key:
+            return "OSC32_IN" if key.endswith("IN") else "OSC32_OUT"
+        if key.startswith("OSC") or key.startswith("XTAL"):
+            if key.endswith("IN") or key.endswith("I"):
+                return "OSC_IN"
+            if key.endswith("OUT") or key.endswith("O"):
+                return "OSC_OUT"
+    return None
+
+
 def af_hint(pin_name: str) -> str:
     """非主信号的其余 token，仅作提示。"""
     ts = tokens(pin_name)

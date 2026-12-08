@@ -232,6 +232,37 @@ def render_md(run, art_dir: Path | None = None) -> str:
     return "\n".join(L)
 
 
+def to_dict(run) -> dict:
+    """给界面层用的 JSON 视图。与 RUN.md 同源，不另算一遍。"""
+    ctx = run.ctx or {}
+    plan = ctx.get("plan") or {}
+    return {
+        "text": run.text,
+        "project": str(run.project),
+        "verdict": run.verdict,
+        "verdictText": VERDICT_TEXT.get(run.verdict, ""),
+        "why": list(run.verdict_why or []),
+        "steps": [dict(s) for s in run.steps],
+        "manual": [{"title": t, "detail": d} for t, d in (run.manual or [])],
+        "intent": ctx.get("intent") or {},
+        "source": ctx.get("source") or {},
+        "target": ctx.get("target") or {},
+        "pinmap": ctx.get("pinmap") or {},
+        "plan": plan.get("plan") or {},
+        "eco": plan.get("eco") or [],
+        "dropped": plan.get("dropped") or [],
+        "diff": ctx.get("diff") or {},
+        "dangling": ctx.get("dangling") or [],
+        "ledger": ctx.get("ledger") or {},
+        "health": ctx.get("health") or {},
+        "connectivity": ctx.get("connectivity") or {},
+        "pinshort": ctx.get("pinshort") or {},
+        "board": ctx.get("board") or {},
+        "suggest": ctx.get("suggest") or [],
+        "dbSize": ctx.get("db_size"),
+    }
+
+
 def write_artifacts(run, out_root: Path) -> Path:
     stamp = __import__("time").strftime("%Y%m%d-%H%M%S")
     slug = "".join(ch for ch in (run.text or "run")
