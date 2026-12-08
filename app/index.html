@@ -54,6 +54,19 @@
   .chip{font-size:12px;color:var(--mid);border:1px solid var(--line);background:#fbfcfd;
     border-radius:999px;padding:4px 9px;cursor:pointer}
   .chip:hover{border-color:var(--accent);color:var(--accent)}
+  /* 会话条：告诉用户「你现在说的是第几句、上一批是哪 9 颗」。
+     不提这一嘴，他就不知道「这几颗」能接上，也就不会去用它。 */
+  .sess{display:flex;align-items:center;gap:10px;margin-top:10px;padding:7px 10px;
+    border:1px solid var(--line);border-radius:9px;background:#fbfcfd;
+    font-size:12px;color:var(--mid);line-height:1.6}
+  .sess b{color:var(--ink);font-weight:600}
+  .sess .mini{margin-left:auto}
+  .carry{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;
+    border-left:3px solid var(--accent);background:var(--accent-soft);
+    border-radius:0 8px 8px 0;padding:9px 12px;margin-bottom:12px;font-size:12.5px;
+    color:var(--ink);line-height:1.65}
+  .carry .lb{font-size:11px;letter-spacing:.04em;color:var(--accent);font-weight:700}
+  .carry .sub{color:var(--mid)}
   .hint{font-size:12px;color:var(--dim);margin-top:12px;line-height:1.7}
   .plist{max-height:264px;overflow:auto;border:1px solid var(--line);border-radius:8px;
     margin-top:6px;background:#fff}
@@ -198,6 +211,11 @@
 
     <div class="cases" id="cases" style="display:none"></div>
 
+    <div class="sess" id="sess" style="display:none">
+      <span id="sesstxt"></span>
+      <button class="mini" id="newses">开新会话</button>
+    </div>
+
     <div class="chips">
       <span class="chip" data-t="把 U1 换成 GD32E230C8T6">换同封装主控</span>
       <span class="chip" data-t="把 U1 换成 STM32F407VGT6">换一个库里没有的</span>
@@ -209,6 +227,8 @@
       <span class="chip" data-t="把 100nF 的电容都改成 1uF">批量改一批值</span>
       <span class="chip" data-t="删除 SW1、SW2、SW3">批量删三颗</span>
       <span class="chip" data-t="所有电容都改成 1uF">粗范围（会拦）</span>
+      <span class="chip" data-t="这几颗都改成 2.2uF">承接上一批</span>
+      <span class="chip" data-t="这几颗去掉 C1，都改成 3.3uF">上一批里去掉一颗</span>
     </div>
 
     <button id="run">开始推演</button>
@@ -281,6 +301,23 @@ async function api(path, opts){
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>
   ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
 
+/* 会话条：这块板已经说了几句、上一批是哪几颗。
+   不说这一嘴，用户不知道「这几颗」能接上，也就永远用不到它。 */
+function showSession(sess){
+  const box = $("#sess"), tx = $("#sesstxt");
+  if(!box) return;
+  if(!sess || !sess.turn || sess.error){ box.style.display = "none"; return; }
+  box.style.display = "flex";
+  if(sess.last){
+    tx.innerHTML = `本会话第 <b>${sess.turn}</b> 句　上一批 <b>${sess.last.count} 颗</b>` +
+      `<span class="sub">（${esc(sess.last.text)}）</span>　` +
+      `接着可以说「这几颗都改成 2.2uF」或「这几颗去掉 C3」`;
+  }else{
+    tx.innerHTML = `本会话第 <b>${sess.turn}</b> 句　上一句没有能承接的一批` +
+      `<span class="sub">（被拦下，或那批刚被删掉）</span>`;
+  }
+}
+
 async function loadProjects(){
   try{
     const d = await api("/api/projects");
@@ -296,17 +333,22 @@ async function loadProjects(){
     if(first){ sel.value = first.path; await loadCatalog(first.path); }
 
     // 本地版：?q=一句话 直接跑（给技术员发直达链接用，省得他照着文档敲）。
+    // ?q=...&q2=... 是连说两句 —— 用来演示「这几颗」承接，也是回归验证的入口：
+    // 一张链接就能看完整一段对话，不用手点。
     // 必须排在「自动跑第一个快捷句」前面：两个都跑会互相覆盖，先发的请求
     // 后回来，屏幕上留下的是旧结果 —— 这个 bug 只在带 q 参数时出现。
-    const q = new URLSearchParams(location.search).get("q");
-    if(q && !window.REFIT_STATIC){
-      const pj = new URLSearchParams(location.search).get("project");
+    const qp = new URLSearchParams(location.search);
+    const chain = [qp.get("q"), qp.get("q2"), qp.get("q3")].filter(x=>x);
+    if(chain.length && !window.REFIT_STATIC){
+      const pj = qp.get("project");
       if(pj && [...sel.options].some(o=>o.value===pj)){
         sel.value = pj;
         await loadCatalog(pj);
       }
-      $("#text").value = q;
-      run();
+      for(const t of chain){
+        $("#text").value = t;
+        await run();
+      }
       return;
     }
     // 本地模式：先替你跑一遍第一个快捷句，别让人对着一张空页面猜该点什么。
@@ -758,6 +800,23 @@ function render(d){
     ${d.source.lcsc?("　"+esc(d.source.lcsc)):""}</div>` : "";
 
   const html = `
+    ${(()=>{
+      // 承接说明必须摆在判定牌**上面**：他要知道「这一句改的 9 颗，是上一句那 9 颗」，
+      // 而不是我另圈了一批看起来差不多的。
+      const c = d.carried || {};
+      if(!c.targets && !c.count) return "";
+      if(c.mode === "gone") return "";
+      const n = (c.targets||[]).length;
+      const how = c.mode === "add" ? "并入你新点的" : (c.mode === "drop" ? "剔除你点名的" : "原样沿用");
+      const notin = (c.notInPrev||[]).length
+        ? `<div class="sub">注意：${esc(c.notInPrev.join("、"))} 本来就不在上一批里</div>` : "";
+      return `<div class="carry">
+        <span class="lb">承接上一句</span>
+        <span>「${esc(c.text||"")}」圈到的 ${c.count} 颗 → ${how}，这一句改 <b>${n} 颗</b></span>
+        <span class="sub">${esc((c.targets||[]).slice(0,12).join("、"))}${n>12?"…":""}</span>
+        ${notin}
+      </div>`;
+    })()}
     <div class="verdict" style="border-left:4px solid ${VC[v]||"#999"}">
       <div class="vbadge" style="color:${VC[v]||"#999"}">${esc(v)}</div>
       <div>
@@ -939,7 +998,7 @@ async function run(){
     if(d.error){
       $("#out").innerHTML = `<div class="card err"><b>没跑成</b><div style="margin-top:6px">${esc(d.error)}</div></div>`;
       $("#meta").textContent = "出错";
-    } else render(d);
+    } else { render(d); showSession(d.session); }
   }catch(e){
     $("#out").innerHTML = `<div class="card err">连不上本地服务：${esc(e.message)}</div>`;
   }finally{
@@ -948,7 +1007,27 @@ async function run(){
 }
 
 $("#run").onclick = run;
-$("#proj").addEventListener("change", e=>{ loadCatalog(e.target.value); });
+$("#proj").addEventListener("change", async e=>{
+  loadCatalog(e.target.value);
+  try{
+    const s = await api("/api/session?project=" + encodeURIComponent(e.target.value));
+    showSession(s);
+  }catch(_){ showSession(null); }
+});
+$("#newses").onclick = async ()=>{
+  const project = $("#proj").value;
+  if(!project) return;
+  if(STATIC){ showSession(null); return; }
+  try{
+    const s = await api("/api/session/reset",{method:"POST",
+      headers:{"Content-Type":"application/json"},body:JSON.stringify({project})});
+    if(s && s.ok){
+      $("#sess").style.display = "flex";
+      $("#sesstxt").innerHTML = "已开新会话　" +
+        "<span class=\"sub\">从现在起「这几颗」不再指向上面任何一批</span>";
+    } else showSession(null);
+  }catch(_){ showSession(null); }
+};
 $("#q").addEventListener("input", renderParts);
 $("#fold").onclick = ()=>{
   const box = $("#plist");
