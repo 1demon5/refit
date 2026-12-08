@@ -24,6 +24,65 @@ from src.agent import report as report_mod  # noqa: E402
 RC = {"GO": 0, "HOLD": 1, "REFUSE": 2, "NEED_INFO": 3, "ERROR": 4}
 
 
+def _brief(run) -> str:
+    """会话模式里的短回执：结论 + 前几条理由 + 承接说明。
+
+    过程（几十步推演）不逐条刷屏 —— 那是 RUN.md 的活。会话里人只想知道
+    「这句成了没有、改的是不是我要的那批」。
+    """
+    lines = [f"{run.verdict}　{(run.verdict_why or [''])[0]}"]
+    for w in (run.verdict_why or [])[1:4]:
+        lines.append("　· " + w)
+    car = run.ctx.get("carried") or {}
+    if car.get("targets"):
+        how = {"add": "并入新点的", "drop": "剔除点名的"}.get(car.get("mode"), "沿用")
+        lines.append(f"　承接上一句（{car.get('text') or ''}）的 {car.get('count')} 颗，"
+                     f"{how} → 这一句 {len(car['targets'])} 颗")
+    elif car.get("mode") in ("coarse", "gone"):
+        lines.append("　（上一批不能承接，原因见上）")
+    return "\n".join(lines)
+
+
+def _chat(a, first: str = "") -> int:
+    from src.agent.session import Session
+
+    sess = Session()
+    print(f"会话模式　工程 {a.project}")
+    print("一句一句说。可以接着说「这几颗都改成 2.2uF」「这几颗去掉 C3」。")
+    print("clear 开新会话，空行退出。\n")
+
+    rc = 0
+    pending = first
+    while True:
+        if pending:
+            line, pending = pending, ""
+        else:
+            try:
+                line = input("改 > ").strip()
+            except (EOFError, KeyboardInterrupt):
+                print()
+                break
+        if not line:
+            break
+        if line in ("clear", "reset", "新会话"):
+            sess.reset()
+            print("已开新会话\n")
+            continue
+        if line in ("q", "quit", "exit"):
+            break
+
+        run = pipeline.run(line, a.project, db_path=a.db, pins_file=a.pins_file,
+                           assume_same=a.assume_same_pinout, lcsc=a.lcsc, live=a.live,
+                           session=sess)
+        print(_brief(run))
+        rc = RC.get(run.verdict, 4)
+        if not a.no_write:
+            d = report_mod.write_artifacts(run, Path(a.out))
+            print(f"　产物 {d}")
+        print()
+    return rc
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(
         prog="python -m src.agent",
@@ -44,9 +103,15 @@ def main(argv=None) -> int:
     ap.add_argument("--out", default=str(ROOT / "runs"), help="产物目录")
     ap.add_argument("--json", action="store_true", help="只输出 JSON")
     ap.add_argument("--no-write", action="store_true", help="不写产物，只看结论")
+    ap.add_argument("--chat", action="store_true",
+                    help="会话模式：一句接一句地说，可以承接「这几颗」「刚才那批」")
     a = ap.parse_args(argv)
 
     text = " ".join(a.text).strip()
+
+    if a.chat:
+        return _chat(a, text)
+
     if a.designator and a.target:
         text = f"把 {a.designator} 换成 {a.target}"
     elif a.designator and not text:

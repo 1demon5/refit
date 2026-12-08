@@ -68,8 +68,10 @@ def _mix_src(from_set: list[dict], limit: int = 5) -> str:
 class Run:
     def __init__(self, text: str, project: str, db_path: str | None = None,
                  pins_file: str | None = None, assume_same: bool = False,
-                 lcsc: str | None = None, live: bool = False):
+                 lcsc: str | None = None, live: bool = False,
+                 session=None):
         self.text = text
+        self.session = session          # 会话状态：接住「这几颗」「刚才那批」
         self.project = Path(project) if project else None
         self.db_path = db_path
         self.pins_file = pins_file
@@ -958,7 +960,47 @@ class Run:
 
         # 1. 意图
         it = intent_mod.parse(self.text)
+
+        # 「这几颗」「刚才那批」：先把上一轮的批次接上，再判完整性。
+        # 顺序反了就会先回一句「请直接报位号」——而那几个位号他上一句刚说过。
+        carried = None
+        if self.session is not None:
+            carried = self.session.apply(it, self.text)
+            if carried:
+                self.ctx["carried"] = carried
+                n = len(carried["targets"])
+                verb = {"same": "沿用", "add": "并入", "drop": "剔除"}.get(carried["mode"], "沿用")
+                self.step("carry", "承接上一句", "PASS",
+                          f"{verb}上一句的 {carried['count']} 颗 → {n} 颗："
+                          f"{'、'.join(carried['targets'][:8])}"
+                          f"{'…' if n > 8 else ''}")
+
         self.ctx["intent"] = it
+        if carried and not carried["targets"]:
+            if carried.get("mode") == "coarse":
+                return self.stop(
+                    "NEED_INFO",
+                    [f"上一句那 {carried['count']} 颗是粗筛圈出来的（只按类型或「所有」，"
+                     "没有值 / 型号 / 封装 / 网络这类能核对的条件）",
+                     f"上一句：{carried['text']}",
+                     "粗筛那一步停在 HOLD，就是要你逐颗核过。直接承接等于把没核过的范围"
+                     "洗成「你点名的」—— 请把条件写细一点（按值 / 按网络 / 按封装），或直接报位号"],
+                    "carry", "承接上一句", "上一批是粗筛")
+            if carried.get("mode") == "gone":
+                return self.stop(
+                    "NEED_INFO",
+                    [f"上一句刚删掉那 {carried['count']} 颗，板上已经没有它们了",
+                     f"上一句：{carried['text']}",
+                     "要改哪一批，请重新说一句（按值 / 按网络 / 报位号都可以）；"
+                     "我这边不会把「已经删掉的」当成还在板上接着改"],
+                    "carry", "承接上一句", "上一批已被删除")
+            return self.stop(
+                "NEED_INFO",
+                [f"上一句那 {carried['count']} 颗，去掉你说的那些之后一颗不剩了",
+                 f"上一句：{carried['text']}",
+                 "要把整批清掉，请直接点名（「删除 C1、C2、C3」）；"
+                 "要改其中几颗，说「这几颗去掉 C3，剩下的都改成 1uF」"],
+                "carry", "承接上一句", "承接后为空")
         if not it["ok"]:
             return self.stop("NEED_INFO", [f"{m}" for m in it["missing"]],
                              "intent", "解析意图", "；".join(it["missing"]))
@@ -1283,4 +1325,10 @@ def pin_rows(before_graph: dict, after_graph: dict, mcu: str) -> list[dict]:
 
 
 def run(text: str, project: str, db_path: str | None = None, **kw) -> Run:
-    return Run(text, project, db_path, **kw).execute()
+    session = kw.get("session")
+    r = Run(text, project, db_path, **kw).execute()
+    if session is not None:
+        # 记的是**这一轮改成了什么**，不是「他说了什么」。承接时摆出来的
+        # 必须是板上真实动过的那批，否则下一句会接着一个没发生的假前提往下推。
+        session.remember(r)
+    return r

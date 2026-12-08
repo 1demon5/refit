@@ -188,9 +188,17 @@ def select(graph: dict, scope: dict, project=None) -> dict:
         hit = [d for d in want if d in comps]
         miss = [d for d in want if d not in comps]
         missing += miss
-        rules.append({"type": "explicit", "text": "、".join(want),
-                      "hit": len(hit), "of": len(want),
-                      "note": ("这些位号工程里没有：" + "、".join(miss)) if miss else "",
+        carry = scope.get("carried") or {}
+        note = ""
+        if carry:
+            # 承接来的集合必须写清「从哪一句接的」——不然用户看到 9 颗位号，
+            # 不知道这是他自己刚点过的，还是我猜的。
+            note = f"承接上一句（{carry.get('text') or ''}，{carry.get('count')} 颗）"
+        if miss:
+            note = (note + "；" if note else "") + "这些位号工程里没有：" + "、".join(miss)
+        rules.append({"type": "explicit",
+                      "text": ("上一句的 " + str(len(want)) + " 颗") if carry else "、".join(want),
+                      "hit": len(hit), "of": len(want), "note": note,
                       "sample": _des_sorted(hit)[:8], "before": _des_sorted(want)[:8]})
         cur = set(hit)
 

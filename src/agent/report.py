@@ -358,6 +358,7 @@ def to_dict(run) -> dict:
         "manual": [{"title": t, "detail": d} for t, d in (run.manual or [])],
         "intent": ctx.get("intent") or {},
         "scope": ctx.get("scope") or {},
+        "carried": ctx.get("carried") or {},
         "mcu": ctx.get("mcu"),
         "mcuPins": ctx.get("mcuPins") or [],
         "source": ctx.get("source") or {},

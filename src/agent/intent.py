@@ -38,7 +38,7 @@ RE_SWAP = re.compile(r"替换成|换成|换为|换掉|换了|替换|代换|换�
                      r"|改成|改为|统一成|统一为|统一到|统一改|换")
 RE_PERIPH = re.compile(r"负载电容|晶振|晶体|外围|上下拉|分压|去耦|CL\s*值|重算")
 # 删除器件
-RE_REMOVE = re.compile(r"删除|删掉|删去|去掉|移除|拿掉|拆掉|不要了|省掉|干掉")
+RE_REMOVE = re.compile(r"删除|删掉|删去|删了|删|清掉|去掉|移除|拿掉|拆掉|不要了|省掉|干掉")
 # 增加器件
 RE_ADD = re.compile(r"增加|新增|添加|加上|加一个|加个|加一颗|补一个|补个|外挂|再串|再并|串一个|并一个"
                     r"|加\s*(?:\d+|[一二两三四五六七八九十])\s*[颗个只片]")
@@ -139,16 +139,20 @@ def find_loose_part(text: str) -> str | None:
 def find_designators(text: str, skip: list[tuple[int, int]] | None = None) -> list[str]:
     """抽位号。skip 里的区间不算 —— 「除了 C1」里的 C1 是排除项，不是待改项。
 
-    「的 / 之 / 上」后面的不算：那是脚名不是位号。
+    「的 / 之」后面的不算：那是脚名不是位号。
     「在 U1 的 PA0 上加个电阻」里 PA0 长得完全像位号（PA + 0），
     当成第二个位号就会把一句加器件读成「批量加」，判定全歪。
+
+    **「上」不能进这个跳过集**：「这几颗再加上 C10」里的 C10 就在「上」后面，
+    跳过它等于把用户刚说要加的那颗丢掉，而且不报错 —— 承接句里最隐蔽的一种静默丢字。
+    「3V3 上的电容」那种写法自带「的」，靠「的」就够了。
     """
     skip = skip or []
     seen, out = set(), []
     for m in RE_DESIGNATOR.finditer(text):
         if any(a <= m.start() < b for a, b in skip):
             continue
-        if re.search(r"[的之上]\s*$", text[:m.start()]):
+        if re.search(r"[的之]\s*$", text[:m.start()]):
             continue
         tok = m.group(1)
         if tok not in seen:
@@ -379,6 +383,9 @@ def parse(text: str) -> dict:
             or (bool(near_m) and bool(kind_word))
             or (not n_des and cond_without_word)
             or (batch_word and not n_des and (kind_word or filter_val))
+            # 「这几颗都改成 1uF」：一个具体条件都没有，但「这几颗」本身就是范围
+            # （指代上一批）。不认它，就会回「改哪些没写」——而他上一句刚说完。
+            or (anaphora and batch_word)
         )
     res["batch"] = is_batch
     res["count"] = count

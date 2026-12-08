@@ -98,12 +98,28 @@ CASES = [
      "why": "封装是真条件：板上电阻全是 0402，如实说「0603 筛出 0 颗，上一步剩 R1–R9」"},
     {"id": "4l-count-mismatch", "project": "4l", "text": "把两颗 22uF 换成 47uF",
      "why": "数量对不上就问：说两颗、条件圈出三颗 —— 不替他挑，改错一颗在板上看不出来"},
+    {"id": "4l-carry", "project": "4l", "text": "这几颗都改成 2.2uF",
+     "chain": ["把 100nF 的电容都改成 1uF", "这几颗都改成 2.2uF"],
+     "why": "连说两句：「这几颗」承接上一句圈到的 9 颗，不用重报位号，也不另圈一批"},
+    {"id": "4l-carry-drop", "project": "4l", "text": "这几颗去掉 C2，都改成 3.3uF",
+     "chain": ["把 100nF 的电容都改成 1uF", "这几颗去掉 C2，都改成 3.3uF"],
+     "why": "承接之后还能剔除：上一批 9 颗去掉 C2 = 8 颗，条件漏斗里逐层看得出"},
+    {"id": "4l-port-nc", "project": "4l", "text": "删除 C2",
+     "why": "电源符号直接接在引脚上也算接：删掉一颗去耦电容，说清它是哪一路电源的去耦"},
 ]
 
 
 def build_case(case: dict, proj_path: Path) -> dict:
     t0 = time.time()
-    run = pipeline.run(case["text"], str(proj_path))
+    # chain：连说两句，导的是第二句的结果 ——「这几颗」承接上一批，静态站也能演示。
+    # 不带 chain 就是一句。
+    texts = case.get("chain") or [case["text"]]
+    sess = None
+    if len(texts) > 1:
+        from src.agent.session import Session
+        sess = Session()
+    for t in texts:
+        run = pipeline.run(t, str(proj_path), session=sess)
     d = to_dict(run)
     d["project"] = case["project"]          # 路径换成短 id，别把本机目录写到公网页面
 

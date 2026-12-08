@@ -149,9 +149,23 @@ def parse_sheet(path: Path) -> dict[str, Any]:
             p["number"] = str(a.get("Pin Number") or "")
             p["name"] = str(a.get("Pin Name") or "")
 
+    # 电源 / 地符号：**没有位号、但有 Name** 的器件（5V / 3V3 / GND …）。
+    # 它们不是器件，是「贴在这个坐标上的网络端口」。
+    # 不认它们，电容这类「引脚出来接个电源符号」的画法就会整颗判成无网络 ——
+    # 实测官方四层板上 14 颗电容全中，改值说「不影响电路」、删除说「本来就没接网络」，
+    # 两句都是假话，而且没人会怀疑。
+    ports = []
+    for c in comps:
+        a = page_attrs.get(c["id"]) or {}
+        if (a.get("Designator") or "").strip():
+            continue
+        nm = (a.get("Name") or "").strip()
+        if nm:
+            ports.append({"x": c["x"] or 0, "y": c["y"] or 0, "name": nm})
+
     return {"path": str(path), "comps": comps, "page_attrs": page_attrs,
             "pins": pin_tmpl, "lines": lines, "wire_net": wire_net,
-            "devices": dev_meta, "footprints": fp_meta}
+            "devices": dev_meta, "footprints": fp_meta, "ports": ports}
 
 
 # ------------------------------------------------------------------ 几何
@@ -176,10 +190,28 @@ def rotate(x: float, y: float, deg: float, mirror: bool = False) -> tuple[float,
 # ------------------------------------------------------------------ 建图
 
 def sheet_to_graph(sheet: dict, sheet_title: str = "") -> dict:
-    """单页 → 局部连接表：{位号: {脚号: {引脚名, 网络}}}"""
-    segs = [(net, (ln["x1"], ln["y1"]), (ln["x2"], ln["y2"]))
-            for ln in sheet["lines"]
-            for net in [sheet["wire_net"].get(ln["group"])] if net]
+    """单页 → 局部连接表：{位号: {脚号: {引脚名, 网络}}}
+
+    连通性按**几何连通**算，不是「线段有没有 NET 属性」：把引线端点、引脚、电源符号
+    三者按坐标并成簇（并查集），一簇里只要有一个网络名，整簇都是这条网络。
+
+    为什么必须这样：EasyEDA Pro 里「引脚出来接一个 GND 符号」是常规画法，
+    那段引线本身**没有 NET 属性**（实测 value 为空串）。只认 NET 属性的话，
+    这类器件会整颗判成「两个脚都没接网络」——官方四层板上 14 颗电容全部如此。
+    后果不是少一条信息，而是把假话说成结论：「改它不影响电路」「删了也没留悬空网」。
+    """
+    # 引线：没有网络名的也留着 —— 它可能一头接引脚、另一头接电源符号
+    segs = [((ln["x1"], ln["y1"]), (ln["x2"], ln["y2"]),
+             (sheet["wire_net"].get(ln["group"]) or "").strip())
+            for ln in sheet["lines"]]
+    segs = [s for s in segs if s[0][0] is not None and s[1][0] is not None]
+
+    pts: list[tuple[float, float]] = []
+    def _add(x, y) -> int:
+        pts.append((float(x or 0), float(y or 0)))
+        return len(pts) - 1
+
+    seg_ids = [(_add(*a), _add(*b)) for a, b, _n in segs]
 
     # 器件引脚绝对坐标
     pin_pos: list[tuple] = []
@@ -199,20 +231,74 @@ def sheet_to_graph(sheet: dict, sheet_title: str = "") -> dict:
             pin_pos.append((round(c["x"] + rx, 3), round(c["y"] + ry, 3),
                             des, p["number"], p["name"]))
 
+    pin_ids = [_add(x, y) for (x, y, *_rest) in pin_pos]
+
+    # 电源 / 地符号：位置 + 网络名
+    ports = sheet.get("ports") or []
+    port_ids = [(_add(p["x"], p["y"]), p["name"]) for p in ports]
+
+    # ---- 并查集：坐标重合即连通 ----
+    parent = list(range(len(pts)))
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    def union(i: int, j: int) -> None:
+        ri, rj = find(i), find(j)
+        if ri != rj:
+            parent[ri] = rj
+
+    for a, b in seg_ids:
+        union(a, b)
+
+    buckets: dict[tuple, list] = {}
+    for i, (x, y) in enumerate(pts):
+        buckets.setdefault((int(x // 1.0), int(y // 1.0)), []).append(i)
+    for (gx, gy), ids in buckets.items():
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                other = buckets.get((gx + dx, gy + dy))
+                if not other:
+                    continue
+                for i in ids:
+                    xi, yi = pts[i]
+                    for j in other:
+                        if j <= i:
+                            continue
+                        if abs(xi - pts[j][0]) <= COORD_TOL and abs(yi - pts[j][1]) <= COORD_TOL:
+                            union(i, j)
+
+    # 一簇里出现过的网络名
+    wire_names: dict[int, set] = defaultdict(set)
+    for (a, b, net), (ia, ib) in zip(segs, seg_ids):
+        if net:
+            wire_names[find(ia)].add(net)
+    port_names: dict[int, set] = defaultdict(set)
+    for i, nm in port_ids:
+        if nm:
+            port_names[find(i)].add(nm)
+
     hits: dict[tuple, set] = defaultdict(set)
-    for net, a, b in segs:
-        for (x, y) in (a, b):
-            if x is None or y is None:
-                continue
-            for (px, py, des, num, _nm) in pin_pos:
-                if abs(px - x) <= COORD_TOL and abs(py - y) <= COORD_TOL:
-                    # 不能 break：器件摆得近时，两个引脚的末端可能落在同一点
-                    # （实测 BREATH555caseA 的 J1.A5 与 U3.1 都是 (350,610)）。
-                    # 一旦 break，只有排在前面的那个能拿到网络，后面的整脚丢失。
-                    hits[(des, num)].add(net)
+    for (px, py, des, num, _nm), i in zip(pin_pos, pin_ids):
+        root = find(i)
+        names = set(wire_names.get(root) or set())
+        pnames = set(port_names.get(root) or set())
+        if names and pnames and names != pnames:
+            # 引线上的网络名与它接的电源符号不一致 —— 这在图上就是一处短路，
+            # 两个都留着，让下游按「一脚多网」报警，不替它选一个。
+            names |= pnames
+        elif not names:
+            names = pnames
+        for n in names:
+            hits[(des, num)].add(n)
 
     return {"hits": hits, "unresolved": unresolved,
-            "pinPositions": len(pin_pos), "segments": len(segs)}
+            "pinPositions": len(pin_pos), "segments": len(segs),
+            "ports": len(ports),
+            "portPins": sum(1 for i, n in port_ids if n)}
 
 
 def project_to_graph(eprj: Path, arbitrate: dict[str, str] | None = None) -> dict[str, Any]:

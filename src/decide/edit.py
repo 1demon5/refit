@@ -477,6 +477,17 @@ def delete_plan(graph: dict, des: str, tracks_by_net: dict | None = None,
                     "确认是整块功能都不要了，再往下走")
         notes.append(critical)
 
+    # 去耦 / 储能电容：一头电源一头地。删完两条网络照样成立，所以网络判据会说"没事"，
+    # 但「滤波」这件事没了 —— 这正是「网络成立 ≠ 该删」最容易骗人的地方。
+    pnets = [p.get("net") for p in pins if p.get("net")]
+    prail = [n for n in pnets if is_rail(n) and not is_gnd(n)]
+    pgnd = [n for n in pnets if is_gnd(n)]
+    if prefix == "C" and prail and pgnd:
+        notes.append(
+            f"{des} 一头接 {prail[0]}、一头接 {pgnd[0]}，是去耦/储能电容。"
+            "删掉后这两条网络都还成立，所以不会判悬空 —— 但电源纹波与瞬态响应会变差。"
+            "确认这颗的滤波作用确实不要了，再往下走")
+
     return {
         "ok": True,
         "designator": des,
@@ -1002,6 +1013,20 @@ def batch_delete_plan(graph: dict, dess: list[str], tracks_by_net: dict | None =
         notes.append(f"{len(gone)} 条网络整条消失（{'、'.join(a['net'] for a in gone[:5])}）—— "
                      "这是正常的，别在当前里找它们")
     notes += critical
+
+    # 这一批里有几颗是「一头电源一头地」的去耦/储能电容：整批删完网络都还成立，
+    # 所以结论会是 GO —— 但电源完整性不在网络判据的视野里，必须单独说一句。
+    dc = []
+    for d in deletable:
+        ps = [p.get("net") for p in (graph.get("pins") or {}).values()
+              if p.get("designator") == d and p.get("net")]
+        if any(is_rail(n) and not is_gnd(n) for n in ps) and any(is_gnd(n) for n in ps) \
+                and re.match(r"^C\d", d):
+            dc.append(d)
+    if dc:
+        notes.append(f"其中 {len(dc)} 颗（{'、'.join(dc[:6])}{'…' if len(dc) > 6 else ''}）"
+                     "是一头电源一头地的去耦/储能电容：删完网络都还成立，不会判悬空，"
+                     "但滤波作用随之消失 —— 网络成立不等于可以删")
 
     return {
         "ok": True,

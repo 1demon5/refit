@@ -29,10 +29,24 @@ if str(ROOT) not in sys.path:
 
 from src.agent import catalog, pipeline  # noqa: E402
 from src.agent.report import to_dict  # noqa: E402
+from src.agent.session import Session  # noqa: E402
 from src.web import boardview  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 INDEX = HERE / "index.html"
+
+# 一块板一段对话。key 是工程目录，值是该板的 Session。
+# 换工程不清会话（各板各一份），但同一块板上连续说几句要能接上。
+SESSIONS: dict[str, Session] = {}
+_SESS_LOCK = threading.Lock()
+
+
+def session_for(project: str) -> Session:
+    key = str(Path(project).resolve())
+    with _SESS_LOCK:
+        if key not in SESSIONS:
+            SESSIONS[key] = Session()
+        return SESSIONS[key]
 
 
 def list_projects() -> list[dict]:
@@ -75,9 +89,12 @@ def list_projects() -> list[dict]:
 
 def run_one(text: str, project: str, **kw) -> dict:
     t0 = time.time()
-    run = pipeline.run(text, project, **kw)
+    # 带上这块板的会话：「这几颗」「刚才那批」才有落点。
+    sess = session_for(project)
+    run = pipeline.run(text, project, session=sess, **kw)
     d = to_dict(run)
     d["elapsed"] = round(time.time() - t0, 2)
+    d["session"] = sess.digest()
     return d
 
 
@@ -118,6 +135,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"ok": True, "t": time.time()})
         if self.path.startswith("/api/library"):
             return self._library()
+        if self.path.startswith("/api/session"):
+            qs = parse_qs(urlparse(self.path).query)
+            project = (qs.get("project") or [""])[0]
+            if not project:
+                return self._json({"error": "缺 project"}, 400)
+            return self._json(session_for(project).digest())
         return self._send(404, b"not found", "text/plain")
 
     def _library(self):
@@ -198,6 +221,17 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": f"{type(e).__name__}: {e}"}, 500)
 
     def do_POST(self):
+        if self.path.startswith("/api/session/reset"):
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(n) or b"{}")
+            except Exception:  # noqa: BLE001
+                body = {}
+            project = (body.get("project") or "").strip()
+            if not project:
+                return self._json({"error": "缺 project"}, 400)
+            session_for(project).reset()
+            return self._json({"ok": True, "session": session_for(project).digest()})
         if self.path.startswith("/api/pins"):
             return self._pins()
         if self.path.startswith("/api/scan"):
