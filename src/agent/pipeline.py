@@ -142,6 +142,16 @@ class Run:
     # ---- 步骤记录 ----
     def step(self, key: str, title: str, status: str, detail: str = "",
              mode: str = "auto", data: dict | None = None):
+        if key == "verdict" and self.verdict_why:
+            # 同一句理由可能被 critical / guards / notes 三条通道都带到 —— 到判定这一步统一去过重。
+            # 用户看到三条一模一样的话，会以为是三个独立问题。
+            seen, out = set(), []
+            for w in self.verdict_why:
+                k = (w or "").strip()
+                if k and k not in seen:
+                    seen.add(k)
+                    out.append(w)
+            self.verdict_why = out
         self.steps.append({
             "key": key, "title": title, "mode": mode,
             "status": status, "detail": detail, "data": data or {},
@@ -368,7 +378,8 @@ class Run:
                                                      ("designators", "affected", "notes",
                                                       "critical", "nearTracks", "nNets",
                                                       "danglingNets", "goneNets", "chainNets",
-                                                      "roster", "blocked")}}
+                                                      "roster", "blocked") if k in plan},
+                            "guards": plan.get("guards") or []}
         self.step("delete", "批量删除", "PASS",
                   f"{len(des)} 颗：{sel_mod.shrink(des, 5)}　影响 {plan['nNets']} 条网络"
                   + (f"　贴着焊盘要删 {plan['nearTracks']} 段走线" if plan["nearTracks"] else ""))
@@ -386,6 +397,8 @@ class Run:
         self._health_pair(after)
 
         dang, chain, gone = plan["danglingNets"], plan["chainNets"], plan["goneNets"]
+        guards = plan.get("guards") or []
+        hard_guards = [g for g in guards if g.get("level") == "HOLD"]
         if plan["blocked"]:
             self.verdict = "REFUSE"
             self.verdict_why = [f"{b['designator']}：{b['reason']}" for b in plan["blocked"]]
@@ -396,7 +409,7 @@ class Run:
         elif not dif["ok"]:
             self.verdict = "REFUSE"
             self.verdict_why = [f"越界：{len(dif['changed'])} 条网络被计划外的改动波及"]
-        elif dang or plan["critical"] or self._coarse_note():
+        elif dang or plan["critical"] or hard_guards or self._coarse_note():
             self.verdict = "HOLD"
             if dang:
                 self.verdict_why.append(
@@ -404,6 +417,8 @@ class Run:
                     + (f"　其中 {'、'.join(chain[:3])} 是被本批删了两颗以上才塌的" if chain else ""))
             if plan["critical"]:
                 self.verdict_why += plan["critical"][:3]
+            elif hard_guards:
+                self.verdict_why += [g["reason"] for g in hard_guards[:3]]
             self.verdict_why += self._coarse_note()
         else:
             self.verdict = "GO"
@@ -450,12 +465,13 @@ class Run:
 
         des = plan["designators"]
         self.ctx["plan"] = {"eco": plan["eco"], "plan": {}, "dropped": []}
-        self.ctx["edit"] = {"op": "revalue_batch", **{k: plan[k] for k in
-                                                      ("designators", "rows", "refused", "noop",
-                                                       "notes", "roster", "from", "fromOne",
-                                                       "fromSet", "fromMixed", "to",
-                                                       "valueSumBefore", "valueSumAfter",
-                                                       "loadCaps", "missing")}}
+        self.ctx["edit"] = {"op": "revalue_batch",
+                            **{k: plan[k] for k in
+                               ("designators", "rows", "refused", "noop", "blocked",
+                                "notes", "roster", "from", "fromOne",
+                                "fromSet", "fromMixed", "to",
+                                "valueSumBefore", "valueSumAfter",
+                                "loadCaps", "missing") if k in plan}}
         src_txt = (_mix_src(plan["fromSet"]) if plan.get("fromMixed")
                    else (plan.get("fromOne") or plan["from"]))
         self.step("revalue", "批量改值", "PASS",
@@ -481,7 +497,7 @@ class Run:
                                 + "；".join(f"{r['designator']}（{r['reason']}）"
                                             for r in plan["refused"][:3]),
                                 f"其余 {len(des)} 颗可以改，清单见下"]
-        elif plan["loadCaps"] or coarse:
+        elif plan["loadCaps"] or plan.get("blocked") or coarse:
             self.verdict = "HOLD"
             if plan.get("loadNote"):
                 self.verdict_why.append(plan["loadNote"])
@@ -622,11 +638,13 @@ class Run:
             return self.stop("NEED_INFO", [plan.get("error") or "删不了"],
                              "delete", "删除器件", plan.get("error") or "")
         self.ctx["plan"] = {"eco": plan["eco"], "plan": {}, "dropped": []}
-        self.ctx["edit"] = {"op": "remove", **{k: plan[k] for k in
-                                              ("designator", "part", "footprint", "value",
-                                               "pinCount", "affected", "notes", "critical",
-                                               "nearTracks", "nNets", "danglingNets",
-                                               "goneNets", "pins")}}
+        self.ctx["edit"] = {"op": "remove",
+                            **{k: plan[k] for k in
+                               ("designator", "part", "footprint", "value",
+                                "pinCount", "affected", "notes", "critical",
+                                "nearTracks", "nNets", "danglingNets",
+                                "goneNets", "pins") if k in plan},
+                            "guards": plan.get("guards") or []}
         self.step("delete", "删除器件", "PASS",
                   f"{des}　{plan['part']}　{plan['pinCount']} 脚　影响 {plan['nNets']} 条网络"
                   + (f"　贴着它焊盘要删 {plan['nearTracks']} 段走线" if plan["nearTracks"] else ""))
@@ -691,18 +709,23 @@ class Run:
                   f"warn {hb['summary']['warn']}→{ha['summary']['warn']}")
 
         dang = plan["danglingNets"]
+        guards = plan.get("guards") or []
+        hard_guards = [g for g in guards if g.get("level") == "HOLD"]
         if stray or vios:
             self.verdict = "REFUSE"
             self.verdict_why = ([f"越界：{len(stray)} 条网络被波及" ] if stray else []) + \
                                ([f"约束违反 {len(vios)} 条"] if vios else [])
-        elif dang or plan["critical"]:
+        elif dang or plan["critical"] or hard_guards:
             self.verdict = "HOLD"
             if dang:
                 self.verdict_why.append(
                     f"{len(dang)} 条网络删完只剩一个焊盘：{'、'.join(dang[:4])}"
                     "　这些脚会连到空气，必须先决定怎么处置")
+            # critical 里已经并了 hard_guards 的理由，不再单独展开 —— 否则同一句出现三遍
             if plan["critical"]:
                 self.verdict_why.append(plan["critical"])
+            elif hard_guards:
+                self.verdict_why += [g["reason"] for g in hard_guards[:3]]
         else:
             self.verdict = "GO"
             self.verdict_why.append(
@@ -712,12 +735,19 @@ class Run:
         self.verdict_why += plan["notes"][:4]
         self.step("verdict", "判定", "PASS" if self.verdict == "GO" else "FAIL",
                   VERDICT_TEXT[self.verdict])
+        # 处置悬空网络的说法要按场景分：CC 下拉不能说「改接别处」
+        cc_net = next((g.get("net") for g in guards if g.get("kind") == "cc_delete"), None)
+        if dang and cc_net:
+            disp = f"{cc_net} 是 Type-C CC 检测通路 —— 不要标 NC、不要改接别处；其余悬空网删走线标 NC"
+        elif dang:
+            disp = "、".join(dang) + " —— 删走线标 NC，或改接别处"
+        else:
+            disp = "本次没有产生悬空网络"
         self.manual = [
             ("在 EDA 里删除器件", f"原理图删掉 {des}，同步到 PCB；符号与封装的库引用会随之释放"),
             ("删掉它焊盘上的走线", f"共 {plan['nearTracks']} 段（按坐标判定：走线端点落在"
                                    f"{des} 焊盘范围内的线）"),
-            ("处理悬空网络", "、".join(dang) + " —— 删走线标 NC，或改接别处" if dang
-             else "本次没有产生悬空网络"),
+            ("处理悬空网络", disp),
             ("原理图 → PCB 导入变更", "CLI 的 importChanges 返回 true 却可能零变更，**必须人工点「应用修改」**"),
             ("保存落盘", "界面改动默认不写盘，**必须人工 Ctrl+S**，然后查文件大小与时间戳"),
             ("PCB 复验", "python -m src.verify.connectivity，确认断网数为 0 或与本次删除一致"),

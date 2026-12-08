@@ -440,6 +440,18 @@ def delete_plan(graph: dict, des: str, tracks_by_net: dict | None = None,
     gone = [a for a in affected if a["kind"] == "gone"]
     notes: list[str] = []
 
+    # ---- 功能约束先过：这一类删完网络全对，但电路会坏 ----
+    from . import functional as fn
+    guards: list[dict] = []
+    cc = fn.cc_guard(graph, des)
+    if cc:
+        guards.append(cc)
+    guards += fn.function_loss(graph, des, "remove")
+    decap = fn.decoupling_loss(graph, des)
+    if decap:
+        guards.append(decap)
+    guard_note = "；".join(g["reason"] for g in guards[:3]) if guards else ""
+
     # 串在中间：两侧都只剩一个焊盘 → 短接才是工程师真会做的事
     if len(dang) >= 2 and len(dang) == len(affected):
         others = [a["rest"][0] for a in dang]
@@ -450,9 +462,15 @@ def delete_plan(graph: dict, des: str, tracks_by_net: dict | None = None,
             "② 沿信号往回再删一颗（它后面可能还有一级）")
     else:
         for a in dang:
-            notes.append(
-                f"{a['net']} 删完只剩 {a['rest'][0]}：删掉通往 {des} 的那段走线，"
-                f"并把 {a['rest'][0]} 标成 NC；或者让它改接到别的网络")
+            # CC 下拉的悬空处置不能说「改接别的网络」—— 那是把端口角色改掉了
+            if cc and a["net"] == cc.get("net"):
+                notes.append(f"{a['net']} 删完只剩 {a['rest'][0]}：这是 Type-C 的 CC 检测通路，"
+                             "**不要标 NC、也不要改接别的网络** —— "
+                             "要保留端口功能就换成同规格 5.1k 下拉")
+            else:
+                notes.append(
+                    f"{a['net']} 删完只剩 {a['rest'][0]}：删掉通往 {des} 的那段走线，"
+                    f"并把 {a['rest'][0]} 标成 NC；或者让它改接到别的网络")
 
     if gone:
         notes.append(f"{len(gone)} 条网络只给 {des} 用过（{'、'.join(a['net'] for a in gone[:5])}），"
@@ -477,16 +495,30 @@ def delete_plan(graph: dict, des: str, tracks_by_net: dict | None = None,
                     "确认是整块功能都不要了，再往下走")
         notes.append(critical)
 
-    # 去耦 / 储能电容：一头电源一头地。删完两条网络照样成立，所以网络判据会说"没事"，
+    # 功能约束（CC / 复位 / BOOT / 去耦就近）：比 critical 更具体，说清是哪块功能。
+    # 只进 critical 一条通道 —— notes 里不再重复，否则报告里同一句出现三遍。
+    hard_guards = [g for g in guards if g.get("level") == "HOLD"]
+    if hard_guards:
+        guard_note = "；".join(g["reason"] for g in hard_guards[:3])
+        if not critical:
+            critical = guard_note
+    elif guards:
+        notes.append("；".join(g["reason"] for g in guards[:2]))
+
+    # 去耦 / 储能电容：一头电源一头地。删完两条网络照样成立，所以网络判据会说"没事",
     # 但「滤波」这件事没了 —— 这正是「网络成立 ≠ 该删」最容易骗人的地方。
     pnets = [p.get("net") for p in pins if p.get("net")]
     prail = [n for n in pnets if is_rail(n) and not is_gnd(n)]
     pgnd = [n for n in pnets if is_gnd(n)]
     if prefix == "C" and prail and pgnd:
-        notes.append(
-            f"{des} 一头接 {prail[0]}、一头接 {pgnd[0]}，是去耦/储能电容。"
-            "删掉后这两条网络都还成立，所以不会判悬空 —— 但电源纹波与瞬态响应会变差。"
-            "确认这颗的滤波作用确实不要了，再往下走")
+        if decap:
+            # 用就近判据的具体结论，别只说"纹波会变差"
+            notes.append(decap["reason"])
+        else:
+            notes.append(
+                f"{des} 一头接 {prail[0]}、一头接 {pgnd[0]}，是去耦/储能电容。"
+                "删掉后这两条网络都还成立，所以不会判悬空 —— 但电源纹波与瞬态响应会变差。"
+                "确认这颗的滤波作用确实不要了，再往下走")
 
     return {
         "ok": True,
@@ -501,6 +533,7 @@ def delete_plan(graph: dict, des: str, tracks_by_net: dict | None = None,
         "eco": eco,
         "blocks": blocks,
         "critical": critical,
+        "guards": guards,               # 功能约束明细：CC / 复位 / BOOT / 去耦
         "notes": notes,
         "nNets": len(nets_of),
         "nTracks": sum(a["tracks"] for a in affected),
@@ -527,7 +560,8 @@ def apply_delete(graph: dict, des: str) -> dict:
 
 # ---------------------------------------------------------------- 增器件
 
-def _rail_note(kind: str, anchors: list[dict], value: dict | None, nets: list[str]) -> list[str]:
+def _rail_note(kind: str, anchors: list[dict], value: dict | None, nets: list[str],
+               graph: dict | None = None) -> list[str]:
     """新加一颗料，会在电路上引入什么。只算能算的，算不了就不说。"""
     notes: list[str] = []
     rails = [a["net"] for a in anchors if is_rail(a["net"])]
@@ -538,8 +572,30 @@ def _rail_note(kind: str, anchors: list[dict], value: dict | None, nets: list[st
         v = rail_volts(rails[0])
         if v and value["si"] > 0:
             ma = v / value["si"] * 1000
-            notes.append(f"这条上拉在 {rails[0]}（{v:g}V）上会持续灌 {ma:.3f} mA 到 {sigs[0]}，"
-                         f"静态功耗多 {v * v / value['si'] * 1000:.2f} mW —— 电池供电的板子要算进去")
+            pw = v * v / value["si"] * 1000
+            # 这条信号网上有没有「一端接地的按键」——有，电流只在按下时才有。
+            # 写成「持续灌电 / 静态功耗」会把电池板的功耗夸到几个数量级。
+            sig = sigs[0]
+            has_button = False
+            if graph:
+                members = [m.get("designator") or ""
+                           for m in (graph.get("nets") or {}).get(sig, [])]
+                pins = list((graph.get("pins") or {}).values())
+                for d in members:
+                    if _prefix_of(d) != "SW":
+                        continue
+                    dn = [p.get("net") for p in pins if p.get("designator") == d]
+                    if any(is_gnd(n) for n in dn):
+                        has_button = True
+                        break
+            if has_button:
+                notes.append(f"这条上拉接在 {sig}（按键到地）上：按下时才有 {ma:.3f} mA，"
+                             f"松开约 0 —— 不是持续负载。按下时功耗 {pw:.2f} mW，"
+                             "电池板按按下时长占比算，不要按静态功耗估")
+            else:
+                notes.append(f"这条上拉在 {rails[0]}（{v:g}V）上最坏灌 {ma:.3f} mA 到 {sig}，"
+                             f"最坏功耗 {pw:.2f} mW —— 实际取决于负载是持续拉低还是高阻，"
+                             "电池供电的板子要按最坏情况算进去")
     if kind == "capacitor" and len(rails) == 1 and len(gnds) == 1:
         notes.append(f"这是 {rails[0]} 对 {gnds[0]} 的去耦电容，PCB 上必须贴着它要保护的那颗芯片的电源脚放，"
                      "走线越短越好；放远了等于没放")
@@ -614,7 +670,7 @@ def add_plan(graph: dict, spec: dict, tracks_by_net: dict | None = None) -> dict
                 "note": f"{des} 在 PCB 上还没有位置，也没有铜。需要你放置并布 "
                         f"{len(anchors)} 段线；我们只给「接哪条网络」，不代布线"})
 
-    notes = _rail_note(kind, anchors, value, nets)
+    notes = _rail_note(kind, anchors, value, nets, graph)
     if fp_guessed:
         notes.append(f"板上没有 {prefix} 开头的器件可参照，封装 {fp} 是按类型给的建议，需你确认")
     if len(anchors) > need and need:
@@ -681,6 +737,21 @@ def revalue_plan(graph: dict, des: str, value: dict) -> dict:
         return {"ok": False, "blocked": True,
                 "error": f"{des}（{comp.get('manufacturerPart') or '型号未知'}）的电气参数不是 "
                          f"「值」这一栏能表达的。换它是换型：把 {des} 换成 目标型号"}
+
+    # ---- 功能约束先过一遍：这一类改完网络全对，但电路会坏 ----
+    from . import functional as fn
+    guard = fn.cc_guard(graph, des, value)
+    if guard:
+        return {"ok": False, "blocked": True, "guard": guard,
+                "error": guard["reason"]}
+    loads = load_caps(graph)
+    if des in loads:
+        return {"ok": False, "blocked": True,
+                "guard": {"kind": "load_cap", "level": "HOLD"},
+                "error": (f"{loads[des]} —— 晶振负载电容，"
+                          f"改成 {value.get('label') or '新值'} 会让晶振不起振。"
+                          "要改请单独说这颗并确认容值，不要混在批量里")}
+
     old = comp.get("value") or ""
     new = value.get("label") or ""
     k = kind_from_designator(des)
@@ -903,10 +974,12 @@ def batch_delete_plan(graph: dict, dess: list[str], tracks_by_net: dict | None =
 
     # 逐颗过「能不能删」的闸。挡住的只是这一颗，不连坐整批 ——
     # 一批 10 颗里 1 颗是主控，工程师要的是「其余 9 颗照删，这 1 颗单独说」。
+    from . import functional as fn
     max_pin = max([int((c or {}).get("pinCount") or 0) for c in comps.values()] or [0])
     blocked: list[dict] = []
     deletable: list[str] = []
     critical: list[str] = []
+    guards: list[dict] = []
     for d in found:
         c = comps[d]
         n_pin = int(c.get("pinCount") or 0)
@@ -919,6 +992,11 @@ def batch_delete_plan(graph: dict, dess: list[str], tracks_by_net: dict | None =
             critical.append(f"{d} 是{CRITICAL_PREFIX[_prefix_of(d)]}"
                             f"（{c.get('manufacturerPart') or '型号未知'}），网络层面删完可能都还成立，"
                             "但电路会缺一整块功能")
+        # 功能约束：CC 下拉 / 复位键 / BOOT 键 / 晶振 —— 网络判据看不见
+        cc = fn.cc_guard(graph, d)
+        if cc:
+            guards.append(cc)
+        guards += fn.function_loss(graph, d, "remove")
 
     if not deletable:
         return {"ok": False, "error": "这一批里有 " + "；".join(b["reason"] for b in blocked[:3]),
@@ -1008,11 +1086,19 @@ def batch_delete_plan(graph: dict, dess: list[str], tracks_by_net: dict | None =
                        "单颗看都不成问题，一起删才露出来，处置时别按单颗的经验来")
     for a in dang:
         if a["killed"] < 2:
-            notes.append(f"{a['net']} 删完只剩 {a['rest'][0]}：删走线标 NC，或让它改接别的网络")
+            # CC 下拉的悬空处置不能说「改接别的网络」—— 那是改端口角色
+            if any(g.get("kind") == "cc_delete" and g.get("net") == a["net"] for g in guards):
+                notes.append(f"{a['net']} 删完只剩 {a['rest'][0]}：Type-C 的 CC 检测通路，"
+                             "**不要标 NC、也不要改接别的网络** —— "
+                             "要保留端口功能就换成同规格 5.1k 下拉")
+            else:
+                notes.append(f"{a['net']} 删完只剩 {a['rest'][0]}：删走线标 NC，或让它改接别的网络")
     if gone:
         notes.append(f"{len(gone)} 条网络整条消失（{'、'.join(a['net'] for a in gone[:5])}）—— "
                      "这是正常的，别在当前里找它们")
     notes += critical
+    if guards:
+        notes.append("；".join(g["reason"] for g in guards[:3]))
 
     # 这一批里有几颗是「一头电源一头地」的去耦/储能电容：整批删完网络都还成立，
     # 所以结论会是 GO —— 但电源完整性不在网络判据的视野里，必须单独说一句。
@@ -1032,6 +1118,7 @@ def batch_delete_plan(graph: dict, dess: list[str], tracks_by_net: dict | None =
         "ok": True,
         "designators": deletable,
         "blocked": blocked,
+        "guards": guards,               # 功能约束明细：CC / 复位 / BOOT
         "missing": missing,
         "affected": affected,
         "eco": eco,
@@ -1196,6 +1283,7 @@ def batch_revalue_plan(graph: dict, dess: list[str], value: dict) -> dict:
     rows: list[dict] = []
     ok_list: list[str] = []
     refused: list[dict] = []
+    blocked: list[dict] = []          # 功能约束拦下的（晶振负载 / CC 下拉）—— 不进可执行清单
     eco: list[dict] = []
     noop: list[str] = []
     for d in found:
@@ -1206,6 +1294,17 @@ def batch_revalue_plan(graph: dict, dess: list[str], value: dict) -> dict:
             # 10k 的那几颗也在候选里，但它们改前改后完全一样，改它是空动作。
             # 算进清单里，界面会显示「10kΩ → 10kΩ 可改」，BOM 还会被要求换 9 项料号。
             noop.append(d)
+            continue
+        if p.get("guard"):
+            # 已知会改坏的：晶振负载电容、Type-C CC 下拉。
+            # **绝不能进 rows / manual** —— 用户真正照着执行的是清单，不是顶部警告。
+            # 注意和「IC 换型」区分开：那是 refused（这一栏表达不了），不是会改坏。
+            g = p.get("guard") or {}
+            blocked.append({"designator": d, "reason": p.get("error") or "已知会改坏",
+                            "kind": g.get("kind") or "functional",
+                            "from": c.get("value") or "",
+                            "to": value.get("label") or "",
+                            "footprint": c.get("footprintName") or ""})
             continue
         if p.get("ok"):
             ok_list.append(d)
@@ -1224,10 +1323,16 @@ def batch_revalue_plan(graph: dict, dess: list[str], value: dict) -> dict:
                          "footprint": c.get("footprintName") or "",
                          "note": p.get("error") or "改不了"})
 
-    if not ok_list and noop:
-        return {"ok": False, "noop": noop, "refused": refused, "missing": missing,
-                "error": f"这 {len(noop)} 颗本来就已经是 {value.get('label') or '这个值'}，"
-                         "没有一颗需要改（" + "、".join(noop[:8]) + "）"}
+    if not ok_list and (blocked or noop):
+        parts = []
+        if noop:
+            parts.append(f"{len(noop)} 颗本来就已经是 {value.get('label') or '这个值'}"
+                         "（" + "、".join(noop[:8]) + "）")
+        if blocked:
+            parts.append(f"{len(blocked)} 颗被拦下：" + "；".join(
+                b["reason"] for b in blocked[:2]))
+        return {"ok": False, "noop": noop, "blocked": blocked, "refused": refused,
+                "missing": missing, "error": "没有一颗需要改：" + "；".join(parts)}
 
     if not ok_list:
         # 一颗都改不了：把「为什么」说清，别只回一句「改不了」。
@@ -1250,24 +1355,28 @@ def batch_revalue_plan(graph: dict, dess: list[str], value: dict) -> dict:
                 notes.append(f"总值变成原来的 {r:.3g} 倍 —— 这个幅度不是微调，"
                              "确认整批都该一起变，而不是只想改其中几颗")
 
-    # 晶振负载电容：批量改值最容易一起踩进去的坑。
-    # 这一段只放进 loadNote，不塞进 notes —— 判定层要用它做 HOLD 的主理由，
-    # 两边都写会在报告里出现两遍同样的话。
-    loads = load_caps(graph)
-    hit_loads = [d for d in ok_list if d in loads]
+    # 晶振负载电容 / CC 下拉：已经在循环里被拦下，这里只负责把「拦了什么」写成人话。
+    # 判定层要用它做 HOLD 的主理由，所以不塞进 notes，避免报告里出现两遍同样的话。
     load_note = ""
-    if hit_loads:
-        load_note = ("这批里混进了晶振负载电容：" + "；".join(loads[d] for d in hit_loads)
-                     + f"。负载电容通常 10–22pF，改成 {value.get('label') or '新值'} 会让晶振不起振 —— "
-                       "去耦电容可以一起改，负载电容必须单独处理")
+    if blocked:
+        load_note = ("已从可改清单里剔除 " + str(len(blocked)) + " 颗："
+                     + "；".join(b["reason"] for b in blocked[:2]))
+        if len(blocked) > 2:
+            load_note += f"（等 {len(blocked)} 颗，见下方「拦下 / 待定」）"
 
-    # 同一网络上的 RC 伙伴：整批改完，时间常数是整组一起变
+    # 同一网络上的 RC 伙伴：整批改完，时间常数是整组一起变。
+    # **只看信号网络** —— 共享 GND / 电源轨不算 RC 伙伴：
+    # 板上所有电容都下地、所有上拉都接 3V3，按「共享任意网络」算，
+    # 每批电容都会被配上一堆不相干的电阻，真正的 RC 反而被淹没。
     partners: set[str] = set()
     net_of = {}
     for d in ok_list:
         for p in (graph.get("pins") or {}).values():
             if p.get("designator") == d and p.get("net"):
-                net_of.setdefault(d, set()).add(p["net"])
+                n = p["net"]
+                if is_gnd(n) or is_rail(n):
+                    continue
+                net_of.setdefault(d, set()).add(n)
     for d in ok_list:
         pre = _prefix_of(d)
         partner = "C" if pre in ("R", "RN", "RV") else ("R" if pre == "C" else "")
@@ -1312,6 +1421,7 @@ def batch_revalue_plan(graph: dict, dess: list[str], value: dict) -> dict:
         "ok": bool(ok_list),
         "designators": ok_list,
         "refused": refused,
+        "blocked": blocked,             # 已知会改坏的：不进 rows / manual
         "noop": noop,
         "missing": missing,
         "rows": rows,
@@ -1325,7 +1435,7 @@ def batch_revalue_plan(graph: dict, dess: list[str], value: dict) -> dict:
         "to": value.get("label") or "",
         "valueSumBefore": before,
         "valueSumAfter": fmt_si(after_si, kind),
-        "loadCaps": hit_loads,
+        "loadCaps": [b["designator"] for b in blocked if b.get("kind") == "load_cap"],
         "loadNote": load_note,
         "after": apply_revalue_many(graph, ok_list, value.get("label") or ""),
     }

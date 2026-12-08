@@ -24,8 +24,11 @@ sys.path.insert(0, str(ROOT))
 from src.ingest.esch import load_design  # noqa: E402
 
 SAMPLE = ROOT / "samples/official-4layer/board/rev3-4layer"
+import os as _os
+HAVE_SAMPLES = _os.path.isdir(SAMPLE)
 
 
+@unittest.skipUnless(HAVE_SAMPLES, "samples/ 样本工程未取，见 tools/fetch-4layer-sample.sh")
 class TestPortNets(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

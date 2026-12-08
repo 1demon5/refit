@@ -21,12 +21,17 @@ from src.agent import intent, pipeline  # noqa: E402
 from src.agent.session import Session  # noqa: E402
 
 SAMPLE = "samples/official-4layer/board/rev3-4layer"
+# samples/ 是 gitignore 的 —— fresh clone 没有样本工程，这几条应该是 skip 而不是 fail。
+# 评审（2026-12-08）指出来：不说复现条件的「190 全过」是误导。
+import os as _os
+HAVE_SAMPLES = _os.path.isdir(SAMPLE)
 
 
 def _run(text, sess=None):
     return pipeline.run(text, SAMPLE, session=sess)
 
 
+@unittest.skipUnless(HAVE_SAMPLES, "samples/ 样本工程未取，见 tools/fetch-4layer-sample.sh")
 class TestNoSession(unittest.TestCase):
     def test_anaphora_without_session_still_asks(self):
         # 单句解析没有上下文，就该问，不能猜一个「差不多」的范围
@@ -35,6 +40,7 @@ class TestNoSession(unittest.TestCase):
         self.assertTrue(any("指哪几颗" in m or "指代" in m for m in r["missing"]))
 
 
+@unittest.skipUnless(HAVE_SAMPLES, "samples/ 样本工程未取，见 tools/fetch-4layer-sample.sh")
 class TestCarry(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -92,6 +98,7 @@ class TestCarry(unittest.TestCase):
         self.assertIn("一颗不剩", (r.verdict_why or [""])[0])
 
 
+@unittest.skipUnless(HAVE_SAMPLES, "samples/ 样本工程未取，见 tools/fetch-4layer-sample.sh")
 class TestChainBreaks(unittest.TestCase):
     def test_deleted_batch_cannot_be_carried(self):
         # 删完再说「这几颗」，如果往前穿透到更早那批，改的就是另一批器件 ——

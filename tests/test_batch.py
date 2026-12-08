@@ -460,3 +460,130 @@ class TestBatchExpression(unittest.TestCase):
         plan = edit.batch_revalue_plan(g, ["C1"], {"label": "100nF", "si": 1e-7})
         self.assertFalse(plan["ok"])
         self.assertIn("本来就已经是", plan["error"])
+
+
+class TestFunctionalGuards(unittest.TestCase):
+    """功能约束：网络成立，但电路会缺一整块 / 规格会被破坏。
+
+    这一组全部来自外部评审（2026-12-08）复现出来的**会真的改坏板子**的场景。
+    以前这些改动判 GO，清单照出，用户照着改，板子就坏了。
+    """
+
+    def setUp(self):
+        # R1/R2 = Type-C CC1/CC2 的 5.1k sink 下拉（J1 = TYPE-C）
+        # C7/C8 = 晶振负载电容（挂 XTAL，另一端地）
+        # SW1 = 复位键（NRST），SW2 = BOOT 选择键（BOOT0）
+        self.g = mk(
+            {"R1": ("0402WGF5101TCE", 2, "R0402", "5.1kΩ"),
+             "R2": ("0402WGF5101TCE", 2, "R0402", "5.1kΩ"),
+             "R3": ("0402WGF4701TCE", 2, "R0402", "4.7kΩ"),
+             "C1": ("CL05B104KO5NNNC", 2, "C0402", "100nF"),
+             "C7": ("CL05C220JB5NNNC", 2, "C0402", "20pF"),
+             "C8": ("CL05C220JB5NNNC", 2, "C0402", "20pF"),
+             "SW1": ("TS-1088", 2, "SW"),
+             "SW2": ("TS-1088", 2, "SW"),
+             "R9": ("0402WGF1002TCE", 2, "R0402", "10kΩ"),
+             "R10": ("0402WGF1002TCE", 2, "R0402", "10kΩ"),
+             "Y1": ("X322524MSB4SI", 2, "X3225"),
+             "J1": ("TYPE-C-31-M-12", 12, "TYPE-C"),
+             "U1": ("STM32F103C8T6", 48, "LQFP-48")},
+            {"CC1": [("J1", "5"), ("R1", "1")],
+             "CC2": [("J1", "10"), ("R2", "1")],
+             "XTAL_IN": [("Y1", "1"), ("C7", "1"), ("U1", "5")],
+             "XTAL_OUT": [("Y1", "2"), ("C8", "1"), ("U1", "6")],
+             "NRST": [("SW1", "1"), ("U1", "7"), ("R9", "1")],
+             "BOOT0": [("SW2", "1"), ("U1", "44"), ("R10", "1")]})
+
+    # ---- P0-1 晶振负载电容 ----
+    def test_crystal_load_caps_excluded_from_rows(self):
+        # 以前 C7/C8 会出现在 rows 里标「可改」，manual 里写「Value 改成 1uF」。
+        # 用户真正照着执行的是清单，不是顶部警告 —— 清单里绝不能有它们。
+        plan = edit.batch_revalue_plan(
+            self.g, ["C1", "C7", "C8"], edit.parse_value("1uF", "capacitor"))
+        self.assertTrue(plan["ok"])
+        self.assertEqual(plan["designators"], ["C1"])
+        self.assertEqual([b["designator"] for b in plan["blocked"]], ["C7", "C8"])
+        self.assertNotIn("C7", [r["designator"] for r in plan["rows"]])
+        self.assertNotIn("C8", [r["designator"] for r in plan["rows"]])
+
+    def test_single_load_cap_revalue_is_blocked(self):
+        # 单独说「把 C7 改成 1uF」也不给可执行清单
+        p = edit.revalue_plan(self.g, "C7", edit.parse_value("1uF", "capacitor"))
+        self.assertFalse(p["ok"])
+        self.assertTrue(p.get("guard"))
+        self.assertIn("晶振", p["error"])
+
+    def test_load_cap_not_in_manual(self):
+        # manual 是「需要你动手」的步骤 —— 那里更不能出现 C7/C8。
+        # manual 是从 plan["designators"] 生成的，所以只要 blocked 不进 designators，
+        # manual 就不会有它们；这条钉住「设计」而不是钉某一次输出。
+        plan = edit.batch_revalue_plan(
+            self.g, ["C1", "C7", "C8"], edit.parse_value("1uF", "capacitor"))
+        manual_src = "、".join(plan["designators"])
+        self.assertNotIn("C7", manual_src)
+        self.assertNotIn("C8", manual_src)
+        self.assertEqual(plan["loadCaps"], ["C7", "C8"])
+
+    # ---- P0-2 Type-C CC 下拉 ----
+    def test_cc_pulldown_batch_blocked(self):
+        # 5.1k 是 USB Type-C sink Rd 的规格值，改成 10k 破坏受电识别
+        plan = edit.batch_revalue_plan(
+            self.g, ["R1", "R2", "R3"], edit.parse_value("10k", "resistor"))
+        self.assertTrue(plan["ok"])
+        self.assertEqual(plan["designators"], ["R3"])
+        kinds = {b["designator"]: b["kind"] for b in plan["blocked"]}
+        self.assertEqual(kinds.get("R1"), "cc_value")
+        self.assertEqual(kinds.get("R2"), "cc_value")
+
+    def test_cc_delete_says_do_not_reroute(self):
+        # 删 CC 下拉时，「改接别的网络」是错误建议 —— 那是改了端口角色
+        from src.decide import functional as fn
+        g = fn.cc_guard(self.g, "R1")
+        self.assertIsNotNone(g)
+        self.assertEqual(g["kind"], "cc_delete")
+        self.assertIn("不要", g["reason"])
+        self.assertIn("不要改接别的网络", g["reason"])   # 必须是禁止，不是建议改接
+
+    def test_normal_resistor_value_change_not_blocked(self):
+        plan = edit.batch_revalue_plan(
+            self.g, ["R3"], edit.parse_value("10k", "resistor"))
+        self.assertEqual(plan["designators"], ["R3"])
+        self.assertEqual(plan["blocked"], [])
+
+    # ---- P0-3 复位 / BOOT 按键 ----
+    def test_reset_button_function_loss(self):
+        from src.decide import functional as fn
+        losses = fn.function_loss(self.g, "SW1", "remove")
+        self.assertTrue(losses)
+        self.assertEqual(losses[0]["tag"], "复位")
+        self.assertEqual(losses[0]["level"], "HOLD")
+        self.assertIn("复位", losses[0]["reason"])
+
+    def test_boot_button_function_loss(self):
+        from src.decide import functional as fn
+        losses = fn.function_loss(self.g, "SW2", "remove")
+        self.assertTrue(losses)
+        self.assertEqual(losses[0]["tag"], "启动选择")
+        self.assertIn("启动选择", losses[0]["reason"])
+
+    def test_plain_resistor_on_function_net_is_note_only(self):
+        # R9 挂在 NRST 上（上拉）。删它有影响，但和「复位按键丢失」不是一个量级 ——
+        # 只提示，不逼停。多数 MCU 内部自带上拉。
+        from src.decide import functional as fn
+        losses = fn.function_loss(self.g, "R9", "remove")
+        self.assertTrue(losses)
+        self.assertEqual(losses[0]["level"], "note")
+
+    # ---- P1-2 RC 伙伴 ----
+    def test_rc_partner_excludes_rails(self):
+        # 共享 GND / 电源轨不算 RC 伙伴：板上所有电容都下地，
+        # 按「共享任意网络」算，每批电容都会配一堆不相干的电阻
+        g = mk({"C1": ("X", 2, "C0402", "100nF"), "C2": ("X", 2, "C0402", "100nF"),
+                "R1": ("X", 2, "R0402", "10kΩ")},
+               {"3V3": [("C1", "1"), ("R1", "1")],
+                "GND": [("C1", "2"), ("C2", "2"), ("R1", "2")],
+                "SIG": [("C2", "1")]})
+        plan = edit.batch_revalue_plan(g, ["C1", "C2"],
+                                       edit.parse_value("1uF", "capacitor"))
+        joined = " ".join(plan["notes"])
+        self.assertNotIn("R1", joined, "共享电源轨/地的 R1 不该被算成 RC 伙伴")

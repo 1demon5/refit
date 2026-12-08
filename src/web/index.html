@@ -518,6 +518,21 @@ async function loadEditViz(d, op){
       <div class="vnote">「删后成员」掉到 1 的网络，那个焊盘会连到空气 —— 这是删器件唯一真会出问题的地方。
         网络在板上有多少段走线不按行列（太多了），只看卡片标题里的「贴着焊盘 N 段」——那才是要删的。</div>
     </div>`;
+    // 功能约束：网络层面全对，但电路会缺一整块功能 / 规格会被破坏。
+    // 这一层不是「网络判据」，是「电路判据」——必须单独摆出来。
+    const gs = e.guards||[];
+    if(gs.length){
+      const grows = gs.map(g=>`<tr>
+        <td class="detail">${esc(g.tag||g.kind||"")}</td>
+        <td class="detail">${esc(g.net||"")}</td>
+        <td class="detail" style="${g.level==="HOLD"?"color:var(--refuse);font-weight:600":"color:var(--hold)"}">${
+          g.level==="HOLD"?"必须停下来想":"提示"}</td>
+        <td class="detail">${esc(g.reason||"")}</td></tr>`).join("");
+      html += `<div class="card" style="margin-top:14px;border-left:4px solid var(--hold)">
+        <h2 style="color:var(--hold)">功能 / 规格约束 <span class="sub">网络层面看不出，但电路会受影响</span></h2>
+        <div class="tight">${tbl(["功能","网络","级别","说明"], grows)}</div>
+      </div>`;
+    }
     des = e.designator || ""; label = `${des} 要删`;
     hint = "橙框就是要删的这颗，先看清它长在哪、周围挨着谁。";
   }
@@ -649,6 +664,20 @@ async function loadEditViz(d, op){
         <div class="vnote">「本批删掉」≥2 且结论是「只剩一个焊盘」的行带 ⚠ —— 这条网络是<b>被这批删了两颗以上</b>才塌的，
           单颗看都不成问题。批量删除和逐颗删除的差别全在这几行上。</div>
       </div>`;
+      const gs = e.guards||[];
+      if(gs.length){
+        const grows = gs.map(g=>`<tr>
+          <td class="detail">${esc(g.designator||"")}</td>
+          <td class="detail">${esc(g.tag||g.kind||"")}</td>
+          <td class="detail">${esc(g.net||"")}</td>
+          <td class="detail" style="${g.level==="HOLD"?"color:var(--refuse);font-weight:600":"color:var(--hold)"}">${
+            g.level==="HOLD"?"必须停下来想":"提示"}</td>
+          <td class="detail">${esc(g.reason||"")}</td></tr>`).join("");
+        html += `<div class="card" style="margin-top:14px;border-left:4px solid var(--hold)">
+          <h2 style="color:var(--hold)">功能 / 规格约束 <span class="sub">网络层面看不出，但电路会受影响</span></h2>
+          <div class="tight">${tbl(["位号","功能","网络","级别","说明"], grows)}</div>
+        </div>`;
+      }
     }
 
     if(op === "revalue_batch"){
@@ -669,6 +698,24 @@ async function loadEditViz(d, op){
         <div class="tight">${tbl(["位号","改前","改后","封装","结论"], rows)}</div>
         <div class="vnote">改值不动 PCB、不动网络，但 BOM 上 ${list.length} 项料号要一起换 —— 漏一项就是打样回来少一颗。</div>
       </div>`;
+
+      // 「拦下 / 待定」：已知会改坏的，绝不能混进上面那张可执行清单。
+      // 用户真正照着做的是清单，不是顶部警告 —— 清单里没有，他才不会误改。
+      const blk = e.blocked||[];
+      if(blk.length){
+        const brows = blk.map(b=>`<tr>
+          <td class="detail">${esc(b.designator)}</td>
+          <td class="detail" style="color:var(--dim)">${esc(b.from||"")}</td>
+          <td class="detail" style="color:var(--refuse)">${esc(b.to||"")}</td>
+          <td class="detail">${esc(b.kind==="load_cap"?"晶振负载电容":(b.kind==="cc_value"?"Type-C CC 下拉":"功能件"))}</td>
+          <td class="detail" style="color:var(--refuse)">${esc(b.reason||"已知会改坏")}</td></tr>`).join("");
+        html += `<div class="card" style="margin-top:14px;border-left:4px solid var(--refuse)">
+          <h2 style="color:var(--refuse)">拦下 / 待定：${blk.length} 颗 <span class="sub">不在上面的可改清单里，也不在「需要你动手」的步骤里</span></h2>
+          <div class="tight">${tbl(["位号","原值","原本要改成","为什么拦","理由"], brows)}</div>
+          <div class="vnote" style="color:var(--refuse)">这几颗按上面那句话改会真的改坏电路，已从清单剔除。
+          要改它们，请单独点名并确认新值 —— 不要混在批量里。</div>
+        </div>`;
+      }
     }
 
     if(op === "add_batch"){
