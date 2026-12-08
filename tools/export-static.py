@@ -1,0 +1,182 @@
+"""把交互界面导出成**纯静态站**，供 GitHub Pages 用。
+
+为什么需要这个
+    `src/web` 是本地只读服务，判定和画图都在 Python 里跑，Pages 上没有 Python。
+    所以这里把几组问句**在本地真跑一遍**，把结果（判定 + 表格 + 三张图）
+    固化成 JSON；前端换一层数据源，交互体验不变，但只认这几组问句。
+
+    不做什么：不在浏览器里假装能跑任意句子 —— 没预演的句子会明说「静态版没收录」。
+
+    python tools/export-static.py --out build/static-site
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from src.agent import catalog, pipeline  # noqa: E402
+from src.agent.report import to_dict  # noqa: E402
+from src.web import boardview as bv  # noqa: E402
+
+P4 = ROOT / "samples" / "official-4layer" / "board" / "rev3-4layer"
+P6 = ROOT / "samples" / "synthetic-6layer"
+
+# 静态版里工程用短 id，路径不外露（别人机器上没有这个目录）
+PROJECTS = [
+    {"id": "4l", "name": "[四层样本] 官方四层板 · 96.5×49.5mm · 294 器件",
+     "path": P4, "kind": "sample"},
+    {"id": "6l", "name": "[六层样本·合成] 同板改六层 · 294 器件",
+     "path": P6, "kind": "sample"},
+]
+
+CASES = [
+    {"id": "4l-swap", "project": "4l", "text": "把 U1 换成 GD32E230C8T6",
+     "alias": ["把U1换成GD32E230C8T6", "U1 换 GD32E230C8T6"],
+     "why": "四层板换主控：库里有同封装引脚表，22 个网络要重排，2 个脚换网"},
+    {"id": "4l-unknown", "project": "4l", "text": "把 U1 换成 STM32F407VGT6",
+     "alias": ["把U1换成STM32F407VGT6"],
+     "why": "换一颗库里没有的：它不硬猜引脚，直接说缺什么"},
+    {"id": "4l-half", "project": "4l", "text": "把芯片换了",
+     "alias": ["换芯片", "芯片换了"],
+     "why": "只说半句、没给位号：它追问，而不是自己挑一颗"},
+    {"id": "4l-check", "project": "4l", "text": "检查一下这块板",
+     "alias": ["体检", "检查这块板"],
+     "why": "只体检不改：跑完铜连通性等检查，再给结论"},
+    {"id": "6l-swap", "project": "6l", "text": "把 U1 换成 GD32E230C8T6",
+     "alias": ["把U1换成GD32E230C8T6"],
+     "why": "六层板同句：层数变了，判定链路不变"},
+]
+
+
+def build_case(case: dict, proj_path: Path) -> dict:
+    t0 = time.time()
+    run = pipeline.run(case["text"], str(proj_path))
+    d = to_dict(run)
+    d["project"] = case["project"]          # 路径换成短 id，别把本机目录写到公网页面
+
+    v = None
+    pins = board = tracks = None
+    try:
+        v = bv.view(proj_path, with_tracks=True)
+    except bv.NoPcb:
+        v = None
+    except Exception:  # noqa: BLE001
+        v = None
+
+    rows = d.get("mcuPins") or []
+    des = d.get("mcu") or ""
+    if not rows:
+        # 没识别出换芯（例如只追问、只体检）：不生成整板走线图，省一份 180KB
+        tracks = None
+    if rows and des:
+        pins = {
+            "before": bv.svg_pins(None, des, rows, side="before", title="改前",
+                                  part=(d.get("source") or {}).get("name") or ""),
+            "after": bv.svg_pins(None, des, rows, side="after", title="改后",
+                                 part=(d.get("target") or {}).get("name") or ""),
+            "changed": [r for r in rows if r.get("changed")],
+        }
+
+    if v:
+        label = f"{des} → {(d.get('target') or {}).get('name') or ''}".strip(" →")
+        meta = {"board": v["size"], "layers": v["layerCount"],
+                "components": len(v["components"]), "tracks": len(v["tracks"]),
+                "pcb": v["pcb"]}
+        board = {
+            "layout": dict(svg=bv.svg_layout(v, highlight=des or None, label=label),
+                           mode="layout", note="按 .epcb2 真实坐标绘制", **meta),
+            "part": dict(svg=bv.svg_part(v, des, label=label) if des else "",
+                         mode="part", **meta),
+        }
+        if rows:
+            tracks = bv.tracks_pair(v, des or None, rows, label=label)
+            tracks.update({"size": v["size"], "layers": v["layerCount"],
+                           "tracks": len(v["tracks"]), "pcb": v["pcb"]})
+
+    d["elapsed"] = round(time.time() - t0, 2)
+    return {"run": d, "pins": pins or {"error": "没有逐脚数据"},
+            "board": board or {}, "tracks": tracks or {"error": "这个工程没有 PCB"}}
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="导出静态演示站")
+    ap.add_argument("--out", default="build/static-site")
+    ap.add_argument("--only", default=None, help="只导一个 case id（调试用）")
+    a = ap.parse_args(argv)
+
+    out = Path(a.out)
+    # 不用 shutil.rmtree：这个环境的 rmtree 被包成「移入回收站」，大目录会失败。
+    # 直接覆盖写，再把上一轮多出来的 case 清掉就行。
+    (out / "run").mkdir(parents=True, exist_ok=True)
+    for old in (out / "run").glob("*.json"):
+        old.unlink()
+
+    proj_by_id = {p["id"]: p for p in PROJECTS}
+
+    # 器件清单：一次读好，前端切工程时不用再算
+    cat_by_id = {}
+    for p in PROJECTS:
+        try:
+            c = catalog.load(str(p["path"]))
+            c["project"] = p["id"]
+            cat_by_id[p["id"]] = c
+        except Exception as e:  # noqa: BLE001
+            cat_by_id[p["id"]] = {"error": f"{type(e).__name__}: {e}"}
+
+    runs_index = []
+    for case in CASES:
+        if a.only and case["id"] != a.only:
+            continue
+        p = proj_by_id[case["project"]]
+        print(f"→ {case['id']}: {p['id']} / {case['text']}")
+        data = build_case(case, p["path"])
+        (out / "run" / f"{case['id']}.json").write_text(
+            json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        runs_index.append({"id": case["id"], "project": case["project"],
+                           "text": case["text"], "alias": case.get("alias") or [],
+                           "why": case.get("why") or "",
+                           "verdict": data["run"].get("verdict"),
+                           "kb": round((out / "run" / f"{case['id']}.json").stat().st_size / 1024)})
+        print(f"   {data['run'].get('verdict')}　{kb_label(out, case['id'])}")
+
+    static = {
+        "projects": [{"name": p["name"], "path": p["id"], "valid": True, "kind": "sample"}
+                     for p in PROJECTS],
+        "catalog": cat_by_id,
+        "runs": runs_index,
+        "hint": ("这是静态演示版，只带了左边几个预演好的问句。"
+                 "换一句没收录的会跑不了 —— 完整的任意句子推演要在本地跑 "
+                 "`python -m src.web`。"),
+    }
+    (out / "static.js").write_text(
+        "window.REFIT_STATIC = " + json.dumps(static, ensure_ascii=False) + ";\n",
+        encoding="utf-8")
+
+    html = (ROOT / "src" / "web" / "index.html").read_text(encoding="utf-8")
+    html = html.replace("<title>REFIT · 一句话改版推演</title>",
+                        "<title>REFIT · 一句话改版推演（静态演示）</title>")
+    html = html.replace('<span class="tag ro">只读 · 不改你的工程</span>',
+                        '<span class="tag ro">静态演示 · 结果已预演</span>')
+    html = html.replace("</head>", '<script src="static.js"></script>\n</head>')
+    (out / "index.html").write_text(html, encoding="utf-8")
+
+    total = sum(f.stat().st_size for f in out.rglob("*") if f.is_file())
+    print(f"\n输出 {out}　{len(runs_index)} 个用例　{total/1024/1024:.1f} MB")
+    return 0
+
+
+def kb_label(out: Path, cid: str) -> str:
+    f = out / "run" / f"{cid}.json"
+    return f"{f.stat().st_size/1024:.0f} KB" if f.exists() else "?"
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

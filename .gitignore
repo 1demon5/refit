@@ -10,3 +10,5 @@ runs/
 *.epcb2.bak*
 *.epcb2.bak
 samples/
+.tmp/
+build/

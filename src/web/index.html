@@ -186,13 +186,52 @@ const VC = {GO:"var(--go)",HOLD:"var(--hold)",REFUSE:"var(--refuse)",
 let last = null;
 let cat = null, picked = null;
 
+/* 静态演示模式：GitHub Pages 上只有静态文件，接口由 prebuilt 的 JSON 顶替。
+   本地跑服务时 STATIC 为 false，一切照旧走真实后端。 */
+const STATIC = !!window.REFIT_STATIC;
+
+async function api(path, opts){
+  if(!STATIC){
+    const r = await fetch(path, opts);
+    return r.json();
+  }
+  const P = window.REFIT_STATIC;
+  const u = new URL(path, location.href);
+  const p = u.pathname;
+  if(p.endsWith("/api/projects")) return {projects: P.projects};
+  if(p.endsWith("/api/catalog"))
+    return P.catalog[u.searchParams.get("project")] || {error:"静态版没收录这个工程的器件清单"};
+  if(p.endsWith("/api/run")){
+    const b = JSON.parse((opts && opts.body) || "{}");
+    const hit = (P.runs||[]).find(r=>r.project===b.project &&
+      (r.text===b.text || (r.alias||[]).includes(b.text)));
+    if(!hit) return {error: P.hint || "静态演示版只带了几个预演好的问句"};
+    const d = await (await fetch("run/"+hit.id+".json")).json();
+    window.__last = d;
+    return d.run;
+  }
+  if(p.endsWith("/api/tracks")) return window.__last ? window.__last.tracks : {error:"还没有推演结果"};
+  if(p.endsWith("/api/pins")) return window.__last ? window.__last.pins : {error:"还没有推演结果"};
+  if(p.endsWith("/api/board")){
+    const m = u.searchParams.get("mode") || "layout";
+    if(!window.__last) return {error:"还没有推演结果"};
+    const b = window.__last.board[m];
+    if(b && b.svg) return b;
+    // 走线图跟「改版落在哪」那张是同一份，静态包里只存一份
+    if(m === "tracks" && window.__last.tracks && window.__last.tracks.board)
+      return {svg: window.__last.tracks.board, mode:"tracks"};
+    return b || {error:"没有这张图"};
+  }
+  if(p.endsWith("/api/ping")) return {ok:true};
+  return {error:"静态演示版不支持这个接口"};
+}
+
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>
   ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
 
 async function loadProjects(){
   try{
-    const r = await fetch("/api/projects");
-    const d = await r.json();
+    const d = await api("/api/projects");
     const sel = $("#proj");
     if(!d.projects || !d.projects.length){
       sel.innerHTML = '<option value="">没找到 LCEDA 工程目录（可手工粘贴路径）</option>';
@@ -203,6 +242,17 @@ async function loadProjects(){
     ).join("");
     const first = d.projects.find(p=>p.valid);
     if(first){ sel.value = first.path; loadCatalog(first.path); }
+    // ?case=xxx 直接落到某个预演用例（静态演示分享链接用）
+    const want = new URLSearchParams(location.search).get("case");
+    if(want && window.REFIT_STATIC){
+      const hit = (window.REFIT_STATIC.runs||[]).find(x=>x.id===want);
+      if(hit){
+        sel.value = hit.project;
+        await loadCatalog(hit.project);
+        $("#text").value = hit.text;
+        run();
+      }
+    }
   }catch(e){
     $("#proj").innerHTML = '<option value="">读取失败</option>';
   }
@@ -214,8 +264,7 @@ async function loadCatalog(path){
   if(!path){ box.innerHTML = '<div class="pempty">先选一个工程</div>'; $("#pcount").textContent="—"; return; }
   box.innerHTML = '<div class="pempty">读取器件清单…</div>';
   try{
-    const r = await fetch("/api/catalog?project="+encodeURIComponent(path));
-    const d = await r.json();
+    const d = await api("/api/catalog?project="+encodeURIComponent(path));
     if(d.error){ box.innerHTML = `<div class="pempty">${esc(d.error)}</div>`; return; }
     cat = d;
     $("#pcount").textContent = `${d.total} 个`
@@ -378,13 +427,37 @@ async function loadViz(d){
   const mcu = d.mcu || "";
   const tgt = (d.target && d.target.name) || "";
   const pinRows = d.mcuPins || [];
+  const des0 = mcu || ((d.intent||{}).designator || "");
+  const label0 = (mcu && tgt) ? `${mcu} → ${tgt}` : des0;
   let html = "";
+
+  // ---- 第一张：走线 + 换版脚。工程师第一眼要知道「改在板的哪儿、动哪几根线」
+  if(mcu){
+    try{
+      const t = await api("/api/tracks",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({project:d.project, des:mcu, rows:pinRows, label:label0})});
+      if(t && !t.error && !t.nopcb){
+        const chg = t.changed || [];
+        html += `<div class="card" style="margin-top:14px">
+          <h2>改版落在哪 <span class="sub">${esc(mcu)} · ${t.tracks||0} 段真实走线 · ${chg.length} 个脚要动</span></h2>
+          ${t.zoom ? `<div class="boardwrap">${t.zoom}</div>
+            <div class="vnote" style="margin-top:7px">↑ ${esc(mcu)} 周边放大。橙色圆圈 = 要改的脚，
+              引线接到左边标签，第二行是「改前网络 → 改后网络」，写「悬空」表示这个脚不再接东西。</div>` : ""}
+          ${t.board ? `<div class="boardwrap" style="margin-top:10px">${t.board}</div>
+            <div class="vnote" style="margin-top:7px">↑ 整板。橙色框是 ${esc(mcu)}，橙色粗线是这个脚在板上现有的走线。</div>` : ""}
+          ${(t.notes||[]).map(n=>`<div class="vnote">· ${esc(n)}</div>`).join("")}
+        </div>`;
+      } else if(t && t.nopcb){
+        html += `<div class="card" style="margin-top:14px"><h2>改版落在哪</h2>
+          <div class="vnote">${esc(t.nopcb)}　这个工程只有原理图、没有 PCB，画不出板级位置，只能按下面的表格核对。</div></div>`;
+      }
+    }catch(e){ /* 图是辅助，画不出不影响判定 */ }
+  }
 
   if(pinRows.length && mcu){
     try{
-      const r = await fetch("/api/pins",{method:"POST",headers:{"Content-Type":"application/json"},
+      const p = await api("/api/pins",{method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({rows:pinRows,des:mcu,from:(d.source&&d.source.name)||"",to:tgt})});
-      const p = await r.json();
       if(p.before){
         const ch = p.changed || [];
         const rows = ch.map(c=>`<tr>
@@ -409,30 +482,28 @@ async function loadViz(d){
     }catch(e){ /* 图是辅助，画不出不影响判定 */ }
   }
 
-  const des = mcu || ((d.intent||{}).designator || "");
-  const label = (mcu && tgt) ? `${mcu} → ${tgt}` : des;
   const base = `/api/board?project=${encodeURIComponent(d.project||"")}`
-    + `&des=${encodeURIComponent(des)}&label=${encodeURIComponent(label)}&mode=`;
+    + `&des=${encodeURIComponent(des0)}&label=${encodeURIComponent(label0)}&mode=`;
   try{
-    const r = await fetch(base+"layout");
-    const b = await r.json();
+    const b = await api(base+"layout");
     if(b.nopcb){
-      html += `<div class="card" style="margin-top:14px"><h2>板子</h2>
+      if(!html) html += `<div class="card" style="margin-top:14px"><h2>板子</h2>
         <div class="vnote">${esc(b.nopcb)}　这个工程没有 PCB，画不出板级视图，只能按表格核对。</div></div>`;
     }else if(b.error){
       html += `<div class="card err" style="margin-top:14px"><h2>板子</h2>
         <div class="vnote">${esc(b.error)}</div></div>`;
     }else{
       html += `<div class="card" style="margin-top:14px">
-        <h2>板子 <span class="sub">${b.board.mmW} × ${b.board.mmH} mm · ${b.layers} 层 · ${b.components} 器件</span></h2>
+        <h2>板子全貌 <span class="sub">${b.board.mmW} × ${b.board.mmH} mm · ${b.layers} 层 · ${b.components} 器件</span></h2>
         <div class="tabs" id="vtabs">
           <span class="tab on" data-mode="layout">布局</span>
           <span class="tab" data-mode="tracks">走线</span>
-          ${des?`<span class="tab" data-mode="part">${esc(des)} 放大</span>`:""}
+          ${des0?`<span class="tab" data-mode="part">${esc(des0)} 放大</span>`:""}
         </div>
         <div class="boardwrap" id="bsvg">${b.svg}</div>
         <div class="vnote">由 ${esc(b.pcb)} 的真实坐标绘制：器件框 = 该器件焊盘的外接框，
-          橙色虚线框与标签就是被换的那颗。不是 3D 渲染，不含丝印、铜皮填充与阻焊；比例即实际尺寸。</div>
+          橙色虚线框与标签就是被换的那颗。这里只标位置，不带换版标注（标注在上面那张）。
+          不是 3D 渲染，不含丝印、铜皮填充与阻焊；比例即实际尺寸。</div>
       </div>`;
     }
   }catch(e){}
@@ -448,8 +519,7 @@ async function loadViz(d){
         const zone = $("#bsvg");
         zone.innerHTML = '<div class="vload">绘制中…</div>';
         try{
-          const rr = await fetch(base + t.dataset.mode);
-          const bb = await rr.json();
+          const bb = await api(base + t.dataset.mode);
           zone.innerHTML = bb.svg
             || `<div class="vload">${esc(bb.error || bb.nopcb || "画不出来")}</div>`;
         }catch(err){
@@ -469,9 +539,8 @@ async function run(){
   btn.disabled = true;
   btn.innerHTML = '<span class="spin"></span>推演中…';
   try{
-    const r = await fetch("/api/run",{method:"POST",headers:{"Content-Type":"application/json"},
+    const d = await api("/api/run",{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({project,text})});
-    const d = await r.json();
     if(d.error){
       $("#out").innerHTML = `<div class="card err"><b>没跑成</b><div style="margin-top:6px">${esc(d.error)}</div></div>`;
       $("#meta").textContent = "出错";

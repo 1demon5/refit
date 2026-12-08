@@ -157,6 +157,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path.startswith("/api/pins"):
             return self._pins()
+        if self.path.startswith("/api/tracks"):
+            return self._tracks()
         if not self.path.startswith("/api/run"):
             return self._send(404, b"not found", "text/plain")
         try:
@@ -176,6 +178,30 @@ class Handler(BaseHTTPRequestHandler):
 
         try:
             return self._json(run_one(text, project))
+        except Exception as e:  # noqa: BLE001
+            traceback.print_exc()
+            return self._json({"error": f"{type(e).__name__}: {e}"}, 500)
+
+    def _tracks(self):
+        """走线图 + 换版脚的标注：整板一张看位置，器件周边一张看具体哪几个脚。"""
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(n) or b"{}")
+        except Exception:  # noqa: BLE001
+            return self._json({"error": "请求体不是合法 JSON"}, 400)
+        project = (body.get("project") or "").strip()
+        des = (body.get("des") or "").strip() or None
+        rows = body.get("rows") or []
+        if not project or not Path(project).exists():
+            return self._json({"error": f"工程目录不存在：{project}"}, 400)
+        try:
+            v = boardview.view(project, with_tracks=True)
+            out = boardview.tracks_pair(v, des, rows, label=body.get("label") or "")
+            out.update({"size": v["size"], "layers": v["layerCount"],
+                        "tracks": len(v["tracks"]), "pcb": v["pcb"]})
+            return self._json(out)
+        except boardview.NoPcb as e:
+            return self._json({"nopcb": str(e)}, 200)
         except Exception as e:  # noqa: BLE001
             traceback.print_exc()
             return self._json({"error": f"{type(e).__name__}: {e}"}, 500)

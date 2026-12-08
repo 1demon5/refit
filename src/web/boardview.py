@@ -77,12 +77,20 @@ def view(project: str | Path, with_tracks: bool = True) -> dict:
     for key, pv in pins.items():
         if pv.get("x") is None or pv.get("y") is None:
             continue
+        # 焊盘的 w/h 是**封装坐标系**下的长宽：器件转了 90° 之后，
+        # 板上看到的横条其实还是那个 w=10.6/h=59 的竖条。不换过来，
+        # QFP 四边的焊盘会沿长度方向叠成一条黄带（0.5mm 间距 × 1.5mm 焊盘）。
+        w_ = pv.get("w") or 20.0
+        h_ = pv.get("h") or 20.0
+        ang = (comps.get(pv["designator"]) or {}).get("angle") or 0
+        if int(round(ang)) % 180 == 90:
+            w_, h_ = h_, w_
         by_des.setdefault(pv["designator"], []).append({
             "key": key,
             "n": str(pv.get("pinNumber", "")),
             "net": pv.get("net") or "",
             "x": pv["x"], "y": pv["y"],
-            "w": pv.get("w") or 20.0, "h": pv.get("h") or 20.0,
+            "w": w_, "h": h_,
         })
 
     comp_list = []
@@ -146,6 +154,15 @@ class Frame:
         self.y0 = board["y"] + margin          # 上边（y 值更大）
         self.w = board["w"] + 2 * margin
         self.h = board["h"] + 2 * margin
+
+    @classmethod
+    def window(cls, cx: float, cy: float, w: float, h: float) -> "Frame":
+        """按板坐标的一块矩形开窗（局部放大用）。"""
+        o = cls.__new__(cls)
+        o.x0 = cx - w / 2
+        o.y0 = cy + h / 2
+        o.w, o.h = w, h
+        return o
 
     def x(self, v: float) -> float:
         return v - self.x0
@@ -402,51 +419,260 @@ def svg_part(v: dict, des: str, rows: list[dict] | None = None,
 
 # ---------------------------------------------------------------- 走线图
 
-def svg_tracks(v: dict, max_segments: int = 24000) -> str:
+# 走线图专用配色：底深，普通线按层，**要动的线**用亮橙加粗
+TRK_BG = "#0f1520"
+TRK_PLATE = "#141d2b"
+TRK_EDGE = "#2a3a52"
+TRK_HOT = "#ff6b35"      # 改版后要接的新网络 / 要挪的线
+TRK_WARM = "#ffc45c"     # 改版前的老网络（要被断开的那根）
+TRK_PAD = "#e8c46a"
+TRK_VIA = "#cfd8e3"
+
+
+def changed_pins(rows: list[dict] | None) -> list[dict]:
+    """从逐脚表里挑出「网络变了」的脚。空串表示悬空，同样算变化。"""
+    out = []
+    for r in rows or []:
+        b = str(r.get("before") or "").strip()
+        a = str(r.get("after") or "").strip()
+        if b != a:
+            out.append({"n": str(r.get("n") or "").strip(),
+                        "name": r.get("name") or "",
+                        "before": b, "after": a})
+    return out
+
+
+def _seg_hits(f: Frame, t: dict) -> bool:
+    """线段是否落在当前窗口里（含线宽余量）。窗口图靠它裁掉看不见的段。"""
+    xs = (t["x1"], t["x2"])
+    ys = (t["y1"], t["y2"])
+    m = (t.get("w") or 0) / 2 + 20
+    return (max(xs) + m >= f.x0 and min(xs) - m <= f.x0 + f.w
+            and max(ys) + m >= f.y0 - f.h and min(ys) - m <= f.y0)
+
+
+def svg_tracks(v: dict, max_segments: int = 24000, des: str | None = None,
+               rows: list[dict] | None = None, window: tuple | None = None,
+               detail: bool = False, title: str = "") -> str:
+    """走线图。可选把「换版的脚」和它们的网络描出来。
+
+    window=(cx, cy, w, h) 开局部放大；detail=True 时给每个变化脚写标签
+    （整板图上写不下，会糊成一片，所以只在放大图里写）。
+    """
     b = v["board"]
-    f = Frame(b, margin=max(40, b["w"] * 0.015))
+    f = Frame.window(*window) if window else Frame(b, margin=max(40, b["w"] * 0.015))
     W, H = f.w, f.h
-    out = [f'<rect x="0" y="0" width="{_num(W)}" height="{_num(H)}" fill="#0f1520"/>',
+    out = [f'<rect x="0" y="0" width="{_num(W)}" height="{_num(H)}" fill="{TRK_BG}"/>',
            f'<rect x="{_num(f.x(b["x"]))}" y="{_num(f.y(b["y"]))}" width="{_num(b["w"])}" '
-           f'height="{_num(b["h"])}" fill="#141d2b" stroke="#2a3a52" stroke-width="{_num(max(2, W/800))}"/>']
+           f'height="{_num(b["h"])}" fill="{TRK_PLATE}" stroke="{TRK_EDGE}" '
+           f'stroke-width="{_num(max(2, W/800))}"/>']
 
-    segs = v["tracks"][:max_segments]
-    by_layer: dict = {}
+    ch = changed_pins(rows) if des else []
+    hot = {c["before"] for c in ch if c["before"]} | {c["after"] for c in ch if c["after"]}
+
+    segs = [t for t in v["tracks"][:max_segments] if _seg_hits(f, t)]
+    base_by_layer: dict = {}
+    hot_paths: list[str] = []
     for t in segs:
-        by_layer.setdefault(t.get("layer"), []).append(t)
-    for layer, ts in sorted(by_layer.items(), key=lambda kv: (kv[0] is None, kv[0])):
-        color, _name = LAYER.get(layer, ("#7f8fa6", "?"))
-        d = "".join(f'M{_num(f.x(t["x1"]))} {_num(f.y(t["y1"]))}'
-                    f'L{_num(f.x(t["x2"]))} {_num(f.y(t["y2"]))}' for t in ts)
-        width = max(1.2, W / 900)
-        out.append(f'<path d="{d}" stroke="{color}" stroke-width="{_num(width)}" '
-                   f'fill="none" stroke-linecap="round" opacity="0.92"/>')
+        d = (f'M{_num(f.x(t["x1"]))} {_num(f.y(t["y1"]))}'
+             f'L{_num(f.x(t["x2"]))} {_num(f.y(t["y2"]))}')
+        if t.get("net") in hot:
+            hot_paths.append(d)
+        else:
+            base_by_layer.setdefault(t.get("layer"), []).append(d)
 
-    for p in (v["pins"].values() if v.get("pins") else []):
-        for q in p:
+    for layer, ds in sorted(base_by_layer.items(), key=lambda kv: (kv[0] is None, kv[0])):
+        color, _name = LAYER.get(layer, ("#7f8fa6", "?"))
+        out.append(f'<path d="{"".join(ds)}" stroke="{color}" stroke-width="{_num(max(1.2, W/900))}" '
+                   f'fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.75"/>')
+
+    # 高亮网络压在最上层，先描一圈深色衬边，浅底深底都能看清
+    if hot_paths:
+        d = "".join(hot_paths)
+        w = max(3.0, W / 620)
+        out.append(f'<path d="{d}" stroke="#0b0f16" stroke-width="{_num(w*2.1)}" fill="none" '
+                   f'stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>')
+        out.append(f'<path d="{d}" stroke="{TRK_HOT}" stroke-width="{_num(w)}" fill="none" '
+                   f'stroke-linecap="round" stroke-linejoin="round"/>')
+
+    def _vis(x: float, y: float, pad: float = 40) -> bool:
+        return (f.x0 - pad <= x <= f.x0 + f.w + pad) and (f.y0 - f.h - pad <= y <= f.y0 + pad)
+
+    comp = next((c for c in v["components"] if c["designator"] == des), None)
+    # 器件本体：不做这块底色，放大图里就看不出中间那块空区是芯片
+    if comp:
+        out.append(f'<rect x="{_num(f.x(comp["x1"]))}" y="{_num(f.y(comp["y1"]))}" '
+                   f'width="{_num(max(comp["x2"]-comp["x1"],1))}" '
+                   f'height="{_num(max(comp["y2"]-comp["y1"],1))}" '
+                   f'fill="#22334c" fill-opacity="0.55"/>')
+
+    for pads in (v["pins"].values() if v.get("pins") else []):
+        for q in pads:
+            if not _vis(q["x"], q["y"]):
+                continue
             px, py = f.x(q["x"]), f.y(q["y"])
             out.append(f'<rect x="{_num(px-q["w"]/2)}" y="{_num(py-q["h"]/2)}" '
-                       f'width="{_num(max(q["w"],2))}" height="{_num(max(q["h"],2))}" fill="#e8c46a"/>')
+                       f'width="{_num(max(q["w"],2))}" height="{_num(max(q["h"],2))}" '
+                       f'fill="{TRK_PAD}"/>')
     for via in v.get("vias") or []:
-        if via.get("x") is None:
+        if via.get("x") is None or not _vis(via["x"], via["y"], 0):
             continue
         r = max((via.get("diameter") or 24) / 2, 4)
         out.append(f'<circle cx="{_num(f.x(via["x"]))}" cy="{_num(f.y(via["y"]))}" '
-                   f'r="{_num(r)}" fill="#cfd8e3" opacity="0.55"/>')
+                   f'r="{_num(r)}" fill="{TRK_VIA}" opacity="0.5"/>')
 
     # 器件轮廓与位号：走线图不加参照物就看不出哪儿是哪儿
     fs = max(16, W / 110)
     for c in v["components"]:
+        if not (_vis(c["x1"], c["y1"]) or _vis(c["x2"], c["y2"])):
+            continue
         x1, x2 = f.x(c["x1"]), f.x(c["x2"])
         y1, y2 = f.y(c["y2"]), f.y(c["y1"])
+        is_des = c["designator"] == des
         out.append(f'<rect x="{_num(x1)}" y="{_num(y1)}" width="{_num(max(x2-x1,1))}" '
-                   f'height="{_num(max(y2-y1,1))}" fill="none" stroke="#5f7fa8" '
-                   f'stroke-width="{_num(max(1, W/1600))}" opacity="0.55"/>')
-        if c["pins"] >= 8:
+                   f'height="{_num(max(y2-y1,1))}" fill="none" '
+                   f'stroke="{TRK_WARM if is_des else "#5f7fa8"}" '
+                   f'stroke-width="{_num(max(1, W/1600) * (2.2 if is_des else 1))}" '
+                   f'opacity="{0.95 if is_des else 0.55}"/>')
+        if c["pins"] >= 8 or is_des:
             out.append(f'<text class="d" x="{_num(x1+(x2-x1)/2)}" '
                        f'y="{_num(y1+(y2-y1)/2+fs*0.35)}" font-size="{_num(fs)}" '
-                       f'fill="#9fb4cf" text-anchor="middle">{_esc(c["designator"])}</text>')
+                       f'fill="{"#ffd9a8" if is_des else "#9fb4cf"}" text-anchor="middle">'
+                       f'{_esc(c["designator"])}</text>')
+
+    # ---------------------------------------------------------------- 变化脚标记
+    pads_by_n = {}
+    for q in (v["pins"].get(des) or []) if des else []:
+        pads_by_n.setdefault(str(q["n"]).strip(), []).append(q)
+
+    marks = [c for c in ch if c["n"] in pads_by_n]
+    cx = cy = None
+    if comp:
+        cx, cy = (comp["x1"] + comp["x2"]) / 2, (comp["y1"] + comp["y2"]) / 2
+
+    # 整板图上只画环 + 一个汇总标签，不写每个脚的名字（写不下）
+    if marks and not detail:
+        for c in marks:
+            for q in pads_by_n[c["n"]]:
+                px, py = f.x(q["x"]), f.y(q["y"])
+                r = max(fs * 0.6, W / 75)
+                out.append(f'<circle cx="{_num(px)}" cy="{_num(py)}" r="{_num(r)}" fill="none" '
+                           f'stroke="{TRK_HOT}" stroke-width="{_num(max(2, W/700))}"/>')
+                out.append(f'<circle cx="{_num(px)}" cy="{_num(py)}" r="{_num(r*1.9)}" fill="none" '
+                           f'stroke="{TRK_HOT}" stroke-width="{_num(max(1, W/1400))}" '
+                           f'stroke-dasharray="{_num(r*0.7)} {_num(r*0.5)}" opacity="0.8"/>')
+        if comp:
+            fs_lab = max(fs * 1.6, W / 58)
+            x1, y1 = f.x(comp["x1"]), f.y(comp["y1"])
+            w, h = f.x(comp["x2"]) - x1, f.y(comp["y2"]) - y1
+            lab = title or f"{des} · {len(marks)} 脚换网"
+            tw = len(lab) * fs_lab * 0.60 + fs_lab * 1.1
+            ty = y1 + h + fs_lab * 1.9
+            out.append(f'<rect x="{_num(x1)}" y="{_num(ty - fs_lab*1.3)}" width="{_num(tw)}" '
+                       f'height="{_num(fs_lab*1.7)}" rx="{_num(fs_lab*0.26)}" fill="{TRK_HOT}"/>')
+            out.append(f'<text x="{_num(x1 + fs_lab*0.5)}" y="{_num(ty - fs_lab*0.12)}" '
+                       f'font-size="{_num(fs_lab*0.9)}" fill="#1a0d06">{_esc(lab)}</text>')
+
+    # 放大图：标签一律引到画布左右两侧的列里，不压在焊盘上
+    if marks and detail:
+        fs2 = max(14, W / 64)
+        th = fs2 * 2.55
+        col: dict[bool, list] = {False: [], True: []}
+        top_lim, bot_lim = fs * 3.4, H - fs * 0.9
+        order = sorted(marks, key=lambda c: (pads_by_n[c["n"]][0]["y"], c["n"]))
+        for c in order:
+            q = max(pads_by_n[c["n"]], key=lambda z: abs(z["w"] * z["h"]))
+            px, py = f.x(q["x"]), f.y(q["y"])
+            r = max(fs2 * 0.52, W / 110)
+            out.append(f'<circle cx="{_num(px)}" cy="{_num(py)}" r="{_num(r)}" fill="none" '
+                       f'stroke="{TRK_HOT}" stroke-width="{_num(max(2.5, W/700))}"/>')
+            out.append(f'<circle cx="{_num(px)}" cy="{_num(py)}" r="{_num(r*0.5)}" '
+                       f'fill="{TRK_HOT}" opacity="0.85"/>')
+
+            right = (cx is None) or (q["x"] >= cx)
+            l1 = f'{c["n"]} {c["name"]}'.strip()
+            l2 = f'{c["before"] or "—"} → {c["after"] or "悬空"}'
+            tw = max(len(l1), len(l2)) * fs2 * 0.60 + fs2 * 1.1
+            # 纵向避让：同一列里挤在一起就往下推，推到底再往上找位置
+            ty = min(max(py, top_lim), bot_lim)
+            step = th * 1.05
+            for i in range(48):
+                cand = ty + step * (i // 2 + 1) * (1 if i % 2 == 0 else -1)
+                if top_lim <= cand <= bot_lim and all(abs(cand - y) > step for y in col[right]):
+                    ty = cand
+                    break
+            col[right].append(ty)
+
+            if right:
+                bx = W - fs2 * 0.9 - tw
+                tx, anchor = W - fs2 * 1.35, "end"
+            else:
+                bx, tx, anchor = fs2 * 0.9, fs2 * 1.35, "start"
+            edge = bx if right else bx + tw
+            hook = edge + (-fs2 * 1.15 if right else fs2 * 1.15)
+            out.append(f'<path d="M{_num(px)} {_num(py)}L{_num(hook)} {_num(py)}'
+                       f'L{_num(hook)} {_num(ty)}L{_num(edge)} {_num(ty)}" '
+                       f'stroke="{TRK_HOT}" stroke-width="{_num(max(1.1, W/1300))}" '
+                       f'fill="none" opacity="0.85"/>')
+            out.append(f'<rect x="{_num(bx)}" y="{_num(ty - th/2)}" width="{_num(tw)}" '
+                       f'height="{_num(th)}" rx="{_num(fs2*0.3)}" fill="#120d08" '
+                       f'stroke="{TRK_HOT}" stroke-width="{_num(max(1, W/1500))}"/>')
+            out.append(f'<text class="d" x="{_num(tx)}" y="{_num(ty - fs2*0.22)}" '
+                       f'font-size="{_num(fs2)}" fill="#ffd9a8" text-anchor="{anchor}">{_esc(l1)}</text>')
+            out.append(f'<text class="d" x="{_num(tx)}" y="{_num(ty + fs2*1.02)}" '
+                       f'font-size="{_num(fs2)}" fill="{TRK_HOT}" text-anchor="{anchor}">{_esc(l2)}</text>')
+
+    # 图例不画在 SVG 里：整板坐标系 3914 宽、渲染到 1200px 时字会缩到 9px 看不清。
+    # 交给页面用正常字号写（tracks_pair 的 notes 字段）。
     return _svg(W, H, "".join(out))
+
+
+def tracks_pair(v: dict, des: str | None, rows: list[dict] | None,
+                label: str = "") -> dict:
+    """一次出两张：整板走线（看位置）+ 该器件周边放大（看具体哪两个脚）。"""
+    ch = changed_pins(rows) if des else []
+    board = svg_tracks(v, des=des, rows=rows,
+                       title=(f"{des} · {len(ch)} 脚换网" if des and ch else ""))
+    zoom = ""
+    comp = next((c for c in v["components"] if c["designator"] == des), None) if des else None
+    if comp:
+        cw = max(comp["x2"] - comp["x1"], comp["y2"] - comp["y1"])
+        span = max(cw * 3.4, 640)
+        b = v["board"]
+        w = min(span, b["w"] + 120)
+        h = min(span * 0.64, b["h"] + 120)
+        hw, hh = w / 2, h / 2
+        cx = (comp["x1"] + comp["x2"]) / 2
+        cy = (comp["y1"] + comp["y2"]) / 2
+        # 别把窗口开到板外：越界就整体平移回来
+        cx = min(max(cx, b["x"] - 40 + hw), b["x"] + b["w"] + 40 - hw)
+        cy = min(max(cy, b["y"] - b["h"] - 40 + hh), b["y"] + 40 - hh)
+        zoom = svg_tracks(v, des=des, rows=rows, window=(cx, cy, w, h),
+                          detail=True, title=label)
+
+    on_board = {t.get("net") for t in v["tracks"]}
+    old_nets = sorted({c["before"] for c in ch if c["before"]})
+    new_nets = sorted({c["after"] for c in ch if c["after"]})
+    notes = []
+    if ch:
+        notes.append(f"橙色圆圈 + 引线 = 要改的 {len(ch)} 个脚；第二行是「改前网络 → 改后网络」，"
+                     f"改后写「悬空」表示这个脚不再接任何东西。")
+        hit = [n for n in old_nets if n in on_board]
+        notes.append(f"橙色粗线 = 改前网络在板上的实际走线（{len(hit)}/{len(old_nets)} 个网络在板上找得到："
+                     f"{'、'.join(hit) if hit else '无'}）。"
+                     f"这些就是要拆掉或改道的线，在放大图里能看清从哪个脚出发、走到哪。")
+        miss = [n for n in new_nets if n not in on_board]
+        if miss:
+            notes.append(f"改后网络 {'、'.join(miss)} 在原板上没有走线 —— 图上画不出来，"
+                         f"因为那是要新连的线，不是现有铜。这也是为什么「改版后的走线图」只能由你画："
+                         f"我们不替你布线。")
+    notes.append("走线、焊盘、过孔全部取自 .epcb2 的真实坐标，一段都没有补画；"
+                 "不含铜皮填充和丝印。")
+    return {"board": board, "zoom": zoom, "changed": ch,
+            "hotNets": sorted(set(old_nets) | set(new_nets)),
+            "onBoard": [n for n in old_nets if n in on_board],
+            "missing": [n for n in new_nets if n not in on_board],
+            "notes": notes}
 
 
 def main(argv=None) -> int:
