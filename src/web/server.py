@@ -21,12 +21,13 @@ import traceback
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from src.agent import pipeline  # noqa: E402
+from src.agent import catalog, pipeline  # noqa: E402
 from src.agent.report import to_dict  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -100,9 +101,24 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, INDEX.read_bytes(), "text/html; charset=utf-8")
         if self.path.startswith("/api/projects"):
             return self._json({"projects": list_projects()})
+        if self.path.startswith("/api/catalog"):
+            return self._catalog()
         if self.path.startswith("/api/ping"):
             return self._json({"ok": True, "t": time.time()})
         return self._send(404, b"not found", "text/plain")
+
+    def _catalog(self):
+        qs = parse_qs(urlparse(self.path).query)
+        project = (qs.get("project") or [""])[0].strip()
+        if not project:
+            return self._json({"error": "缺少 project 参数"}, 400)
+        if not Path(project).exists():
+            return self._json({"error": f"工程目录不存在：{project}"}, 400)
+        try:
+            return self._json(catalog.load(project))
+        except Exception as e:  # noqa: BLE001
+            traceback.print_exc()
+            return self._json({"error": f"{type(e).__name__}: {e}"}, 500)
 
     def do_POST(self):
         if not self.path.startswith("/api/run"):

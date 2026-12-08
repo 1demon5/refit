@@ -161,6 +161,17 @@ class Run:
         if it["action"] == "audit":
             return self._audit()
 
+        if it["action"] == "remove":
+            # 认得出意图，但这条链路没做：删器件会改变网络成员数，
+            # 判据得跟着改（哪些网络只剩一个焊盘、哪些走线悬空），不能拿换型的逻辑凑。
+            cur = it["designator"] or it["source_hint"] or ""
+            return self.stop(
+                "REFUSE",
+                [f"「删除 {cur}」这条目前不做：删器件会改变网络成员数，"
+                 "判断口径与换型不同，不拿换型的逻辑凑一个结果",
+                 "现在能做的是：换成同封装替代型号（界面左侧器件清单里点一下）／只体检"],
+                "remove", "删除器件", f"意图为删除 {cur}，超出当前能力范围")
+
         # 2. 认位号
         mcu = it["designator"]
         if not mcu and it["role"] == "mcu":
@@ -180,7 +191,17 @@ class Run:
         if not mcu:
             return self.stop("NEED_INFO", ["没说换哪一颗"], "ref", "认位号", "位号为空")
         if mcu not in graph["components"]:
-            return self.stop("NEED_INFO", [f"工程里没有位号 {mcu}"],
+            # 位号敲错是高频手误，把「板上有哪些」直接给他，别只回一句"没有"
+            same = sorted(d for d in graph["components"]
+                          if d[:1].upper() == mcu[:1].upper())
+            mcus = sorted(d for d, c in graph["components"].items()
+                          if len(c.get("pins") or []) >= 16)
+            why = [f"工程里没有位号 {mcu}（共 {len(graph['components'])} 个器件）"]
+            if same:
+                why.append(f"同前缀的位号有：{', '.join(same)}")
+            if mcus:
+                why.append(f"可换的主控候选：{', '.join(mcus)}")
+            return self.stop("NEED_INFO", why,
                              "ref", "认位号", f"{mcu} 不在 {len(graph['components'])} 个器件里")
         if it["designator"]:
             self.step("ref", "认位号", "PASS", f"{mcu} 在工程里")

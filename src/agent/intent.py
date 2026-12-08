@@ -9,6 +9,7 @@
     "帮我把主控换成 GD32F303，别动调试口"        swap   ?  / GD32F303 + 锁定
     "检查一下这块板"                            audit  （只体检，不改）
     "晶振负载电容改到 8pF"                      peripheral
+    "删除 SC0603F3900F2BNRH"                  remove （**识别得出，但当前不执行**）
 
 解析不出来就返回 ok=False + missing，由调用方原样转述给用户，
 不做"最可能的猜测"。
@@ -26,6 +27,9 @@ RE_PART = re.compile(r"(?<![A-Za-z0-9])([A-Z][A-Z0-9]{2,}(?:-[A-Z0-9]+)*(?:\([A-
 
 RE_SWAP = re.compile(r"换成|换为|换掉|替换成?|改成|改为|代换|换料|换型|国产替代|替代")
 RE_PERIPH = re.compile(r"负载电容|晶振|晶体|外围|上下拉|分压|去耦|CL\s*值|重算")
+# 删除器件：先认出来，再由编排队如实说「暂不做」——
+# 假装没看懂比明确拒绝更糟，用户会以为是自己没说清楚。
+RE_REMOVE = re.compile(r"删除|删掉|删去|去掉|移除|拿掉|拆掉|不要了|省掉")
 RE_AUDIT = re.compile(r"检查|体检|验收|核对|证明|对比|看看|评估|审一?下|审")
 
 # 「别动调试口」→ 落到具体网络
@@ -95,9 +99,12 @@ def parse(text: str) -> dict:
     parts = find_parts(raw)
     designators = find_designators(raw)
 
-    # 动作判定：换型优先，其次外围，最后体检
+    # 动作判定：删除优先（否则「删掉 U3 换成 xx」会被当成换型），换型其次，外围，最后体检
     swap_verb = RE_SWAP.search(raw)
-    if swap_verb:
+    remove_verb = RE_REMOVE.search(raw)
+    if remove_verb and not swap_verb:
+        res["action"] = "remove"
+    elif swap_verb:
         res["action"] = "swap"
     elif RE_PERIPH.search(raw):
         res["action"] = "peripheral"
@@ -119,8 +126,11 @@ def parse(text: str) -> dict:
             res["source_hint"] = before[-1][0]
     else:
         # 没有换型动词：若只有一个型号，按目标理解（如「U3 用 TP4056」）
-        if len(parts) == 1:
+        # 但「删除 SC0603...」里的型号是被删对象，不能当成换型目标
+        if len(parts) == 1 and res["action"] != "remove":
             res["target"] = parts[0][0]
+        elif len(parts) == 1:
+            res["source_hint"] = parts[0][0]
 
     if designators:
         # 有多个位号时，取第一个；多余的留给 hint 提示
@@ -141,6 +151,15 @@ def parse(text: str) -> dict:
     if res["action"] == "unknown":
         res["missing"].append("没看懂要做什么（换型 / 重算外围 / 只体检）")
         res["hint"] = "例如：把 U3 换成 TP4056"
+        return res
+
+    if res["action"] == "remove":
+        # 认得出，但不在当前能力范围内 —— 由编排队如实说明，不在这里假装看不懂
+        if not res["designator"] and not res["source_hint"]:
+            res["missing"].append("要删哪一颗没写（位号或型号）")
+            res["hint"] = "例如：删除 U3"
+            return res
+        res["ok"] = True
         return res
 
     if res["action"] == "swap":

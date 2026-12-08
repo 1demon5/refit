@@ -332,5 +332,69 @@ class TestSixLayerSynthetic(unittest.TestCase):
         self.assertEqual(r["nets_broken"], 0, r["broken"])
 
 
+class TestCatalog(unittest.TestCase):
+    """器件清单：界面靠它把「板上有哪些型号」摊开，不能漏也不能编。"""
+
+    def setUp(self):
+        from src.agent import catalog
+        self.cat = catalog.load(GRAPH_C)
+
+    def test_lists_every_component(self):
+        g = json.loads(GRAPH_C.read_text(encoding="utf-8"))
+        self.assertEqual(self.cat["total"], len(g["components"]))
+
+    def test_part_names_read_from_project(self):
+        by = {r["designator"]: r for r in self.cat["components"]}
+        self.assertTrue(by["U1"]["part"], "U1 应该有型号，不能是空")
+        self.assertGreater(by["U1"]["pins"], 0)
+        self.assertGreater(by["U1"]["nets"], 0)
+
+    def test_mcu_candidate_is_the_48pin(self):
+        self.assertEqual(self.cat["mcuCandidates"], ["U1"])
+
+    def test_swappable_are_library_entries_only(self):
+        db = parts.load()
+        names = set(db)
+        by = {r["designator"]: r for r in self.cat["components"]}
+        for n in by["U1"]["swappable"]:
+            self.assertIn("".join(n.split()).upper(), names)
+
+    def test_passives_have_no_fake_alternatives(self):
+        """库里只有 MCU 引脚表，电阻电容不能编出「可换型号」。"""
+        for r in self.cat["components"]:
+            if r["pins"] <= 4:
+                self.assertEqual(r["swapCount"], 0, r["designator"])
+
+
+class TestRemoveIntent(unittest.TestCase):
+    """删除器件：要认得出，并且由编排队明确说不做，而不是假装没看懂。"""
+
+    def test_delete_verb_recognized(self):
+        it = intent.parse("删除SC0603F3900F2BNRH")
+        self.assertEqual(it["action"], "remove")
+        self.assertTrue(it["ok"])
+
+    def test_delete_without_target_asks(self):
+        it = intent.parse("把这个删掉")
+        self.assertEqual(it["action"], "remove")
+        self.assertFalse(it["ok"])
+
+    def test_pipeline_refuses_instead_of_unknown(self):
+        r = pipeline.run("删除 U1", str(GRAPH_C))
+        self.assertEqual(r.verdict, "REFUSE")
+        self.assertTrue(any("删除" in w for w in r.verdict_why))
+        # 不能退回「没看懂要做什么」——那会让用户以为是自己没说清
+        self.assertFalse(any("没看懂" in s["detail"] for s in r.steps))
+
+
+class TestWrongDesignatorHint(unittest.TestCase):
+    def test_hint_lists_real_designators(self):
+        r = pipeline.run("把 U9 换成 GD32E230C8T6", str(GRAPH_C))
+        self.assertEqual(r.verdict, "NEED_INFO")
+        joined = "".join(r.verdict_why)
+        self.assertIn("U9", joined)
+        self.assertIn("U1", joined, "应该告诉他板上真正的主控位号")
+
+
 if __name__ == "__main__":
     unittest.main()
