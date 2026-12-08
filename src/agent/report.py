@@ -245,6 +245,8 @@ def to_dict(run) -> dict:
         "steps": [dict(s) for s in run.steps],
         "manual": [{"title": t, "detail": d} for t, d in (run.manual or [])],
         "intent": ctx.get("intent") or {},
+        "mcu": ctx.get("mcu"),
+        "mcuPins": ctx.get("mcuPins") or [],
         "source": ctx.get("source") or {},
         "target": ctx.get("target") or {},
         "pinmap": ctx.get("pinmap") or {},

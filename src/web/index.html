@@ -109,6 +109,20 @@
   pre{background:#fbfcfd;border:1px solid var(--line);border-radius:8px;padding:12px;
     font-family:var(--mono);font-size:12px;overflow:auto;max-height:320px;color:var(--mid)}
   .foot{color:var(--dim);font-size:12px;text-align:center;margin-top:26px;line-height:1.9}
+  .sub{font-weight:400;color:var(--dim);font-size:11.5px;text-transform:none;letter-spacing:0}
+  .vizgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+  @media(max-width:820px){.vizgrid{grid-template-columns:1fr}}
+  .vizbox{border:1px solid var(--line);border-radius:10px;padding:8px;background:#fff;overflow:auto}
+  .vizbox svg{display:block;width:100%;height:auto}
+  .boardwrap{border:1px solid var(--line);border-radius:10px;padding:6px;background:#f7f9fc;overflow:auto}
+  .boardwrap svg{display:block;width:100%;height:auto}
+  .tabs{display:flex;gap:6px;margin:2px 0 10px;flex-wrap:wrap}
+  .tab{font-size:12px;padding:4px 11px;border:1px solid var(--line);border-radius:999px;
+    cursor:pointer;background:#fff;color:var(--mid)}
+  .tab:hover{border-color:var(--accent);color:var(--accent)}
+  .tab.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .vnote{font-size:11.5px;color:var(--dim);margin-top:9px;line-height:1.7}
+  .vload{color:var(--dim);font-size:12px;padding:18px;text-align:center}
 </style>
 </head>
 <body>
@@ -326,6 +340,8 @@ function render(d){
       </div>
     </div>
 
+    <div id="viz"></div>
+
     <div class="card" style="margin-top:14px">
       <h2>推演过程（${(d.steps||[]).length} 步）</h2>
       <table><thead><tr><th></th><th>阶段</th><th>结论</th><th>说明</th></tr></thead>
@@ -351,6 +367,97 @@ function render(d){
   $("#meta").textContent = `${d.elapsed||"?"}s · ${(d.steps||[]).length} 步 · ${v}`;
   last = d;
   $("#raw").textContent = JSON.stringify(d,null,1);
+  loadViz(d);
+}
+
+async function loadViz(d){
+  const root = $("#viz");
+  if(!root) return;
+  root.innerHTML = '<div class="card" style="margin-top:14px"><div class="vload">正在画图…</div></div>';
+
+  const mcu = d.mcu || "";
+  const tgt = (d.target && d.target.name) || "";
+  const pinRows = d.mcuPins || [];
+  let html = "";
+
+  if(pinRows.length && mcu){
+    try{
+      const r = await fetch("/api/pins",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({rows:pinRows,des:mcu,from:(d.source&&d.source.name)||"",to:tgt})});
+      const p = await r.json();
+      if(p.before){
+        const ch = p.changed || [];
+        const rows = ch.map(c=>`<tr>
+            <td class="detail">${esc(c.n)}</td>
+            <td class="detail">${esc(c.name||"")}</td>
+            <td class="detail">${esc(c.before||"—")}</td>
+            <td class="detail" style="color:var(--refuse);font-weight:600">${c.after?esc(c.after):"（悬空）"}</td>
+          </tr>`).join("");
+        html += `<div class="card" style="margin-top:14px">
+          <h2>换版前后对比 · 引脚级 <span class="sub">${esc(mcu)} 共 ${pinRows.length} 脚，${ch.length} 脚有变化</span></h2>
+          <div class="vizgrid">
+            <div class="vizbox">${p.before}</div>
+            <div class="vizbox">${p.after}</div>
+          </div>
+          ${ch.length ? `<table style="margin-top:10px"><thead><tr><th>脚号</th><th>脚名</th>
+              <th>改前网络</th><th>改后网络</th></tr></thead><tbody>${rows}</tbody></table>`
+            : `<div class="vnote">${pinRows.length} 个脚的网络一个都没变 —— 这是同名同脚位的直接替换。</div>`}
+          <div class="vnote">红色 = 这个脚换版后接到了别的网络，或不再接任何东西。
+            其余脚两栏逐行对齐，未标红即未变。</div>
+        </div>`;
+      }
+    }catch(e){ /* 图是辅助，画不出不影响判定 */ }
+  }
+
+  const des = mcu || ((d.intent||{}).designator || "");
+  const label = (mcu && tgt) ? `${mcu} → ${tgt}` : des;
+  const base = `/api/board?project=${encodeURIComponent(d.project||"")}`
+    + `&des=${encodeURIComponent(des)}&label=${encodeURIComponent(label)}&mode=`;
+  try{
+    const r = await fetch(base+"layout");
+    const b = await r.json();
+    if(b.nopcb){
+      html += `<div class="card" style="margin-top:14px"><h2>板子</h2>
+        <div class="vnote">${esc(b.nopcb)}　这个工程没有 PCB，画不出板级视图，只能按表格核对。</div></div>`;
+    }else if(b.error){
+      html += `<div class="card err" style="margin-top:14px"><h2>板子</h2>
+        <div class="vnote">${esc(b.error)}</div></div>`;
+    }else{
+      html += `<div class="card" style="margin-top:14px">
+        <h2>板子 <span class="sub">${b.board.mmW} × ${b.board.mmH} mm · ${b.layers} 层 · ${b.components} 器件</span></h2>
+        <div class="tabs" id="vtabs">
+          <span class="tab on" data-mode="layout">布局</span>
+          <span class="tab" data-mode="tracks">走线</span>
+          ${des?`<span class="tab" data-mode="part">${esc(des)} 放大</span>`:""}
+        </div>
+        <div class="boardwrap" id="bsvg">${b.svg}</div>
+        <div class="vnote">由 ${esc(b.pcb)} 的真实坐标绘制：器件框 = 该器件焊盘的外接框，
+          橙色虚线框与标签就是被换的那颗。不是 3D 渲染，不含丝印、铜皮填充与阻焊；比例即实际尺寸。</div>
+      </div>`;
+    }
+  }catch(e){}
+
+  root.innerHTML = html || '<div class="card" style="margin-top:14px"><div class="vnote">这次没有可画的图。</div></div>';
+
+  const tabs = $("#vtabs");
+  if(tabs){
+    tabs.querySelectorAll(".tab").forEach(t=>{
+      t.onclick = async ()=>{
+        tabs.querySelectorAll(".tab").forEach(x=>x.classList.remove("on"));
+        t.classList.add("on");
+        const zone = $("#bsvg");
+        zone.innerHTML = '<div class="vload">绘制中…</div>';
+        try{
+          const rr = await fetch(base + t.dataset.mode);
+          const bb = await rr.json();
+          zone.innerHTML = bb.svg
+            || `<div class="vload">${esc(bb.error || bb.nopcb || "画不出来")}</div>`;
+        }catch(err){
+          zone.innerHTML = `<div class="vload">${esc(err.message)}</div>`;
+        }
+      };
+    });
+  }
 }
 
 async function run(){

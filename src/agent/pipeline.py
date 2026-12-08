@@ -304,6 +304,7 @@ class Run:
         # 8. 沙盘推演
         after = sandbox_mod.apply_plan(graph, mcu, planres["plan"], tgt)
         self.ctx["after"] = after
+        self.ctx["mcuPins"] = pin_rows(graph, after, mcu)
         self.step("sandbox", "沙盘推演", "PASS",
                   f"合成后 {len(after['nets'])} 网络 / {len(after['pins'])} 引脚"
                   "　（未写盘）")
@@ -444,6 +445,35 @@ class Run:
         if bad:
             self.verdict_why += [f"{s['title']}：{s['detail']}" for s in bad]
         return self
+
+
+def pin_rows(before_graph: dict, after_graph: dict, mcu: str) -> list[dict]:
+    """换芯那颗器件的逐脚对照：改前网络 / 改后网络 / 是否变了。
+
+    给界面画"引脚对照"用。**只列这颗器件**，不碰别的 —— 数据全部取自沙盘结果，
+    不另算一遍，避免界面和计划各说一套。
+    """
+    def grab(g):
+        out = {}
+        for p in (g.get("pins") or {}).values():
+            if p.get("designator") == mcu:
+                out[str(p["pinNumber"])] = {"name": p.get("pinName") or "",
+                                            "net": p.get("net") or ""}
+        return out
+
+    b, a = grab(before_graph), grab(after_graph)
+    nums = sorted(set(b) | set(a), key=lambda x: (len(x), x))
+    rows = []
+    for n in nums:
+        bb, aa = b.get(n, {}), a.get(n, {})
+        rows.append({
+            "n": n,
+            "name": aa.get("name") or bb.get("name") or "",
+            "before": bb.get("net") or "",
+            "after": aa.get("net") or "",
+            "changed": (bb.get("net") or "") != (aa.get("net") or ""),
+        })
+    return rows
 
 
 def run(text: str, project: str, db_path: str | None = None, **kw) -> Run:

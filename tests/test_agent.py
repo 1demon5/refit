@@ -418,5 +418,75 @@ class TestWrongDesignatorHint(unittest.TestCase):
         self.assertIn("U1", joined, "应该告诉他板上真正的主控位号")
 
 
+class TestPinRows(unittest.TestCase):
+    """逐脚对照数据：界面画前后对比图靠它，错一个字段图就是错的。"""
+
+    def setUp(self):
+        self.r = pipeline.run("把 U1 换成 GD32E230C8T6", str(GRAPH_C))
+        self.rows = self.r.ctx.get("mcuPins") or []
+
+    def test_every_pin_listed(self):
+        self.assertEqual(len(self.rows), 48)
+        self.assertEqual([x["n"] for x in self.rows][:3], ["1", "2", "3"])
+
+    def test_changed_flag_matches_nets(self):
+        for x in self.rows:
+            self.assertEqual(x["changed"], x["before"] != x["after"], x["n"])
+        self.assertTrue(any(x["changed"] for x in self.rows))
+
+    def test_power_pins_are_the_changed_ones(self):
+        changed = {x["n"]: (x["before"], x["after"]) for x in self.rows if x["changed"]}
+        # Case C：CH32 五电源脚 → GD32 四电源脚，多出来的两个改后悬空
+        self.assertEqual(changed.get("35"), ("GND", ""))
+        self.assertEqual(changed.get("36"), ("V33", ""))
+
+
+class TestBoardview(unittest.TestCase):
+    """画图这一层：不能画错，也不能画不出来还装作画了。"""
+
+    @classmethod
+    def setUpClass(cls):
+        from src.web import boardview
+        cls.bv = boardview
+        cls.four = ROOT / "samples" / "official-4layer" / "board" / "rev3-4layer"
+
+    def test_no_pcb_raises_instead_of_blank(self):
+        with self.assertRaises(self.bv.NoPcb):
+            self.bv.view(ROOT / "fixtures" / "REFITCaseB0")
+
+    def test_layout_has_board_and_highlight(self):
+        v = self.bv.view(self.four, with_tracks=False)
+        self.assertEqual(v["layerCount"], 4)
+        self.assertEqual(v["size"]["mmW"], 96.5)
+        svg = self.bv.svg_layout(v, highlight="U1", label="U1 → GD32E230C8T6")
+        self.assertIn("<svg", svg)
+        self.assertIn("U1 → GD32E230C8T6", svg)
+        self.assertIn('stroke-dasharray', svg)
+
+    def test_layout_does_not_label_every_led(self):
+        """294 个器件全标会糊成文字墙：放不下的小件不标，只留 title。"""
+        v = self.bv.view(self.four, with_tracks=False)
+        svg = self.bv.svg_layout(v, highlight="U1")
+        self.assertLess(svg.count("<text"), 120, "标签数量应该远少于器件数")
+        self.assertGreater(svg.count("<title>"), 200, "每个器件都要有 hover 提示")
+
+    def test_pin_panels_mark_changed_pin(self):
+        r = pipeline.run("把 U1 换成 GD32E230C8T6", str(self.four))
+        rows = r.ctx["mcuPins"]
+        before = self.bv.svg_pins(None, "U1", rows, side="before", title="改前")
+        after = self.bv.svg_pins(None, "U1", rows, side="after", title="改后")
+        self.assertIn("GND", before)
+        self.assertIn("（悬空）", after, "改后要有明确的悬空标注，不能留白")
+        self.assertNotIn("（悬空）", before)
+
+    def test_tracks_colored_by_layer(self):
+        v = self.bv.view(self.four)
+        svg = self.bv.svg_tracks(v)
+        used = {t["layer"] for t in v["tracks"]}
+        self.assertTrue(used, "四层板应该有走线")
+        for layer in used:
+            self.assertIn(self.bv.LAYER[layer][0], svg, f"{layer} 层没上色")
+
+
 if __name__ == "__main__":
     unittest.main()

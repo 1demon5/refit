@@ -29,6 +29,7 @@ if str(ROOT) not in sys.path:
 
 from src.agent import catalog, pipeline  # noqa: E402
 from src.agent.report import to_dict  # noqa: E402
+from src.web import boardview  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 INDEX = HERE / "index.html"
@@ -103,9 +104,42 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"projects": list_projects()})
         if self.path.startswith("/api/catalog"):
             return self._catalog()
+        if self.path.startswith("/api/board"):
+            return self._board()
         if self.path.startswith("/api/ping"):
             return self._json({"ok": True, "t": time.time()})
         return self._send(404, b"not found", "text/plain")
+
+    def _board(self):
+        """板级视图：布局 / 走线 / 单器件放大。没有 PCB 就如实回来，不画假图。"""
+        qs = parse_qs(urlparse(self.path).query)
+        project = (qs.get("project") or [""])[0].strip()
+        des = (qs.get("des") or [""])[0].strip() or None
+        label = (qs.get("label") or [""])[0]
+        mode = (qs.get("mode") or ["layout"])[0]
+        if not project or not Path(project).exists():
+            return self._json({"error": f"工程目录不存在：{project}"}, 400)
+        try:
+            v = boardview.view(project, with_tracks=(mode == "tracks"))
+            if mode == "tracks":
+                svg = boardview.svg_tracks(v)
+            elif mode == "part" and des:
+                svg = boardview.svg_part(v, des, label=label)
+            else:
+                svg = boardview.svg_layout(v, highlight=des, label=label)
+            return self._json({
+                "svg": svg, "mode": mode,
+                "board": v["size"], "layers": v["layerCount"],
+                "components": len(v["components"]),
+                "tracks": len(v["tracks"]),
+                "pcb": v["pcb"],
+                "note": ("按 .epcb2 真实坐标绘制；不含丝印、铜皮填充与 3D 外观" ),
+            })
+        except boardview.NoPcb as e:
+            return self._json({"nopcb": str(e)}, 200)
+        except Exception as e:  # noqa: BLE001
+            traceback.print_exc()
+            return self._json({"error": f"{type(e).__name__}: {e}"}, 500)
 
     def _catalog(self):
         qs = parse_qs(urlparse(self.path).query)
@@ -121,6 +155,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": f"{type(e).__name__}: {e}"}, 500)
 
     def do_POST(self):
+        if self.path.startswith("/api/pins"):
+            return self._pins()
         if not self.path.startswith("/api/run"):
             return self._send(404, b"not found", "text/plain")
         try:
@@ -140,6 +176,29 @@ class Handler(BaseHTTPRequestHandler):
 
         try:
             return self._json(run_one(text, project))
+        except Exception as e:  # noqa: BLE001
+            traceback.print_exc()
+            return self._json({"error": f"{type(e).__name__}: {e}"}, 500)
+
+    def _pins(self):
+        """换版前后对比图：同一份逐脚数据，左右两栏同序对齐。"""
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(n) or b"{}")
+        except Exception:  # noqa: BLE001
+            return self._json({"error": "请求体不是合法 JSON"}, 400)
+        rows = body.get("rows") or []
+        des = (body.get("des") or "U1").strip()
+        if not rows:
+            return self._json({"error": "没有逐脚数据，画不出对比图"}, 400)
+        try:
+            return self._json({
+                "before": boardview.svg_pins(None, des, rows, side="before",
+                                             title="改前", part=body.get("from") or ""),
+                "after": boardview.svg_pins(None, des, rows, side="after",
+                                            title="改后", part=body.get("to") or ""),
+                "changed": [r for r in rows if r.get("changed")],
+            })
         except Exception as e:  # noqa: BLE001
             traceback.print_exc()
             return self._json({"error": f"{type(e).__name__}: {e}"}, 500)
