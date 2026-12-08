@@ -248,7 +248,7 @@ def render_md(run, art_dir: Path | None = None) -> str:
                      f"| {r.get('note') or ''} |")
         L.append("")
         if scope.get("broad"):
-            L.append("> ⚠️ **粗筛**：这批只有类型条件，没有值 / 型号 / 网络这类可核对的条件。"
+            L.append("> ⚠️ **粗筛**：这批只有类型条件，没有值 / 型号 / 封装 / 网络这类可核对的条件。"
                      "范围对不对只能靠逐颗看清单。")
             L.append("")
         for v in scope.get("vague") or []:

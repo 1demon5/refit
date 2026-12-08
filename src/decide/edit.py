@@ -76,6 +76,58 @@ RE_VALUE_INFIX = re.compile(r"(?<![A-Za-z0-9.])(\d+)([kKmMrR])(\d+)(?![A-Za-z0-9
 MULT = {"p": 1e-12, "n": 1e-9, "u": 1e-6, "µ": 1e-6, "m": 1e-3,
         "k": 1e3, "K": 1e3, "M": 1e6, "R": 1.0, "r": 1.0}
 
+# ---------------------------------------------------------------- 比较词
+#
+# 「10k 以上的电阻」和「10k 的电阻」是两个不同的集合：前者含 10k 本身以及更大的。
+# 以前把比较词当没看见，一律按「等于」处理 —— 用户说「大于 10k」，
+# 我们却把恰好是 10k 的那几颗改了，理由里还写「从 10kΩ 改成 4.7kΩ」，读起来完全正确。
+# 这是批量改值里最隐蔽的一种改错：错得毫无痕迹。所以比较词必须落在条件里，
+# 还要在清单里显示出来（「大于 10kΩ」而不是「10kΩ」），让人一眼能核对。
+CMP_BEFORE: dict[str, str] = {
+    "大于等于": ">=", "不小于": ">=", "不低于": ">=", "至少": ">=", "最少": ">=",
+    "大于": ">", "高于": ">", "多于": ">", "超过": ">", "超出": ">",
+    "小于等于": "<=", "不大于": "<=", "不超过": "<=", "不高于": "<=", "最多": "<=", "至多": "<=",
+    "小于": "<", "低于": "<", "少于": "<", "不足": "<",
+}
+CMP_AFTER: dict[str, str] = {
+    "以上": ">=", "之上": ">=", "往上": ">=",
+    "以下": "<=", "之下": "<=", "往下": "<=",
+    "开外": ">",
+}
+RE_CMP_SYM = re.compile(r"(>=|<=|≥|≤|>|<)\s*$")
+RE_CMP_TAIL = re.compile(r"\s*(的|都|全|一律)?")
+
+
+def parse_cmp(text: str, start: int, end: int) -> tuple[str, str, str]:
+    """看值前后的词判比较符。返回 (符号, 原词, 位置 before/after)。
+
+    没比较词就是等于，符号给 "="。位置只影响显示顺序：
+    「大于 10kΩ」和「10kΩ 以上」说的是同一件事，但人写哪个就该回哪个。
+    """
+    head = (text or "")[:start].rstrip()
+    tail = (text or "")[end:].lstrip()
+    m = RE_CMP_SYM.search(head)
+    if m:
+        sym = m.group(1).replace("≥", ">=").replace("≤", "<=")
+        return sym, m.group(1), "before"
+    for w in sorted(CMP_BEFORE, key=len, reverse=True):
+        if head.endswith(w):
+            return CMP_BEFORE[w], w, "before"
+    for w in sorted(CMP_AFTER, key=len, reverse=True):
+        if tail.startswith(w):
+            return CMP_AFTER[w], w, "after"
+    return "=", "", ""
+
+
+def cmp_text(val: dict) -> str:
+    """条件的人话写法：大于 10kΩ / 10kΩ 以上 / 10kΩ（相等时不加词）。"""
+    label = (val or {}).get("label") or ""
+    op = (val or {}).get("cmp") or "="
+    w = (val or {}).get("cmpWord") or ""
+    if op == "=" or not w:
+        return label
+    return f"{w} {label}" if (val or {}).get("cmpPos") == "before" else f"{label} {w}"
+
 # 电源轨 / 地：算上拉电流、判去耦电容都要用
 RE_RAIL = re.compile(
     r"^(?:\+?\d+V\d*|V(?:DD|CC|BAT|BUS|IN|SYS|MOT)\w*|VBUS|VBAT|3V3|5V0?|1V8"
@@ -168,6 +220,9 @@ def label_value(v: dict, kind: str | None) -> dict:
     out = dict(v or {})
     out["label"] = _label(out.get("raw", ""), out.get("prefix", ""),
                           out.get("suffix", ""), kind)
+    out.setdefault("cmp", "=")
+    out.setdefault("cmpWord", "")
+    out.setdefault("cmpPos", "")
     return out
 
 
@@ -1050,6 +1105,18 @@ def value_sum(graph: dict, dess: list[str], kind: str | None) -> dict:
     return {"si": total, "n": n, "unknown": unknown, "label": fmt_si(total, kind)}
 
 
+def val_equal(a: str, b: str) -> bool:
+    """两个值写法不同但电气上相同（100nF / 0.1uF、4.7kΩ / 4k7）。容差 1%。"""
+    if not a or not b:
+        return False
+    if a.replace(" ", "") == b.replace(" ", ""):
+        return True
+    va, vb = parse_value(a), parse_value(b)
+    if not va or not vb or not va.get("si") or not vb.get("si"):
+        return False
+    return abs(va["si"] - vb["si"]) <= max(abs(vb["si"]) * 0.01, 1e-15)
+
+
 def load_caps(graph: dict) -> dict[str, str]:
     """晶振负载电容：有一端挂在晶振脚上的电容。
 
@@ -1105,9 +1172,16 @@ def batch_revalue_plan(graph: dict, dess: list[str], value: dict) -> dict:
     ok_list: list[str] = []
     refused: list[dict] = []
     eco: list[dict] = []
+    noop: list[str] = []
     for d in found:
         p = revalue_plan(graph, d, value)
         c = comps[d]
+        if p.get("ok") and val_equal(p.get("from") or "", p.get("to") or ""):
+            # 本来就是这个值。带比较符的筛法（「4.7k 以上」改成 10k）一定会撞上这种：
+            # 10k 的那几颗也在候选里，但它们改前改后完全一样，改它是空动作。
+            # 算进清单里，界面会显示「10kΩ → 10kΩ 可改」，BOM 还会被要求换 9 项料号。
+            noop.append(d)
+            continue
         if p.get("ok"):
             ok_list.append(d)
             rows.append({"designator": d, "ok": True,
@@ -1124,6 +1198,11 @@ def batch_revalue_plan(graph: dict, dess: list[str], value: dict) -> dict:
                          "from": c.get("value") or "", "to": value.get("label") or "",
                          "footprint": c.get("footprintName") or "",
                          "note": p.get("error") or "改不了"})
+
+    if not ok_list and noop:
+        return {"ok": False, "noop": noop, "refused": refused, "missing": missing,
+                "error": f"这 {len(noop)} 颗本来就已经是 {value.get('label') or '这个值'}，"
+                         "没有一颗需要改（" + "、".join(noop[:8]) + "）"}
 
     if not ok_list:
         # 一颗都改不了：把「为什么」说清，别只回一句「改不了」。
@@ -1189,14 +1268,26 @@ def batch_revalue_plan(graph: dict, dess: list[str], value: dict) -> dict:
         notes.append(f"其中 {len(no_net)} 颗（{shown}）在工程里两端都没接网络 —— "
                      "改值只影响 BOM 与丝印，不影响任何电路；顺手核一下它们本来该接哪")
 
+    if noop:
+        shown = "、".join(noop[:8]) + (f" 等 {len(noop)} 颗" if len(noop) > 8 else "")
+        notes.append(f"另有 {len(noop)} 颗（{shown}）本来就已经是 "
+                     f"{value.get('label') or '目标值'}，不用改，也没算进上面的清单与合计")
+
     if refused:
         notes.append(f"{len(refused)} 颗改不了（" + "、".join(r["designator"] for r in refused[:6])
                      + "）：" + "；".join(r["reason"] for r in refused[:2]))
+
+    # 原值可能不止一种 —— 一旦条件里带比较符（「4.7k 以上」），
+    # 这一批本来就是混的。这时候还写「从 5.1k 改成 10k」就是错的：
+    # 那只是清单里第一颗的值，用户会以为整批原来都是 5.1k。
+    from_cnt = Counter(r["from"] for r in rows if r.get("ok"))
+    from_set = [{"value": v, "count": n} for v, n in from_cnt.most_common()]
 
     return {
         "ok": bool(ok_list),
         "designators": ok_list,
         "refused": refused,
+        "noop": noop,
         "missing": missing,
         "rows": rows,
         "eco": eco,
@@ -1204,6 +1295,8 @@ def batch_revalue_plan(graph: dict, dess: list[str], value: dict) -> dict:
         "roster": ros,
         "from": before["label"],          # 整批合计（改前）
         "fromOne": rows[0]["from"] if rows else "",
+        "fromSet": from_set,
+        "fromMixed": len(from_set) > 1,
         "to": value.get("label") or "",
         "valueSumBefore": before,
         "valueSumAfter": fmt_si(after_si, kind),

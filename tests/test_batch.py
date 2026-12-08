@@ -309,3 +309,154 @@ class TestBatchIntent(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestBatchExpression(unittest.TestCase):
+    """口语表达的第二轮：比较词、封装、口语强调词、数量核对。
+
+    这一组全部来自「工程师真实怎么说」，每一条都对应一种**曾经静默出错**的写法 ——
+    不改错，但改的不是他说的那一批。
+    """
+
+    def test_greater_than_is_not_equality(self):
+        # 以前「大于 10k」被当成「10k」，恰好是 10k 的那几颗就被改了，
+        # 理由里还写「从 10kΩ 改成 4.7kΩ」，读起来完全正确 —— 错得毫无痕迹。
+        r = intent.parse("把大于 10k 的电阻都改成 4.7k")
+        self.assertEqual(r["filterValue"]["cmp"], ">")
+        self.assertIn("大于", r["filterValue"]["cmpWord"])
+        self.assertEqual(r["valueLabel"], "4.7kΩ")
+
+    def test_suffix_comparison_reads_from_tail(self):
+        r = intent.parse("把 4.7k 以上的电阻都换成 10k")
+        self.assertEqual(r["filterValue"]["cmp"], ">=")
+        self.assertEqual(r["filterValue"]["cmpPos"], "after")
+        self.assertEqual(edit.cmp_text(r["filterValue"]), "4.7kΩ 以上")
+
+    def test_not_more_than_is_le(self):
+        r = intent.parse("把不超过 100nF 的电容都换成 1uF")
+        self.assertEqual(r["filterValue"]["cmp"], "<=")
+
+    def test_comparison_changes_the_set(self):
+        g = mk({"R1": ("X", 2, "R0402", "4.7kΩ"), "R2": ("X", 2, "R0402", "10kΩ"),
+                "R3": ("X", 2, "R0402", "22kΩ")}, {})
+        gt = selector.select(g, {"kind": "resistor",
+                                 "value": {"label": "10kΩ", "cmp": ">"}})
+        ge = selector.select(g, {"kind": "resistor",
+                                 "value": {"label": "10kΩ", "cmp": ">="}})
+        eq = selector.select(g, {"kind": "resistor", "value": {"label": "10kΩ"}})
+        self.assertEqual(gt["targets"], ["R3"], "大于 10k 不含 10k 本身")
+        self.assertEqual(ge["targets"], ["R2", "R3"], "以上含 10k 本身")
+        self.assertEqual(eq["targets"], ["R2"])
+
+    def test_package_is_a_real_condition(self):
+        # 「0603 封装的电阻」不能退化成「按类型」粗筛：用户明明给了条件
+        r = intent.parse("把 0603 封装的电阻都换成 10k")
+        self.assertEqual(r["scope"]["pkg"]["code"], "0603")
+
+    def test_mount_style_smd(self):
+        r = intent.parse("所有贴片电容都换成 1uF")
+        self.assertEqual(r["scope"]["pkg"]["mount"], "SMD")
+
+    def test_smd_does_not_mean_name_contains_smd(self):
+        # 芯片封装名（C0402 / R0603）里根本没有 SMD 三个字母。
+        # 按「含 SMD」判，一句「所有贴片电容」会把整板 0402 电容全筛掉。
+        g = mk({"C1": ("X", 2, "C0402", "100nF"), "C2": ("X", 2, "C0603", "100nF"),
+                "J1": ("X", 4, "HDR-TH_4P-P2.54-V", "")},
+               {})
+        sel = selector.select(g, {"kind": "capacitor", "pkg": {"mount": "SMD"}})
+        self.assertEqual(sel["targets"], ["C1", "C2"])
+        th = selector.select(g, {"kind": "connector", "pkg": {"mount": "TH"}})
+        self.assertEqual(th["targets"], ["J1"])
+
+    def test_package_narrows_after_kind(self):
+        # 顺序：类型先过、封装再收 —— 筛空时才说得出「板上没有 0603 的电阻」，
+        # 而不是「电阻筛出 0 颗，上一步剩一个 0603 电容」。
+        g = mk({"R1": ("X", 2, "R0402", "10kΩ"), "C1": ("X", 2, "C0603", "100nF")}, {})
+        sel = selector.select(g, {"kind": "resistor", "pkg": {"code": "0603"}})
+        self.assertEqual(sel["targets"], [])
+        self.assertEqual([r["type"] for r in sel["rules"]], ["kind", "pkg"])
+
+    def test_unified_verb_is_a_revalue(self):
+        # 「统一成」是改值，不是换型 —— 少了它，一句很自然的话会被判成「没看懂」
+        r = intent.parse("把 C1、C2、C3 统一成 100nF")
+        self.assertEqual(r["action"], "revalue")
+        self.assertEqual(r["valueLabel"], "100nF")
+
+    def test_filler_words_still_make_a_batch(self):
+        # 「全给我」是「都」的口语强调。少收一个，用户会说「我明明说得很清楚」
+        for q in ("把 100nF 电容全给我换成 1uF", "把电容一律换成 1uF",
+                  "10k 电阻改成 4.7k"):
+            r = intent.parse(q)
+            self.assertTrue(r["batch"], q)
+            self.assertTrue(r["ok"], q)
+
+    def test_bare_phrase_without_ba_and_dou(self):
+        r = intent.parse("10k 电阻改成 4.7k")
+        self.assertEqual(r["scope"]["kind"], "resistor")
+        self.assertEqual(r["filterValue"]["label"], "10kΩ")
+
+    def test_range_and_list_are_union_not_override(self):
+        # 「C1 到 C4 再加 C9」是同一句话的两半。以前区间那半被丢了，只改了 C9。
+        g = mk({f"C{i}": ("X", 2, "C0402", "100nF") for i in range(1, 6)}, {})
+        sel = selector.select(g, {"range": ("C", 1, 4), "designators": ["C9", "C5"]})
+        self.assertEqual(sel["targets"], ["C1", "C2", "C3", "C4", "C5"])
+
+    def test_count_mismatch_asks_instead_of_picking(self):
+        # 他说两颗，条件圈出三颗。替他挑两颗 = 赌一颗；默默改三颗 = 改多了。
+        g = mk({"C1": ("X", 2, "C0402", "22uF"), "C2": ("X", 2, "C0402", "100nF"),
+                "C3": ("X", 2, "C0402", "22uF"), "C4": ("X", 2, "C0402", "22uF")}, {})
+        sel = selector.select(g, {"kind": "capacitor",
+                                  "value": {"label": "22uF"}, "count": 2})
+        self.assertIsNotNone(sel["countMismatch"])
+        self.assertEqual(sel["countMismatch"]["want"], 2)
+        self.assertEqual(sel["countMismatch"]["got"], 3)
+
+    def test_count_match_is_silent(self):
+        g = mk({"C1": ("X", 2, "C0402", "22uF"), "C2": ("X", 2, "C0402", "22uF")}, {})
+        sel = selector.select(g, {"kind": "capacitor",
+                                  "value": {"label": "22uF"}, "count": 2})
+        self.assertIsNone(sel["countMismatch"])
+
+    def test_mixed_from_values_are_reported(self):
+        # 带比较符的一批，原值本来就是混的。还写「从 5.1k 改成 10k」就是错的，
+        # 那只是清单第一颗的值。
+        g = mk({"R1": ("X", 2, "R0402", "4.7kΩ"), "R2": ("X", 2, "R0402", "10kΩ"),
+                "R3": ("X", 2, "R0402", "5.1kΩ")}, {})
+        plan = edit.batch_revalue_plan(g, ["R1", "R2", "R3"],
+                                       {"label": "1kΩ", "si": 1000.0})
+        self.assertTrue(plan["fromMixed"])
+        self.assertEqual(len(plan["fromSet"]), 3)
+        from src.agent.pipeline import _mix_src
+        self.assertEqual(_mix_src(plan["fromSet"]), "4.7kΩ、10kΩ、5.1kΩ")
+
+    def test_same_value_batch_is_not_mixed(self):
+        g = mk({"R1": ("X", 2, "R0402", "10kΩ"), "R2": ("X", 2, "R0402", "10kΩ")}, {})
+        plan = edit.batch_revalue_plan(g, ["R1", "R2"], {"label": "4.7kΩ", "si": 4700.0})
+        self.assertFalse(plan["fromMixed"])
+        self.assertEqual(plan["fromOne"], "10kΩ")
+
+    def test_already_at_target_is_skipped(self):
+        # 「4.7k 以上改成 10k」一定会圈进本来就是 10k 的那几颗。
+        # 算进清单，界面会显示「10kΩ → 10kΩ 可改」，还要求 BOM 换 9 项料号 ——
+        # 改它是空动作，说它可改就是假话。
+        g = mk({"R1": ("X", 2, "R0402", "4.7kΩ"), "R2": ("X", 2, "R0402", "10kΩ"),
+                "R3": ("X", 2, "R0402", "5.1kΩ")}, {})
+        plan = edit.batch_revalue_plan(g, ["R1", "R2", "R3"],
+                                       {"label": "10kΩ", "si": 10000.0})
+        self.assertTrue(plan["ok"])
+        self.assertEqual(plan["designators"], ["R1", "R3"])
+        self.assertEqual(plan["noop"], ["R2"])
+
+    def test_all_already_at_target_says_so(self):
+        g = mk({"R1": ("X", 2, "R0402", "10kΩ"), "R2": ("X", 2, "R0402", "10kΩ")}, {})
+        plan = edit.batch_revalue_plan(g, ["R1", "R2"],
+                                       {"label": "10kΩ", "si": 10000.0})
+        self.assertFalse(plan["ok"])
+        self.assertIn("本来就已经是", plan["error"])
+
+    def test_si_equivalence_is_not_a_noop_false_alarm(self):
+        # 100nF 和 0.1uF 是同一个值 —— 不能因为写法不同就当成「要改」
+        g = mk({"C1": ("X", 2, "C0402", "0.1uF")}, {})
+        plan = edit.batch_revalue_plan(g, ["C1"], {"label": "100nF", "si": 1e-7})
+        self.assertFalse(plan["ok"])
+        self.assertIn("本来就已经是", plan["error"])

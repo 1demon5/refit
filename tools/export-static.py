@@ -91,6 +91,13 @@ CASES = [
      "why": "批量新增：位号连号不撞号，四颗接同一对网络，等效容值直接算出来"},
     {"id": "4l-batch-near", "project": "4l", "text": "把 U1 旁边的电容都改成 1uF",
      "why": "按物理位置圈范围：用 PCB 焊盘坐标判 8mm 内的电容，不是按网络猜"},
+    {"id": "4l-cmp-ge", "project": "4l", "text": "把 4.7k 以上的电阻都换成 10k",
+     "alias": ["4.7k 及以上的电阻都改成 10k"],
+     "why": "比较词是真条件：「以上」含 4.7k 本身，圈出 9 颗、原值三种，逐颗列清"},
+    {"id": "4l-pkg-none", "project": "4l", "text": "把 0603 封装的电阻都换成 10k",
+     "why": "封装是真条件：板上电阻全是 0402，如实说「0603 筛出 0 颗，上一步剩 R1–R9」"},
+    {"id": "4l-count-mismatch", "project": "4l", "text": "把两颗 22uF 换成 47uF",
+     "why": "数量对不上就问：说两颗、条件圈出三颗 —— 不替他挑，改错一颗在板上看不出来"},
 ]
 
 
@@ -121,6 +128,13 @@ def build_case(case: dict, proj_path: Path) -> dict:
     elif op.endswith("_batch"):
         # 批量：一批全标出来。只标一颗会让人以为只改那一颗。
         hl = ",".join(edit.get("designators") or [])
+    if not hl:
+        # 停在「圈定范围」的（数量对不上、筛空、超上限）：把条件圈到的都标出来。
+        # 「你说两颗，圈出三颗：C1、C3、C15」——光给位号还得让人去原理图里找，
+        # 图上标出来他才好回答「是哪两颗」。
+        sc = d.get("scope") or {}
+        if sc.get("targets"):
+            hl = ",".join(sc["targets"][:40])
     if not rows:
         # 没识别出换芯（例如只追问、只体检）：不生成整板走线图，省一份 180KB
         tracks = None

@@ -34,7 +34,8 @@ RE_PART = re.compile(r"(?<![A-Za-z0-9])([A-Z][A-Z0-9]{2,}(?:-[A-Z0-9]+)*(?:\([A-
 RE_PART_LOOSE = re.compile(r"(?<![A-Za-z0-9])([A-Z0-9][A-Z0-9]{5,}(?:-[A-Z0-9]+)*)(?![A-Za-z0-9])")
 
 # 长的写法放前面：'换成' 先于 '换'，否则 tail 会被切成「成 GD32...」
-RE_SWAP = re.compile(r"替换成|换成|换为|换掉|换了|替换|代换|换料|换型|国产替代|替代|改用|改成|改为|换")
+RE_SWAP = re.compile(r"替换成|换成|换为|换掉|换了|替换|代换|换料|换型|国产替代|替代|改用"
+                     r"|改成|改为|统一成|统一为|统一到|统一改|换")
 RE_PERIPH = re.compile(r"负载电容|晶振|晶体|外围|上下拉|分压|去耦|CL\s*值|重算")
 # 删除器件
 RE_REMOVE = re.compile(r"删除|删掉|删去|去掉|移除|拿掉|拆掉|不要了|省掉|干掉")
@@ -70,7 +71,11 @@ ROLE_WORDS = {"主控": "mcu", "单片机": "mcu", "MCU": "mcu", "mcu": "mcu",
 # 由 selector.py 拿去落到具体位号。拆不出来就说清拆不出来，不代替用户决定范围。
 
 # 「都 / 全部 / 所有」—— 有没有这些词，决定了这是不是一次批量
-RE_BATCH_WORD = re.compile(r"都|全部|所有|每一?颗|每一个|各个|批量|通通|挨个|逐个")
+# 「全给我 / 都给我 / 一律 / 统统」是同一件事的口语强调。少收一个，
+# 一句「把 100nF 电容全给我换成 1uF」就会被读成「没说改哪一颗」——用户会觉得莫名其妙。
+RE_BATCH_WORD = re.compile(
+    r"都|全部|所有|每一?颗|每一个|各个|批量|通通|统统|挨个|逐个"
+    r"|一律|全给我|都给我|给我改|全(?![部板检])")
 # 「所有 / 全部 / 整板」—— 粗筛标志：范围大且没有具体条件
 RE_ALL = re.compile(r"所有|全部|全板|整板|一切")
 # 「这几颗 / 那些」—— 指代，没有前文就对不上，必须问
@@ -91,6 +96,14 @@ RE_NEAR = re.compile(r"旁边|周边|周围|附近|贴着|靠近|边上")
 # 网络限定：「3V3 上的」「挂在 GND 上的」
 RE_NET_SCOPE = re.compile(r"(?:挂在|接在|连着|位于)\s*([A-Za-z0-9_+./-]{2,24})\s*上"
                           r"|([A-Za-z0-9_+./-]{2,24})\s*上的")
+# 封装限定：「0603 封装的电阻」「所有 0402 的电容」「贴片的」
+# 以前这类词被静默丢掉，一句「0603 封装的电阻都换成 10k」会退化成「按类型」粗筛 ——
+# 虽然还是 HOLD，但用户明明给了条件，界面却说他没给，等于否定了他的输入。
+RE_PKG = re.compile(
+    r"(?<![A-Za-z0-9])(0201|0402|0603|0805|1206|1210|1812|2010|2512"
+    r"|SOT-?23|SOD-?123|SOD-?323|QFN-?\d*|DFN-?\d*|SOIC-?\d*|SOP-?\d*"
+    r"|TSSOP-?\d*|LQFP-?\d*|QFP-?\d*|DIP-?\d*)(?![A-Za-z0-9])", re.I)
+RE_PKG_KIND = re.compile(r"贴片|表贴|SMD|插件|直插|通孔|THT", re.I)
 
 
 
@@ -166,6 +179,24 @@ def parse_count(text: str) -> int | None:
     return CN_NUM.get(tok)
 
 
+def _parse_pkg(text: str) -> dict | None:
+    """封装限定：「0603 封装的电阻」「所有 0402 的电容」「贴片的」「直插的」。
+
+    具体型号（0603）优先于贴装方式（SMD）—— 说了 0603 就已经包含贴片了。
+    """
+    t = text or ""
+    m = RE_PKG.search(t)
+    if m:
+        code = m.group(1).upper().replace("-", "")
+        return {"code": code, "raw": m.group(0), "label": f"{code} 封装"}
+    k = RE_PKG_KIND.search(t)
+    if k:
+        w = k.group(0)
+        mount = "SMD" if re.search(r"贴片|表贴|SMD", w, re.I) else "TH"
+        return {"mount": mount, "raw": w, "label": "贴片封装" if mount == "SMD" else "插件封装"}
+    return None
+
+
 def _all_values(text: str) -> list[dict]:
     """句子里所有像「值」的片段，带位置。**按出现顺序**，不合并、不去重。
 
@@ -178,8 +209,10 @@ def _all_values(text: str) -> list[dict]:
         num = float(f"{m.group(1)}.{m.group(3)}")
         pre = m.group(2)
         si = num * edit_mod.MULT.get(pre, 1.0)
+        op, word, pos = edit_mod.parse_cmp(text or "", m.start(), m.end())
         out.append({"raw": m.group(0), "si": si, "num": num, "prefix": pre,
-                    "suffix": "", "start": m.start(), "end": m.end()})
+                    "suffix": "", "start": m.start(), "end": m.end(),
+                    "cmp": op, "cmpWord": word, "cmpPos": pos})
     for m in edit_mod.RE_VALUE.finditer(text or ""):
         num, pre, suf = m.group(1), m.group(2) or "", m.group(3) or ""
         if not pre and not suf:
@@ -189,8 +222,10 @@ def _all_values(text: str) -> list[dict]:
             continue
         if any(not (m.end() <= v["start"] or m.start() >= v["end"]) for v in out):
             continue                      # 和 4k7 那种写法重叠了
+        op, word, pos = edit_mod.parse_cmp(text or "", m.start(), m.end())
         out.append({"raw": m.group(0).strip(), "si": float(num) * mult, "num": float(num),
-                    "prefix": pre, "suffix": suf, "start": m.start(), "end": m.end()})
+                    "prefix": pre, "suffix": suf, "start": m.start(), "end": m.end(),
+                    "cmp": op, "cmpWord": word, "cmpPos": pos})
     out.sort(key=lambda v: v["start"])
     return out
 
@@ -325,6 +360,13 @@ def parse(text: str) -> dict:
     batch_word = bool(RE_BATCH_WORD.search(raw))
     anaphora = bool(RE_ANAPHORA.search(raw))
     near_m = RE_NEAR.search(raw)
+    nm = RE_NET_SCOPE.search(raw)
+    net_raw = (nm.group(1) or nm.group(2)) if nm else None
+    pkg = _parse_pkg(raw)
+    # 「类型 + 值」本身就是一条能核对的条件，不必非等一个「都」字。
+    # 硬件工程师写「10k 电阻改成 4.7k」是常态，缺个「把」和「都」不代表他没给范围；
+    # 这里不认，就会回一句「改哪些没写」，而他明明写得很清楚。
+    cond_without_word = bool(kind_word) and bool(filter_val or pkg or net_raw)
     if res["action"] == "add":
         # 新增的「几颗」只由数量词决定。句子里出现的位号是**接入点**（U1 的 PA0），
         # 不是待改对象，不能拿它当批量信号。
@@ -335,6 +377,7 @@ def parse(text: str) -> dict:
             or rng
             or (count or 0) > 1
             or (bool(near_m) and bool(kind_word))
+            or (not n_des and cond_without_word)
             or (batch_word and not n_des and (kind_word or filter_val))
         )
     res["batch"] = is_batch
@@ -350,6 +393,8 @@ def parse(text: str) -> dict:
         "part": None,
         "net": None,
         "near": None,
+        "pkg": pkg,
+        "count": count if res["action"] != "add" else None,
         "exclude": excl,
         "all": bool(RE_ALL.search(raw)),
     }
@@ -365,9 +410,8 @@ def parse(text: str) -> dict:
         res["designator"] = None
     if is_batch and kind_word and not designators:
         scope["kind"] = kind_word
-    nm = RE_NET_SCOPE.search(raw)
-    if nm:
-        scope["netRaw"] = nm.group(1) or nm.group(2)
+    if net_raw:
+        scope["netRaw"] = net_raw
     # 只报了型号没报位号：型号在板上常有多颗（4 颗 4.7k 都是同一个料号），
     # 所以这天然是「按型号圈一批」，圈出来几颗由 selector 数，不由我们猜。
     if not designators and not rng and len(parts) == 1 \

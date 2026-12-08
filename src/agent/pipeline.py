@@ -53,6 +53,18 @@ MANUAL_STEPS = [
 MAX_BATCH = 40
 
 
+def _mix_src(from_set: list[dict], limit: int = 5) -> str:
+    """混值批次的「原值」写法：4.7kΩ×4、10kΩ×3、5.1kΩ×2。
+
+    只取前几种就够看 —— 混得太碎说明条件本身选错了，这时候该让人回去改条件，
+    而不是在提示里堆十几行值。
+    """
+    items = [f"{x['value']}{'×' + str(x['count']) if x.get('count', 1) > 1 else ''}"
+             for x in (from_set or [])[:limit]]
+    more = len(from_set or []) - limit
+    return "、".join(items) + (f" 等 {len(from_set)} 种" if more > 0 else "")
+
+
 class Run:
     def __init__(self, text: str, project: str, db_path: str | None = None,
                  pins_file: str | None = None, assume_same: bool = False,
@@ -231,6 +243,16 @@ class Run:
             return None, self.stop("NEED_INFO", why, "scope", "圈定范围", "没圈到任何器件")
 
         targets = sel["targets"]
+        mm = sel.get("countMismatch")
+        if mm:
+            named = sel_mod.shrink(mm["targets"], 8) if mm["targets"] else "一颗都没有"
+            return None, self.stop(
+                "NEED_INFO",
+                [f"你说 {mm['want']} 颗，按这个条件圈出来是 {mm['got']} 颗：{named}",
+                 "我不替你挑其中几颗 —— 少改一颗只是漏了，改错一颗在板子上看不出来",
+                 "要改哪几颗，直接报位号；或者把条件写细一点（按网络 / 按封装 / 按位号区间）"],
+                "scope", "圈定范围", f"你说 {mm['want']} 颗，条件圈出 {mm['got']} 颗")
+
         if len(targets) > MAX_BATCH:
             return None, self.stop(
                 "NEED_INFO",
@@ -292,9 +314,9 @@ class Run:
         all_word = (intent.get("scope") or {}).get("all")
         if not (sel.get("broad") or all_word):
             return []
-        return ["这一批是粗筛圈出来的（只按类型或「所有」，没有值 / 型号 / 网络这类可核对的条件）。"
-                "范围对不对只能靠你逐颗看清单——「所有电容一起改」正是最容易连带改坏"
-                "晶振负载电容、LDO 储能电容的那一类"]
+        return ["这一批是粗筛圈出来的（只按类型或「所有」，没有值 / 型号 / 封装 / 网络这类"
+                "可核对的条件）。范围对不对只能靠你逐颗看清单——「所有电容一起改」正是最容易"
+                "连带改坏晶振负载电容、LDO 储能电容的那一类"]
 
     def _batch(self, it: dict) -> "Run":
         if it["action"] == "add":
@@ -427,12 +449,16 @@ class Run:
         des = plan["designators"]
         self.ctx["plan"] = {"eco": plan["eco"], "plan": {}, "dropped": []}
         self.ctx["edit"] = {"op": "revalue_batch", **{k: plan[k] for k in
-                                                      ("designators", "rows", "refused", "notes",
-                                                       "roster", "from", "to", "valueSumBefore",
-                                                       "valueSumAfter", "loadCaps", "missing")}}
+                                                      ("designators", "rows", "refused", "noop",
+                                                       "notes", "roster", "from", "fromOne",
+                                                       "fromSet", "fromMixed", "to",
+                                                       "valueSumBefore", "valueSumAfter",
+                                                       "loadCaps", "missing")}}
+        src_txt = (_mix_src(plan["fromSet"]) if plan.get("fromMixed")
+                   else (plan.get("fromOne") or plan["from"]))
         self.step("revalue", "批量改值", "PASS",
                   f"{len(des)} 颗：{sel_mod.shrink(des, 5)}　"
-                  f"{plan.get('fromOne') or plan['from']} → {plan['to']}　"
+                  f"{src_txt} → {plan['to']}　"
                   f"整批合计 {plan['valueSumBefore']['label']} → {plan['valueSumAfter']}")
 
         after = plan["after"]
@@ -460,11 +486,20 @@ class Run:
             self.verdict_why += coarse
         else:
             self.verdict = "GO"
-            self.verdict_why.append(
-                f"这 {len(des)} 颗一起从 {plan.get('fromOne') or '原值'} 改成 {plan['to']}："
-                "PCB 不用动、网络不用动，"
-                f"整批合计 {plan['valueSumBefore']['label']} → {plan['valueSumAfter']}，"
-                "只有 BOM 要换成对应值的新料号")
+            if plan.get("fromMixed"):
+                # 条件带比较符时，这一批原值本来就是混的 —— 必须把混的构成摆出来，
+                # 否则「从 X 改成 Y」里的 X 只是清单第一颗，看着像整批都一样。
+                self.verdict_why.append(
+                    f"这 {len(des)} 颗一起改成 {plan['to']}（原值不止一种："
+                    f"{_mix_src(plan['fromSet'])}）：PCB 不用动、网络不用动，"
+                    f"整批合计 {plan['valueSumBefore']['label']} → {plan['valueSumAfter']}，"
+                    "只有 BOM 要换成对应值的新料号")
+            else:
+                self.verdict_why.append(
+                    f"这 {len(des)} 颗一起从 {plan.get('fromOne') or '原值'} 改成 {plan['to']}："
+                    "PCB 不用动、网络不用动，"
+                    f"整批合计 {plan['valueSumBefore']['label']} → {plan['valueSumAfter']}，"
+                    "只有 BOM 要换成对应值的新料号")
         self.verdict_why += [n for n in plan["notes"][:4] if n not in self.verdict_why]
         self.step("verdict", "判定", "PASS" if self.verdict == "GO" else "FAIL",
                   VERDICT_TEXT[self.verdict])

@@ -87,6 +87,59 @@ def _same_value(a: str, b: str) -> bool:
     return abs(va["si"] - vb["si"]) <= max(abs(vb["si"]) * 0.01, 1e-15)
 
 
+def _cmp_ok(a: float, b: float, op: str) -> bool:
+    """按比较符比两个 SI 值。相等仍带 1% 容差 —— 100nF 与 0.1uF 是同一个值。"""
+    tol = max(abs(b) * 0.01, 1e-15)
+    if op == ">":
+        return a > b + tol
+    if op == ">=":
+        return a >= b - tol
+    if op == "<":
+        return a < b - tol
+    if op == "<=":
+        return a <= b + tol
+    return abs(a - b) <= tol
+
+
+def _match_value(comp_value: str, val: dict) -> bool:
+    """按值筛。val 里带比较符就按比较符（「大于 10k」不等于「10k」），否则按相等。"""
+    op = (val or {}).get("cmp") or "="
+    label = (val or {}).get("label") or ""
+    if not label:
+        return False
+    if op == "=":
+        return _same_value(comp_value or "", label)
+    vc = edit_mod.parse_value(comp_value or "")
+    vt = edit_mod.parse_value(label)
+    if not vc or not vt or not vc.get("si") or not vt.get("si"):
+        return False
+    return _cmp_ok(vc["si"], vt["si"], op)
+
+
+def _pkg_match(fp: str, pkg: dict) -> bool:
+    """按封装筛。工程里给的是 footprintName（C0402 / SOT-23-5_L3.0-…）。
+
+    「0603」按子串认；SMD/直插按名字里的贴装方式认。
+    认不出封装名就按不匹配 —— 不能因为读不到就把它算进来。
+    """
+    if not fp:
+        return False
+    norm = (fp or "").upper().replace("-", "").replace("_", "")
+    if pkg.get("code"):
+        return pkg["code"].upper().replace("-", "") in norm
+    mount = pkg.get("mount")
+    # 「贴片」不能靠名字里有没有 SMD 来认 —— 芯片封装（C0402 / R0603）名字里根本没有 SMD，
+    # 按「含 SMD」判会把整板 0402 电容全判成非贴片，一句「所有贴片电容」直接筛空。
+    # 反过来判更稳：只有明确写了 TH / 通孔 / DIP 的才算插件，其余都是贴片。
+    is_th = bool(re.search(r"(^|[-_])TH([-_]|$)", fp.upper())) or "DIP" in norm \
+        or "直插" in fp or "通孔" in fp
+    if mount == "SMD":
+        return not is_th
+    if mount == "TH":
+        return is_th
+    return False
+
+
 def _has_pin_on(graph: dict, des: str, net: str) -> bool:
     for m in (graph.get("nets") or {}).get(net) or []:
         if m.get("designator") == des:
@@ -127,7 +180,9 @@ def select(graph: dict, scope: dict, project=None) -> dict:
                       "before": _des_sorted(base)[:8]})
         cur = got
 
-    # 1) 显式位号：最硬的条件，先落
+    # 1) 显式位号 + 区间：都是「点名」的条件，取并集。
+    #    「把 C1 到 C4 再加 C9 都改成 10nF」是同一句话的两半 ——
+    #    以前区间那一半被丢了，只改了 C9，结果看着还是成功。
     if scope.get("designators"):
         want = list(dict.fromkeys(scope["designators"]))
         hit = [d for d in want if d in comps]
@@ -140,23 +195,32 @@ def select(graph: dict, scope: dict, project=None) -> dict:
         cur = set(hit)
 
     # 2) 区间 R1–R5
-    if scope.get("range") and not cur:
+    if scope.get("range"):
         pre, a, b = scope["range"]
         nums = range(min(a, b), max(a, b) + 1)
-        hit = [f"{pre}{n}" for n in nums if f"{pre}{n}" in comps]
-        miss = [f"{pre}{n}" for n in nums if f"{pre}{n}" not in comps]
+        named = [f"{pre}{n}" for n in nums]
+        hit = [d for d in named if d in comps]
+        miss = [d for d in named if d not in comps]
         missing += miss
+        if cur is None:
+            merged, base = set(hit), len(named)
+            note = ("中间缺号：" + "、".join(miss)) if miss else ""
+        else:
+            merged = set(cur) | set(hit)
+            base = len(set(cur) | set(named))
+            note = "与前面的位号合并后"
+            if miss:
+                note += "；中间缺号：" + "、".join(miss)
         rules.append({"type": "range", "text": f"{pre}{a}–{pre}{b}",
-                      "hit": len(hit), "of": len(nums),
-                      "note": ("中间缺号：" + "、".join(miss)) if miss else "",
-                      "sample": _des_sorted(hit)[:8], "before": _des_sorted([f"{pre}{n}" for n in nums])[:8]})
-        cur = set(hit)
+                      "hit": len(merged), "of": base, "note": note,
+                      "sample": _des_sorted(merged)[:8], "before": _des_sorted(named)[:8]})
+        cur = merged
 
     # 3) 按值筛
     val = scope.get("value") or {}
     if val.get("label"):
-        narrow(lambda c, d: _same_value(c.get("value") or "", val["label"]),
-               "value", val["label"])
+        narrow(lambda c, d: _match_value(c.get("value") or "", val),
+               "value", edit_mod.cmp_text(val))
 
     # 4) 按型号筛
     if scope.get("part"):
@@ -173,7 +237,7 @@ def select(graph: dict, scope: dict, project=None) -> dict:
         else:
             vague.append(f"网络 {n} 在板上不存在")
 
-    # 6) 按邻近筛（要 PCB 坐标，读不到就说读不到）
+    # 7) 按邻近筛（要 PCB 坐标，读不到就说读不到）
     if scope.get("near"):
         des = scope["near"]
         got, why = _near_parts(project, des)
@@ -183,7 +247,7 @@ def select(graph: dict, scope: dict, project=None) -> dict:
             narrow(lambda c, d: d in got, "near", f"贴着 {des}")
             rules[-1]["note"] = f"半径 {NEAR_MM:g} mm（按焊盘外接矩形最近距离算）"
 
-    # 7) 按类型筛（最粗的一层，所以放最后）
+    # 8) 按类型筛（最粗的一层，所以放最后）
     kind = scope.get("kind")
     if kind:
         pres = KIND_PREFIXES.get(kind) or []
@@ -191,7 +255,17 @@ def select(graph: dict, scope: dict, project=None) -> dict:
         narrow(lambda c, d: _prefix_of(d) in pres, "kind", text,
                note=(f"{'/'.join(pres)} 前缀" if pres else ""))
 
-    # 8) 排除
+    # 9) 按封装筛（0603 / 0402 / SMD / 直插）
+    # 放在类型之后：封装比类型具体，漏斗应该先宽后窄 ——
+    # 顺序反了，一句「0603 封装的电阻」筛空时会说「电阻筛出 0 颗，上一步剩 C14」，
+    # 听着像用户记错了器件类型；按类型先过，就会说「0603 封装筛出 0 颗，上一步剩 R1–R9」，
+    # 这才是他真正需要知道的事 —— 板上没有 0603 的电阻。
+    pkg = scope.get("pkg") or {}
+    if pkg.get("code") or pkg.get("mount"):
+        narrow(lambda c, d: _pkg_match(c.get("footprintName") or "", pkg),
+               "pkg", pkg.get("label") or pkg.get("raw") or "")
+
+    # 10) 排除
     for ex in scope.get("exclude") or []:
         if ex in comps:
             before = cur if cur is not None else set(universe)
@@ -210,13 +284,23 @@ def select(graph: dict, scope: dict, project=None) -> dict:
 
     # 粗筛判定：一条具体条件都没有，只有类型 / 「所有」
     types = {r["type"] for r in rules}
-    broad = bool(targets) and not (types & {"explicit", "range", "value", "part", "net", "near"})
+    broad = bool(targets) and not (types & {"explicit", "range", "value", "part",
+                                            "pkg", "net", "near"})
     if broad and ("kind" in types or scope.get("all")):
         # 唯一不算粗筛的例外：板上一共只有一颗，那集合是确定的
         if len(targets) > 1:
             pass
         else:
             broad = False
+
+    # 数量核对：他说「两颗」，圈出来 3 颗 —— 这时候既不能替他挑 2 颗，也不能默默改 3 颗。
+    # 交给上层去问「哪两颗」。挑错的那一颗，改完在板子上是看不出来的。
+    want_n = scope.get("count")
+    mismatch = None
+    if want_n and targets and len(targets) != want_n:
+        mismatch = {"want": want_n, "got": len(targets), "targets": targets}
+    elif want_n and not targets:
+        mismatch = {"want": want_n, "got": 0, "targets": []}
 
     ok = bool(targets)
     return {
@@ -228,6 +312,7 @@ def select(graph: dict, scope: dict, project=None) -> dict:
         "missing": missing,
         "broad": broad,
         "coarse": bool(scope.get("all")) or broad,
+        "countMismatch": mismatch,
         "universe": len(universe),
     }
 

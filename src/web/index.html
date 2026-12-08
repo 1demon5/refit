@@ -578,8 +578,11 @@ async function loadEditViz(d, op){
       <h2>这一批改哪些 <span class="sub">${list.length} 颗 · 条件逐层收窄，每层都报命中数</span></h2>
       ${fun ? `<div class="tight">${tbl(["条件","写法","命中","说明"], fun)}</div>` : ""}
       ${sel.broad ? `<div class="vnote" style="color:var(--hold);font-weight:600">⚠️ 粗筛 —— 这批只有类型条件，
-        没有值 / 型号 / 网络这类可核对的条件。范围对不对，只能靠下面这张清单逐颗看。</div>` : ""}
+        没有值 / 型号 / 封装 / 网络这类可核对的条件。范围对不对，只能靠下面这张清单逐颗看。</div>` : ""}
       ${(sel.vague||[]).map(v=>`<div class="vnote" style="color:var(--hold)">⚠️ ${esc(v)}</div>`).join("")}
+      ${(e.noop||[]).length ? `<div class="vnote">条件圈出 ${list.length + e.noop.length} 颗，其中
+        ${e.noop.length} 颗（${esc(e.noop.join("、"))}）本来就已经是这个值，不在这张清单里 ——
+        改它们是空动作，算进来只会让 BOM 多换几项。</div>` : ""}
       <div class="tight" style="margin-top:10px">${tbl(["位号","型号","当前值","封装","脚数","接网络"], rosRows)}</div>
       <div class="vnote">「接网络」为 0 的料在工程里本来就是悬空的：改它只影响 BOM，不影响电路。</div>
     </div>`;
@@ -613,8 +616,13 @@ async function loadEditViz(d, op){
         <td class="detail">${esc(r.to||"")}</td>
         <td class="detail">${esc(r.footprint||"—")}</td>
         <td class="detail" style="${r.ok?"":"color:var(--refuse)"}">${esc(r.ok?"可改":(r.note||"改不了"))}</td></tr>`).join("");
+      // 带比较符的一批，原值本来就是混的 —— 这时候只写「从 5.1k 改成 10k」是错的，
+      // 那只是清单第一颗。混值就把构成摆出来。
+      const srcTxt = e.fromMixed
+        ? "原值不一：" + (e.fromSet||[]).map(x=>esc(x.value)+(x.count>1?"×"+x.count:"")).join("、")
+        : esc(e.fromOne||e.from||"");
       html += `<div class="card" style="margin-top:14px">
-        <h2>值怎么变 <span class="sub">${list.length} 颗：${esc(e.fromOne||e.from||"")} → ${esc(e.to||"")}
+        <h2>值怎么变 <span class="sub">${list.length} 颗：${srcTxt} → ${esc(e.to||"")}
           · 整批合计 ${esc(e.from||"")} → ${esc(e.valueSumAfter||"")}</span></h2>
         <div class="tight">${tbl(["位号","改前","改后","封装","结论"], rows)}</div>
         <div class="vnote">改值不动 PCB、不动网络，但 BOM 上 ${list.length} 项料号要一起换 —— 漏一项就是打样回来少一颗。</div>
