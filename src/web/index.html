@@ -39,6 +39,18 @@
   button.ghost{background:#fff;color:var(--mid);border:1px solid var(--line);font-weight:500;
     margin-top:8px;padding:8px;font-size:12px}
   .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .cases{display:flex;flex-direction:column;gap:4px;margin-top:10px;
+    border:1px solid var(--line);border-radius:9px;padding:6px;background:#fbfcfd}
+  .cases .cap{font-size:10.5px;color:var(--dim);padding:2px 7px 4px;letter-spacing:.02em}
+  .case{display:flex;align-items:center;gap:7px;padding:5px 7px;border-radius:6px;
+    cursor:pointer;font-size:11.5px;line-height:1.5;color:var(--mid)}
+  .case:hover{background:var(--accent-soft)}
+  .case.on{background:var(--accent-soft);color:var(--ink);font-weight:600}
+  .case .dt{width:7px;height:7px;border-radius:50%;flex:0 0 7px}
+  .case .pj{flex:0 0 auto;font-size:10px;color:var(--dim);border:1px solid var(--line);
+    border-radius:4px;padding:0 3px;line-height:1.5}
+  .case .tagv{flex:0 0 auto;font-size:10px;color:var(--dim);letter-spacing:.01em}
+  .case .tx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .chip{font-size:12px;color:var(--mid);border:1px solid var(--line);background:#fbfcfd;
     border-radius:999px;padding:4px 9px;cursor:pointer}
   .chip:hover{border-color:var(--accent);color:var(--accent)}
@@ -153,6 +165,8 @@
     <label for="text">一句话</label>
     <textarea id="text" placeholder="把 U1 换成 GD32E230C8T6"></textarea>
 
+    <div class="cases" id="cases" style="display:none"></div>
+
     <div class="chips">
       <span class="chip" data-t="把 U1 换成 GD32E230C8T6">换同封装主控</span>
       <span class="chip" data-t="把 U1 换成 STM32F407VGT6">换一个库里没有的</span>
@@ -183,6 +197,7 @@
 const $ = s => document.querySelector(s);
 const VC = {GO:"var(--go)",HOLD:"var(--hold)",REFUSE:"var(--refuse)",
             NEED_INFO:"var(--need)",ERROR:"var(--err)"};
+const PJ = {"4l":"四层","6l":"六层"};   // 静态用例的工程短标记
 let last = null;
 let cat = null, picked = null;
 
@@ -242,20 +257,50 @@ async function loadProjects(){
     ).join("");
     const first = d.projects.find(p=>p.valid);
     if(first){ sel.value = first.path; loadCatalog(first.path); }
-    // ?case=xxx 直接落到某个预演用例（静态演示分享链接用）
-    const want = new URLSearchParams(location.search).get("case");
-    if(want && window.REFIT_STATIC){
-      const hit = (window.REFIT_STATIC.runs||[]).find(x=>x.id===want);
+    // 静态演示：?case=xxx 直达某个预演用例；没带参数就跑第一个，
+    // 让人一打开就有东西看，不用先猜到该点什么。
+    if(window.REFIT_STATIC){
+      const runs = window.REFIT_STATIC.runs || [];
+      const want = new URLSearchParams(location.search).get("case");
+      const hit = (want ? runs.find(x=>x.id===want) : null) || runs[0];
       if(hit){
         sel.value = hit.project;
         await loadCatalog(hit.project);
         $("#text").value = hit.text;
+        renderCases(hit.id);
         run();
       }
     }
   }catch(e){
     $("#proj").innerHTML = '<option value="">读取失败</option>';
   }
+}
+
+/* 静态演示专用：把预演好的用例列出来，点一下切工程 + 填句 + 出结果。
+   技术员不用记 URL，也不用猜该敲什么。 */
+function renderCases(activeId){
+  const box = $("#cases");
+  const runs = (window.REFIT_STATIC || {}).runs || [];
+  if(!STATIC || !runs.length){ box.style.display = "none"; return; }
+  box.style.display = "";
+  box.innerHTML = '<div class="cap">预演好的用例</div>' + runs.map(r=>`
+    <div class="case${r.id===activeId?" on":""}" data-id="${esc(r.id)}" title="${esc(r.why||"")}">
+      <span class="dt" style="background:${VC[r.verdict]||"#98a2b3"}"></span>
+      <span class="pj">${esc(PJ[r.project]||r.project||"")}</span>
+      <span class="tx">${esc(r.text)}</span>
+      <span class="tagv">${esc(r.verdict||"")}</span>
+    </div>`).join("");
+  box.querySelectorAll(".case").forEach(el=>{
+    el.onclick = async ()=>{
+      const hit = runs.find(x=>x.id===el.dataset.id);
+      if(!hit) return;
+      $("#proj").value = hit.project;
+      await loadCatalog(hit.project);
+      $("#text").value = hit.text;
+      renderCases(hit.id);
+      run();
+    };
+  });
 }
 
 async function loadCatalog(path){
