@@ -465,7 +465,7 @@ class TestBatchExpression(unittest.TestCase):
 class TestFunctionalGuards(unittest.TestCase):
     """功能约束：网络成立，但电路会缺一整块 / 规格会被破坏。
 
-    这一组全部来自外部评审（2026-12-08）复现出来的**会真的改坏板子**的场景。
+    这一组全部是**会真的改坏板子**的场景（2026-12-08 自查补进判据）。
     以前这些改动判 GO，清单照出，用户照着改，板子就坏了。
     """
 
@@ -494,7 +494,7 @@ class TestFunctionalGuards(unittest.TestCase):
              "NRST": [("SW1", "1"), ("U1", "7"), ("R9", "1")],
              "BOOT0": [("SW2", "1"), ("U1", "44"), ("R10", "1")]})
 
-    # ---- P0-1 晶振负载电容 ----
+    # ---- 晶振负载电容 ----
     def test_crystal_load_caps_excluded_from_rows(self):
         # 以前 C7/C8 会出现在 rows 里标「可改」，manual 里写「Value 改成 1uF」。
         # 用户真正照着执行的是清单，不是顶部警告 —— 清单里绝不能有它们。
@@ -524,7 +524,7 @@ class TestFunctionalGuards(unittest.TestCase):
         self.assertNotIn("C8", manual_src)
         self.assertEqual(plan["loadCaps"], ["C7", "C8"])
 
-    # ---- P0-2 Type-C CC 下拉 ----
+    # ---- Type-C CC 下拉 ----
     def test_cc_pulldown_batch_blocked(self):
         # 5.1k 是 USB Type-C sink Rd 的规格值，改成 10k 破坏受电识别
         plan = edit.batch_revalue_plan(
@@ -550,7 +550,7 @@ class TestFunctionalGuards(unittest.TestCase):
         self.assertEqual(plan["designators"], ["R3"])
         self.assertEqual(plan["blocked"], [])
 
-    # ---- P0-3 复位 / BOOT 按键 ----
+    # ---- 复位 / BOOT 按键 ----
     def test_reset_button_function_loss(self):
         from src.decide import functional as fn
         losses = fn.function_loss(self.g, "SW1", "remove")
@@ -574,7 +574,7 @@ class TestFunctionalGuards(unittest.TestCase):
         self.assertTrue(losses)
         self.assertEqual(losses[0]["level"], "note")
 
-    # ---- P1-2 RC 伙伴 ----
+    # ---- RC 伙伴 ----
     def test_rc_partner_excludes_rails(self):
         # 共享 GND / 电源轨不算 RC 伙伴：板上所有电容都下地，
         # 按「共享任意网络」算，每批电容都会配一堆不相干的电阻

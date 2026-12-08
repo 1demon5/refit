@@ -22,7 +22,7 @@ from src.agent.session import Session  # noqa: E402
 
 SAMPLE = "samples/official-4layer/board/rev3-4layer"
 # samples/ 是 gitignore 的 —— fresh clone 没有样本工程，这几条应该是 skip 而不是 fail。
-# 评审（2026-12-08）指出来：不说复现条件的「190 全过」是误导。
+# 不说复现条件的「N 条全过」是误导 —— 样本缺失时这几条应该是 skip 而不是 fail。
 import os as _os
 HAVE_SAMPLES = _os.path.isdir(SAMPLE)
 
