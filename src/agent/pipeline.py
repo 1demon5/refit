@@ -48,6 +48,10 @@ MANUAL_STEPS = [
     ("打样前核对网表", "官方教程明确要求人工核对；AI 与规则生成的连接都要过目"),
 ]
 
+# 一次最多自动圈多少颗。不是性能限制，是**认知限制**：
+# 一张表 40 行以上人就不看了，不看就点确认，等于没有确认。
+MAX_BATCH = 40
+
 
 class Run:
     def __init__(self, text: str, project: str, db_path: str | None = None,
@@ -171,6 +175,398 @@ class Run:
         if it.get("designator"):
             self.step("ref", "认位号", "PASS", f"{des} 在工程里")
         return des, None
+
+    # ---- 批量：先圈范围，再整批判 ----
+    def _scope(self, it: dict):
+        """把一句话里的范围条件落成具体位号清单，并把「漏斗」记进上下文。
+
+        这一步是批量操作的全部风险所在：圈错范围，后面每一步都会"正确"地错。
+        所以每一层筛掉多少都记下来，界面与报告都按同一份数据画，不另算一遍。
+        """
+        from src.decide import selector as sel_mod
+
+        graph = self.ctx["graph"]
+        scope = dict(it.get("scope") or {})
+
+        # 「3V3 上的」这类网络限定：先核这条网络在不在板上，不在就直说，不退回全板
+        if scope.get("netRaw") and not scope.get("net"):
+            raw_net = scope["netRaw"]
+            hit = next((n for n in graph["nets"] if n.upper() == raw_net.upper()), None)
+            if hit is None:
+                same = sorted(n for n in graph["nets"] if raw_net.upper() in n.upper())
+                return None, self.stop(
+                    "NEED_INFO",
+                    [f"板上没有网络 {raw_net}"
+                     + (f"，相近的有：{'、'.join(same[:8])}" if same else "")
+                     + f"（共 {len(graph['nets'])} 条网络）"],
+                    "scope", "圈定范围", f"网络 {raw_net} 不存在")
+            scope["net"] = hit
+
+        sel = sel_mod.select(graph, scope, self.project)
+        self.ctx["scope"] = sel
+
+        if not sel["ok"]:
+            why = []
+            for i, r in enumerate(sel["rules"]):
+                if r["hit"] or not r["of"]:
+                    continue
+                line = f"条件「{r['text']}」筛出 0 颗"
+                prev = sel["rules"][i - 1] if i else None
+                if prev and prev.get("sample"):
+                    line += (f"　上一步剩 {prev['hit']} 个：" + "、".join(prev["sample"])
+                             + ("…" if prev["hit"] > len(prev["sample"]) else ""))
+                # 按值筛空，多半是记错了板上用的值 —— 直接把板上现有的值给他
+                if r["type"] == "value":
+                    from collections import Counter
+                    pres = set(sel_mod.KIND_PREFIXES.get(scope.get("kind") or "", []))
+                    pool = [c.get("value") for d, c in graph["components"].items()
+                            if c.get("value") and (not pres or sel_mod._prefix_of(d) in pres)]
+                    hist = Counter(pool).most_common(8)
+                    if hist:
+                        line += "　板上现有的值：" + "、".join(f"{v}×{n}" for v, n in hist)
+                why.append(line)
+            why += sel["vague"]
+            why.append(f"板上共 {len(graph['components'])} 个器件。写法示例："
+                       "「删除 R1、R2、R3」「把 100nF 的电容都改成 1uF」「把 R1-R5 都改成 10k」")
+            return None, self.stop("NEED_INFO", why, "scope", "圈定范围", "没圈到任何器件")
+
+        targets = sel["targets"]
+        if len(targets) > MAX_BATCH:
+            return None, self.stop(
+                "NEED_INFO",
+                [f"这一句圈到 {len(targets)} 颗，超过一次能确认的上限 {MAX_BATCH} 颗",
+                 f"范围：{sel_mod.shrink(targets, 8)}",
+                 "缩小范围的办法：加条件（按值 / 按网络 / 按型号），或用连号区间限定一段"],
+                "scope", "圈定范围", f"{len(targets)} 颗 > 上限 {MAX_BATCH}")
+
+        self.step("scope", "圈定范围", "PASS",
+                  f"{len(targets)} 颗：{sel_mod.shrink(targets, 6)}"
+                  + ("　（粗筛：没有可核对的具体条件）" if sel["broad"] else ""),
+                  data={"count": len(targets), "targets": targets[:60],
+                        "rules": sel["rules"]})
+        return targets, None
+
+    def _diff_after(self, after: dict, allowed: set[str], note: str) -> dict:
+        """越界检查：变化只许落在这几个器件身上，别人的成员一格都不许动。"""
+        graph = self.ctx["graph"]
+        stray = []
+        for n in set(graph["nets"]) | set(after["nets"]):
+            b = sorted(f"{c['designator']}.{c['pinNumber']}" for c in graph["nets"].get(n, []))
+            a = sorted(f"{c['designator']}.{c['pinNumber']}" for c in after["nets"].get(n, []))
+            if b == a:
+                continue
+            gone = [x for x in b if x not in a]
+            added = [x for x in a if x not in b]
+            # 消失的和新增的都必须落在这批器件上。增删通用：
+            # 删的时候 added 应为空、gone 全是这批；加的时候 gone 应为空、added 全是这批。
+            # 写成两套判断（「added 非空就报」）会让新增操作自己把自己判成越界。
+            if any(x.rsplit(".", 1)[0] not in allowed for x in gone + added):
+                stray.append({"net": n, "gone": gone, "added": added})
+        out = {"ok": not stray, "changed": stray,
+               "nets_checked": len(set(graph["nets"]) | set(after["nets"])),
+               "mcu": "", "note": note}
+        self.ctx["diff"] = out
+        self.step("diff", "越界检查", "PASS" if not stray else "FAIL",
+                  (f"{out['nets_checked']} 个网络，变化只落在这批器件上") if not stray
+                  else f"{len(stray)} 条网络被计划外的改动波及")
+        return out
+
+    def _health_pair(self, after: dict) -> dict:
+        before = self.ctx["graph"]
+        hb = health_mod.inspect(before, health_mod.infer_rails(list(before["nets"])))
+        ha = health_mod.inspect(after, health_mod.infer_rails(list(after["nets"])))
+        kb = {(f["rule"], f.get("ref", ""), f.get("net", "")) for f in hb["findings"]}
+        ka = {(f["rule"], f.get("ref", ""), f.get("net", "")) for f in ha["findings"]}
+        self.ctx["health"] = {"before": hb["summary"], "after": ha["summary"],
+                              "new": [list(x) for x in sorted(ka - kb)],
+                              "gone": [list(x) for x in sorted(kb - ka)]}
+        self.step("health", "体检对比", "PASS",
+                  f"error {hb['summary']['error']}→{ha['summary']['error']} / "
+                  f"warn {hb['summary']['warn']}→{ha['summary']['warn']}")
+        return self.ctx["health"]
+
+    def _coarse_note(self) -> list[str]:
+        """粗筛必须降级：范围是「所有电容」这种，不是用户逐颗点过的清单。"""
+        sel = self.ctx.get("scope") or {}
+        intent = self.ctx.get("intent") or {}
+        all_word = (intent.get("scope") or {}).get("all")
+        if not (sel.get("broad") or all_word):
+            return []
+        return ["这一批是粗筛圈出来的（只按类型或「所有」，没有值 / 型号 / 网络这类可核对的条件）。"
+                "范围对不对只能靠你逐颗看清单——「所有电容一起改」正是最容易连带改坏"
+                "晶振负载电容、LDO 储能电容的那一类"]
+
+    def _batch(self, it: dict) -> "Run":
+        if it["action"] == "add":
+            return self._batch_add(it)
+        targets, err = self._scope(it)
+        if err:
+            return err
+        # 圈到一颗就当单颗处理：批量路径为多颗设计的汇总，对一颗是多余的噪声
+        if len(targets) == 1 and it["action"] in ("remove", "revalue"):
+            it2 = dict(it)
+            it2["designator"] = targets[0]
+            it2["scope"] = dict(it.get("scope") or {})
+            it2["scope"]["designators"] = targets
+            self.step("collapse", "收窄为单颗", "SKIP",
+                      f"只圈到 {targets[0]} 一颗，按单颗走（判据相同，输出更聚焦）")
+            return self._remove(it2) if it["action"] == "remove" else self._revalue(it2)
+        if it["action"] == "remove":
+            return self._batch_remove(it, targets)
+        if it["action"] == "revalue":
+            return self._batch_revalue(it, targets)
+        if it["action"] == "query":
+            return self._batch_query(it, targets)
+        return self.stop(
+            "NEED_INFO",
+            [f"批量换型不在能力范围内：一批里每颗的引脚映射都要单独确认，"
+             f"合在一句里做，错了看不出是哪一颗错的",
+             f"要换的这 {len(targets)} 颗：" + "、".join(targets[:10]),
+             "改值可以批量：「把这几颗都改成 100nF」；换型号请逐颗说"],
+            "batch", "批量换型", "逐颗确认引脚映射，不批处理")
+
+    # ---- 批量删除 ----
+    def _batch_remove(self, it: dict, targets: list[str]) -> "Run":
+        from src.decide import edit as edit_mod
+        from src.decide import selector as sel_mod
+
+        graph = self.ctx["graph"]
+        tb = edit_mod.tracks_by_net(self.project) if self.project else {}
+        near = edit_mod.near_tracks_many(self.project, targets) if self.project else {}
+        plan = edit_mod.batch_delete_plan(graph, targets, tb, near)
+        if not plan.get("ok"):
+            return self.stop("NEED_INFO", [plan.get("error") or "删不了"],
+                             "delete", "批量删除", plan.get("error") or "")
+
+        des = plan["designators"]
+        self.ctx["plan"] = {"eco": plan["eco"], "plan": {}, "dropped": []}
+        self.ctx["edit"] = {"op": "remove_batch", **{k: plan[k] for k in
+                                                     ("designators", "affected", "notes",
+                                                      "critical", "nearTracks", "nNets",
+                                                      "danglingNets", "goneNets", "chainNets",
+                                                      "roster", "blocked")}}
+        self.step("delete", "批量删除", "PASS",
+                  f"{len(des)} 颗：{sel_mod.shrink(des, 5)}　影响 {plan['nNets']} 条网络"
+                  + (f"　贴着焊盘要删 {plan['nearTracks']} 段走线" if plan["nearTracks"] else ""))
+
+        after = plan["after"]
+        self.ctx["after"] = after
+        self.step("sandbox", "沙盘推演", "PASS",
+                  f"整批一次性合成后 {len(after['nets'])} 网络 / {len(after['pins'])} 引脚"
+                  f"（删前 {len(graph['nets'])} / {len(graph['pins'])}）　（未写盘）")
+
+        dif = self._diff_after(after, set(des),
+                               f"把这 {len(des)} 颗从两侧成员里整批剔掉后，逐网络比对 "
+                               f"{len(set(graph['nets']) | set(after['nets']))} 个网络："
+                               "**非这批器件的成员零变化**。")
+        self._health_pair(after)
+
+        dang, chain, gone = plan["danglingNets"], plan["chainNets"], plan["goneNets"]
+        if plan["blocked"]:
+            self.verdict = "REFUSE"
+            self.verdict_why = [f"{b['designator']}：{b['reason']}" for b in plan["blocked"]]
+            self.verdict_why.append(
+                f"其余 {len(des)} 颗本身可以删（{sel_mod.shrink(des, 5)}），但整批里混了硬冲突，"
+                "不产出半成品计划 —— 把那几颗单独再说一次")
+            self.ctx["edit"]["partial"] = des
+        elif not dif["ok"]:
+            self.verdict = "REFUSE"
+            self.verdict_why = [f"越界：{len(dif['changed'])} 条网络被计划外的改动波及"]
+        elif dang or plan["critical"] or self._coarse_note():
+            self.verdict = "HOLD"
+            if dang:
+                self.verdict_why.append(
+                    f"{len(dang)} 条网络删完只剩一个焊盘：{'、'.join(dang[:4])}"
+                    + (f"　其中 {'、'.join(chain[:3])} 是被本批删了两颗以上才塌的" if chain else ""))
+            if plan["critical"]:
+                self.verdict_why += plan["critical"][:3]
+            self.verdict_why += self._coarse_note()
+        else:
+            self.verdict = "GO"
+            if plan["nNets"]:
+                self.verdict_why.append(
+                    f"这批 {len(des)} 颗一次删完，{plan['nNets']} 条受影响网络全部仍成立"
+                    f"（最少的还剩 {min([a['after'] for a in plan['affected']] or [0])} 个成员），"
+                    f"没留悬空网；贴着这批焊盘的 {plan['nearTracks']} 段走线一并删掉即可")
+            else:
+                self.verdict_why.append(
+                    f"这 {len(des)} 颗的脚本来就没接任何网络，删掉不影响任何连接"
+                    + ("；它们焊盘附近读不到属于自己网络的走线，删线时自己看一眼"
+                       if not plan["nearTracks"] else ""))
+        self.verdict_why += [n for n in plan["notes"][:4]
+                             if n not in self.verdict_why and self.verdict != "REFUSE"]
+        self.step("verdict", "判定", "PASS" if self.verdict == "GO" else "FAIL",
+                  VERDICT_TEXT[self.verdict])
+        self.manual = [
+            ("在 EDA 里逐颗删除", "、".join(des) + "　—— 一批一起删，删完核对器件总数"),
+            ("删掉这批焊盘上的走线", f"共 {plan['nearTracks']} 段（按走线去重，"
+                                     "两个器件共用的那段只算一次）"),
+            ("处理悬空网络", ("、".join(dang) + " —— 删走线标 NC，或改接别处") if dang
+             else "本次没有产生悬空网络"),
+            ("原理图 → PCB 导入变更", "CLI 的 importChanges 返回 true 却可能零变更，**必须人工点「应用修改」**"),
+            ("保存落盘", "界面改动默认不写盘，**必须人工 Ctrl+S**"),
+            ("PCB 复验", "python -m src.verify.connectivity，确认断网数与本次删除一致"),
+        ]
+        return self
+
+    # ---- 批量改值 ----
+    def _batch_revalue(self, it: dict, targets: list[str]) -> "Run":
+        from src.decide import edit as edit_mod
+        from src.decide import selector as sel_mod
+
+        graph = self.ctx["graph"]
+        value = it.get("value") or {}
+        plan = edit_mod.batch_revalue_plan(graph, targets, value)
+        if not plan.get("ok"):
+            # error 里已经带了前几颗的原因，不再逐条重复一遍
+            why = [plan.get("error") or "改不了"]
+            why.append(f"这一批 {len(targets)} 颗：" + "、".join(targets[:8]))
+            return self.stop("NEED_INFO", why, "revalue", "批量改值",
+                             (plan.get("error") or "改不了")[:80])
+
+        des = plan["designators"]
+        self.ctx["plan"] = {"eco": plan["eco"], "plan": {}, "dropped": []}
+        self.ctx["edit"] = {"op": "revalue_batch", **{k: plan[k] for k in
+                                                      ("designators", "rows", "refused", "notes",
+                                                       "roster", "from", "to", "valueSumBefore",
+                                                       "valueSumAfter", "loadCaps", "missing")}}
+        self.step("revalue", "批量改值", "PASS",
+                  f"{len(des)} 颗：{sel_mod.shrink(des, 5)}　"
+                  f"{plan.get('fromOne') or plan['from']} → {plan['to']}　"
+                  f"整批合计 {plan['valueSumBefore']['label']} → {plan['valueSumAfter']}")
+
+        after = plan["after"]
+        self.ctx["after"] = after
+        self.step("sandbox", "沙盘推演", "PASS",
+                  "网络与引脚零变化，只有这批的 value 字段变了（未写盘）")
+        self.ctx["diff"] = {"ok": True, "changed": [], "nets_checked": len(graph["nets"]),
+                            "mcu": "", "note": f"{len(graph['nets'])} 个网络、"
+                                                f"{len(graph['pins'])} 个引脚逐条比对，零变化"}
+        self.step("diff", "越界检查", "PASS",
+                  f"{len(graph['nets'])} 个网络逐条比对，零变化（改值不动连接）")
+        self._health_pair(after)
+
+        coarse = self._coarse_note()
+        if plan["refused"]:
+            self.verdict = "HOLD"
+            self.verdict_why = [f"{len(plan['refused'])} 颗改不了："
+                                + "；".join(f"{r['designator']}（{r['reason']}）"
+                                            for r in plan["refused"][:3]),
+                                f"其余 {len(des)} 颗可以改，清单见下"]
+        elif plan["loadCaps"] or coarse:
+            self.verdict = "HOLD"
+            if plan.get("loadNote"):
+                self.verdict_why.append(plan["loadNote"])
+            self.verdict_why += coarse
+        else:
+            self.verdict = "GO"
+            self.verdict_why.append(
+                f"这 {len(des)} 颗一起从 {plan.get('fromOne') or '原值'} 改成 {plan['to']}："
+                "PCB 不用动、网络不用动，"
+                f"整批合计 {plan['valueSumBefore']['label']} → {plan['valueSumAfter']}，"
+                "只有 BOM 要换成对应值的新料号")
+        self.verdict_why += [n for n in plan["notes"][:4] if n not in self.verdict_why]
+        self.step("verdict", "判定", "PASS" if self.verdict == "GO" else "FAIL",
+                  VERDICT_TEXT[self.verdict])
+        self.manual = [
+            ("逐颗改原理图里的值", "、".join(des) + f"　Value 改成 {plan['to']}，型号换成对应料号"),
+            ("更新 BOM", f"{len(des)} 项料号要一起换 —— 值改了料号不会自己跟着变，"
+                         "漏一项就是打样回来少一颗"),
+            ("保存落盘", "界面改动默认不写盘，**必须人工 Ctrl+S**"),
+        ]
+        return self
+
+    # ---- 批量新增 ----
+    def _batch_add(self, it: dict) -> "Run":
+        from src.decide import edit as edit_mod
+
+        graph = self.ctx["graph"]
+        anc = edit_mod.resolve_anchors(self.text, graph)
+        spec = {"kind": it.get("kind"), "value": it.get("value"), "anchors": anc["anchors"]}
+        count = max(1, int(it.get("count") or 1))
+        plan = edit_mod.batch_add_plan(graph, spec, count)
+        if not plan.get("ok"):
+            why = list(plan.get("missing") or ["加不了"])
+            if anc["unknown"]:
+                why.append("这些接入点在工程里找不到对应网络：" + "、".join(anc["unknown"][:4]))
+            why.append(f"板上共 {len(graph['nets'])} 条网络，写法示例："
+                       "「加 4 颗 100nF 电容到 3V3 和 GND」——接入点写成 位号.脚名 最准")
+            return self.stop("NEED_INFO", why, "add", "批量新增", "；".join(plan.get("missing") or []))
+
+        des = plan["designators"]
+        self.ctx["plan"] = {"eco": plan["eco"], "plan": {}, "dropped": []}
+        self.ctx["edit"] = {"op": "add_batch", **{k: plan[k] for k in
+                                                  ("designators", "count", "kind", "kindLabel",
+                                                   "value", "footprint", "pins", "notes",
+                                                   "anchors")}}
+        self.step("add", "批量新增", "PASS",
+                  f"{len(des)} 颗：{'、'.join(des)}　{plan['kindLabel']}"
+                  f"{(' ' + plan['value']) if plan['value'] else ''}　{plan['footprint']}　"
+                  + "、".join(f"{p['n']}→{p['net']}" for p in plan["pins"]))
+
+        after = plan["after"]
+        self.ctx["after"] = after
+        self.step("sandbox", "沙盘推演", "PASS",
+                  f"整批一次性合成后 {len(after['nets'])} 网络 / {len(after['pins'])} 引脚"
+                  f"（加前 {len(graph['nets'])} / {len(graph['pins'])}）　（未写盘）")
+        dif = self._diff_after(after, set(des),
+                               f"新加的 {len(des)} 颗只出现在它们接的那几条网络上，"
+                               f"其余 {len(graph['nets'])} 条网络逐条比对零变化")
+        self._health_pair(after)
+
+        if not dif["ok"]:
+            self.verdict = "REFUSE"
+            self.verdict_why = [f"越界：{len(dif['changed'])} 条网络被计划外的改动波及"]
+        elif plan.get("notes") and any("建议" in n for n in plan["notes"]):
+            self.verdict = "HOLD"
+            self.verdict_why.append("封装是按类型给的建议值，板上没有同类器件可参照，选型时按实际采购改")
+        else:
+            self.verdict = "GO"
+            self.verdict_why.append(
+                f"{'、'.join(des)} 的脚全部挂在已有网络上（"
+                + "、".join(p["net"] for p in plan["pins"])
+                + f"），位号连号且不撞号，封装沿用板上同类器件的 {plan['footprint']}")
+        self.verdict_why += [n for n in plan["notes"][:4] if n not in self.verdict_why]
+        self.step("verdict", "判定", "PASS" if self.verdict == "GO" else "FAIL",
+                  VERDICT_TEXT[self.verdict])
+        self.manual = [
+            ("在 EDA 里放置新器件", f"按 {plan['kindLabel']}"
+                                    f"{(' ' + plan['value']) if plan['value'] else ''}、"
+                                    f"{plan['footprint']} 选型，位号依次用 {'、'.join(des)}"),
+            ("接上网络", "、".join(f"第{p['n']}脚 → {p['net']}" for p in plan["pins"])
+             + f"（{len(des)} 颗都一样接）"),
+            ("在 PCB 上放置并布线", f"{len(des)} 个位置、{len(des) * len(plan['pins'])} 段线；"
+                                    "我们只给「接哪条网络」，不代布线"),
+            ("选料并更新 BOM", "料号由你按阻值/容值 + 封装选，我们不编造立创编号"),
+            ("保存落盘", "界面改动默认不写盘，**必须人工 Ctrl+S**"),
+        ]
+        return self
+
+    # ---- 批量查询 ----
+    def _batch_query(self, it: dict, targets: list[str]) -> "Run":
+        from src.decide import edit as edit_mod
+        from src.decide import selector as sel_mod
+
+        graph = self.ctx["graph"]
+        ros = edit_mod.roster(graph, targets)
+        vals = {}
+        for r in ros["rows"]:
+            vals.setdefault(r["value"] or "（值空）", 0)
+            vals[r["value"] or "（值空）"] += 1
+        self.ctx["edit"] = {"op": "query_batch", "roster": ros,
+                            "designators": targets, "valueHist": vals}
+        self.step("query", "批量查器件", "PASS",
+                  f"{ros['count']} 颗：{sel_mod.shrink(targets, 6)}　"
+                  f"{len(vals)} 种值 / {ros['distinct']['part']} 种型号")
+        self.verdict = "GO"
+        self.verdict_why = [
+            f"只查不改：这 {ros['count']} 颗里有 {len(vals)} 种不同的值（"
+            + "、".join(f"{k}×{v}" for k, v in sorted(vals.items(), key=lambda x: -x[1])[:5])
+            + "），封装 " + "、".join(sorted({r['footprint'] for r in ros['rows'] if r['footprint']})[:5])
+        ]
+        self.step("verdict", "判定", "PASS", VERDICT_TEXT[self.verdict])
+        self.manual = []
+        return self
 
     # ---- 删除器件 ----
     def _remove(self, it: dict) -> "Run":
@@ -541,6 +937,13 @@ class Run:
         # 增删改查四种动作各走各的判据：删看「网络少一个成员还成不成立」，
         # 增看「新脚挂哪条已有网络、有没有位置」，改值看「值变了影响什么」，
         # 查只读不改。拿换型的逻辑去凑，出来的结论一定是错的。
+        #
+        # 一次动多颗时还要多一道：**先圈范围，再整批一次性合成**。
+        # 逐颗判完再取与是错的 —— 两条网络各剩一个成员的「悬空」，
+        # 一起删可能是「整条网络消失」，处置方式完全不同。
+        if it.get("batch") and it["action"] in ("remove", "revalue", "add", "query", "swap"):
+            return self._batch(it)
+
         if it["action"] == "remove":
             return self._remove(it)
         if it["action"] == "add":

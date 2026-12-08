@@ -39,7 +39,8 @@ RE_PERIPH = re.compile(r"负载电容|晶振|晶体|外围|上下拉|分压|去�
 # 删除器件
 RE_REMOVE = re.compile(r"删除|删掉|删去|去掉|移除|拿掉|拆掉|不要了|省掉|干掉")
 # 增加器件
-RE_ADD = re.compile(r"增加|新增|添加|加上|加一个|加个|加一颗|补一个|补个|外挂|再串|再并|串一个|并一个")
+RE_ADD = re.compile(r"增加|新增|添加|加上|加一个|加个|加一颗|补一个|补个|外挂|再串|再并|串一个|并一个"
+                    r"|加\s*(?:\d+|[一二两三四五六七八九十])\s*[颗个只片]")
 # 查询连接关系：'查' 不能吃掉 '检查'，也不能让「检查一下」被当成查询
 RE_QUERY = re.compile(r"(?<![检审抽])(?:查一下|查查|查一查|查)"
                       r"|看一下|看下|接哪|连到哪|接到哪|连在|连接关系|"
@@ -61,6 +62,37 @@ RE_LOCK_CLAUSE = re.compile(r"(?:别动|不要动|不能动|保持不动|保持|
 # 「主控」这类角色词 —— 位号可交给编排队按引脚数唯一确定，不算猜
 ROLE_WORDS = {"主控": "mcu", "单片机": "mcu", "MCU": "mcu", "mcu": "mcu",
               "CPU": "mcu", "芯片": "mcu", "处理器": "mcu"}
+
+# ---------------------------------------------------------------- 批量表达
+#
+# 「改一批」和「改一颗」在语言上只差一两个字，但后果差一个数量级。
+# 所以这里把「一句话圈一批」的所有常见说法拆成可核对的零件，
+# 由 selector.py 拿去落到具体位号。拆不出来就说清拆不出来，不代替用户决定范围。
+
+# 「都 / 全部 / 所有」—— 有没有这些词，决定了这是不是一次批量
+RE_BATCH_WORD = re.compile(r"都|全部|所有|每一?颗|每一个|各个|批量|通通|挨个|逐个")
+# 「所有 / 全部 / 整板」—— 粗筛标志：范围大且没有具体条件
+RE_ALL = re.compile(r"所有|全部|全板|整板|一切")
+# 「这几颗 / 那些」—— 指代，没有前文就对不上，必须问
+RE_ANAPHORA = re.compile(r"这几颗|这几个|这些|那些|那几颗|那几个|上次的|刚才那|前面那")
+# 连号区间：R1-R5 / R1~R5 / R1 到 R5
+RE_RANGE = re.compile(
+    r"(?<![A-Za-z0-9])([A-Z]{1,3})(\d{1,3})\s*(?:-|~|～|—|到|至)\s*(?:[A-Z]{1,3})?\s*(\d{1,3})(?![A-Za-z0-9])")
+# 排除：除了 C1 / 除 C1 外 / 不含 C1 / 排除 C1
+# 「删」字后面那个「除」是动词的一部分（删除），不是排除 —— 必须挡掉，
+# 否则一句「删除 R1、R2、R3」会被读成「把这三颗排除掉」。
+RE_EXCLUDE = re.compile(r"(?:(?<!删)除了?|不含|不包括)\s*([^，。；,;\n]{1,24})")
+# 数量：4 颗 / 三颗 / 两颗
+RE_COUNT = re.compile(r"(\d+|[一二两三四五六七八九十])\s*(?:颗|个|只|片)")
+CN_NUM = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5,
+          "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
+# 邻近限定：U1 旁边的电容。按 PCB 焊盘距离判，不按网络猜
+RE_NEAR = re.compile(r"旁边|周边|周围|附近|贴着|靠近|边上")
+# 网络限定：「3V3 上的」「挂在 GND 上的」
+RE_NET_SCOPE = re.compile(r"(?:挂在|接在|连着|位于)\s*([A-Za-z0-9_+./-]{2,24})\s*上"
+                          r"|([A-Za-z0-9_+./-]{2,24})\s*上的")
+
+
 
 
 def _is_designator(tok: str) -> bool:
@@ -91,14 +123,77 @@ def find_loose_part(text: str) -> str | None:
     return None
 
 
-def find_designators(text: str) -> list[str]:
+def find_designators(text: str, skip: list[tuple[int, int]] | None = None) -> list[str]:
+    """抽位号。skip 里的区间不算 —— 「除了 C1」里的 C1 是排除项，不是待改项。
+
+    「的 / 之 / 上」后面的不算：那是脚名不是位号。
+    「在 U1 的 PA0 上加个电阻」里 PA0 长得完全像位号（PA + 0），
+    当成第二个位号就会把一句加器件读成「批量加」，判定全歪。
+    """
+    skip = skip or []
     seen, out = set(), []
     for m in RE_DESIGNATOR.finditer(text):
+        if any(a <= m.start() < b for a, b in skip):
+            continue
+        if re.search(r"[的之上]\s*$", text[:m.start()]):
+            continue
         tok = m.group(1)
         if tok not in seen:
             seen.add(tok)
             out.append(tok)
     return out
+
+
+def find_range(text: str) -> tuple[str, int, int, tuple[int, int]] | None:
+    """认连号区间 R1–R5。返回 (前缀, 起, 止, 位置)。"""
+    m = RE_RANGE.search(text or "")
+    if not m:
+        return None
+    a, b = int(m.group(2)), int(m.group(3))
+    if a == b:
+        return None
+    return m.group(1), a, b, (m.start(), m.end())
+
+
+def parse_count(text: str) -> int | None:
+    """「4 颗」「三颗」「两颗」→ 数量。认不出返回 None。"""
+    m = RE_COUNT.search(text or "")
+    if not m:
+        return None
+    tok = m.group(1)
+    if tok.isdigit():
+        return int(tok)
+    return CN_NUM.get(tok)
+
+
+def _all_values(text: str) -> list[dict]:
+    """句子里所有像「值」的片段，带位置。**按出现顺序**，不合并、不去重。
+
+    为什么要全部而不是第一个：一句「把 100nF 都改成 1uF」里有两个值，
+    前面那个是**筛选条件**，后面那个才是**目标值**。取错了就会把 9 颗电容
+    「改成它现在就是的值」，看起来成功，实际什么都没改。
+    """
+    out: list[dict] = []
+    for m in edit_mod.RE_VALUE_INFIX.finditer(text or ""):
+        num = float(f"{m.group(1)}.{m.group(3)}")
+        pre = m.group(2)
+        si = num * edit_mod.MULT.get(pre, 1.0)
+        out.append({"raw": m.group(0), "si": si, "num": num, "prefix": pre,
+                    "suffix": "", "start": m.start(), "end": m.end()})
+    for m in edit_mod.RE_VALUE.finditer(text or ""):
+        num, pre, suf = m.group(1), m.group(2) or "", m.group(3) or ""
+        if not pre and not suf:
+            continue
+        mult = edit_mod.MULT.get(pre or suf)
+        if mult is None:
+            continue
+        if any(not (m.end() <= v["start"] or m.start() >= v["end"]) for v in out):
+            continue                      # 和 4k7 那种写法重叠了
+        out.append({"raw": m.group(0).strip(), "si": float(num) * mult, "num": float(num),
+                    "prefix": pre, "suffix": suf, "start": m.start(), "end": m.end()})
+    out.sort(key=lambda v: v["start"])
+    return out
+
 
 
 def parse(text: str) -> dict:
@@ -109,12 +204,19 @@ def parse(text: str) -> dict:
         "ok": False,
         "action": "unknown",
         "designator": None,
+        "designators": [],
         "role": None,
         "target": None,
         "source_hint": None,
         "kind": None,
         "value": None,
         "valueLabel": None,
+        "filterValue": None,
+        "batch": False,
+        "count": None,
+        "exclude": [],
+        "anaphora": False,
+        "scope": {},
         "locks": [],
         "missing": [],
         "hint": "",
@@ -124,36 +226,70 @@ def parse(text: str) -> dict:
         res["hint"] = "例如：把 U3 换成 TP4056"
         return res
 
+    # 排除项先认：「除了 C1」里的 C1 是排除，不是要改的目标。
+    # 不先剔掉，一句「除了 C1，100nF 都改成 1uF」会把 C1 也算进待改清单。
+    excl: list[str] = []
+    excl_spans: list[tuple[int, int]] = []
+    for m in RE_EXCLUDE.finditer(raw):
+        excl_spans.append((m.start(), m.end()))
+        excl += find_designators(m.group(1))
+
+    rng = find_range(raw)
+    skip = list(excl_spans) + ([rng[3]] if rng else [])
     parts = find_parts(raw)
-    designators = find_designators(raw)
+    designators = find_designators(raw, skip)
 
     # 动作判定次序：删 / 增 先认（它们会和「换」的动词撞），再换型，再改值，最后体检
     swap_verb = RE_SWAP.search(raw)
     remove_verb = RE_REMOVE.search(raw)
     add_verb = RE_ADD.search(raw)
+    verb = None
     if remove_verb and not swap_verb:
-        res["action"] = "remove"
+        res["action"], verb = "remove", remove_verb
     elif add_verb and not swap_verb:
-        res["action"] = "add"
+        res["action"], verb = "add", add_verb
     elif swap_verb:
-        res["action"] = "swap"
+        res["action"], verb = "swap", swap_verb
     elif RE_QUERY.search(raw):
-        res["action"] = "query"
+        res["action"], verb = "query", RE_QUERY.search(raw)
     elif RE_PERIPH.search(raw):
-        res["action"] = "peripheral"
+        res["action"], verb = "peripheral", RE_PERIPH.search(raw)
     elif RE_AUDIT.search(raw):
-        res["action"] = "audit"
+        res["action"], verb = "audit", RE_AUDIT.search(raw)
     else:
         res["action"] = "unknown"
 
-    # 机型 / 值：增器件和改值都要用。句子里没写类型时，位号前缀就是线索（R5 → 电阻）
-    kind = edit_mod.kind_of(raw)
+    # 机型：句子里写明的类型词优先；没写就看位号前缀（R5 → 电阻）
+    kind_word = edit_mod.kind_of(raw)
+    kind = kind_word
     if kind is None and designators:
         kind = edit_mod.kind_from_designator(designators[0])
-    val = edit_mod.parse_value(raw, kind)
+    if kind is None and rng:
+        kind = edit_mod.kind_from_designator(rng[0] + "1")
     res["kind"] = kind
-    res["value"] = val
-    res["valueLabel"] = (val or {}).get("label")
+
+    # 值：**动词前的是筛选条件，动词后的是目标值**。
+    # 一句「把 100nF 都改成 1uF」里两个值都在，取错就会「改成它本来就是的值」——
+    # 界面显示成功，实际一颗没改。这是批量改值最容易犯又最不容易发现的错。
+    vals = _all_values(raw)
+    target_val = filter_val = None
+    if res["action"] in ("swap", "revalue") and verb:
+        after = [v for v in vals if v["start"] >= verb.end()]
+        before = [v for v in vals if v["end"] <= verb.start()]
+        target_val = after[0] if after else None
+        filter_val = before[-1] if before else None
+    elif res["action"] == "add":
+        target_val = vals[0] if vals else None
+    else:
+        filter_val = vals[-1] if vals else None
+
+    if target_val:
+        target_val = edit_mod.label_value(target_val, kind)
+    if filter_val:
+        filter_val = edit_mod.label_value(filter_val, kind)
+    res["value"] = target_val
+    res["valueLabel"] = (target_val or {}).get("label")
+    res["filterValue"] = filter_val
 
     # 目标型号：优先取「换型动词之后」的第一个型号
     if swap_verb:
@@ -180,12 +316,72 @@ def parse(text: str) -> dict:
             res["source_hint"] = parts[0][0]
 
     # 换了动词但只给了值没给型号 → 这是改值，不是换型
-    if res["action"] == "swap" and not res["target"] and val:
+    if res["action"] == "swap" and not res["target"] and target_val:
         res["action"] = "revalue"
 
+    # ---- 批量：一句话改一批，是这一层最危险的判断，所以判据写死 ----
+    n_des = len(designators)
+    count = parse_count(raw)
+    batch_word = bool(RE_BATCH_WORD.search(raw))
+    anaphora = bool(RE_ANAPHORA.search(raw))
+    near_m = RE_NEAR.search(raw)
+    if res["action"] == "add":
+        # 新增的「几颗」只由数量词决定。句子里出现的位号是**接入点**（U1 的 PA0），
+        # 不是待改对象，不能拿它当批量信号。
+        is_batch = (count or 0) > 1
+    else:
+        is_batch = bool(
+            n_des >= 2
+            or rng
+            or (count or 0) > 1
+            or (bool(near_m) and bool(kind_word))
+            or (batch_word and not n_des and (kind_word or filter_val))
+        )
+    res["batch"] = is_batch
+    res["count"] = count
+    res["exclude"] = excl
+    res["anaphora"] = anaphora
+
+    scope = {
+        "designators": designators or None,
+        "range": (rng[0], rng[1], rng[2]) if rng else None,
+        "kind": None,
+        "value": filter_val,
+        "part": None,
+        "net": None,
+        "near": None,
+        "exclude": excl,
+        "all": bool(RE_ALL.search(raw)),
+    }
+    # 「U1 旁边的」：U1 是参照点，不是待改对象 —— 先把它从待改清单里摘出来，
+    # 再按「类型」补上筛选条件。顺序反了就会把 U1 当成待改目标（它根本不是电容）。
+    near_ref = None
+    if near_m and designators:
+        near_ref = designators[0]
+        scope["designators"] = None
+        scope["near"] = near_ref
+        designators = []
+        res["designators"] = []
+        res["designator"] = None
+    if is_batch and kind_word and not designators:
+        scope["kind"] = kind_word
+    nm = RE_NET_SCOPE.search(raw)
+    if nm:
+        scope["netRaw"] = nm.group(1) or nm.group(2)
+    # 只报了型号没报位号：型号在板上常有多颗（4 颗 4.7k 都是同一个料号），
+    # 所以这天然是「按型号圈一批」，圈出来几颗由 selector 数，不由我们猜。
+    if not designators and not rng and len(parts) == 1 \
+            and res["action"] in ("remove", "query", "revalue"):
+        scope["part"] = parts[0][0]
+        if res["action"] != "query":
+            is_batch = True
+            res["batch"] = True
+    res["scope"] = scope
+
     if designators:
-        # 有多个位号时，取第一个；多余的留给 hint 提示
+        # 单个改版取第一个；批量时全部留给 selector
         res["designator"] = designators[0]
+        res["designators"] = list(designators)
     else:
         for w, role in ROLE_WORDS.items():
             if w in raw:
@@ -204,10 +400,21 @@ def parse(text: str) -> dict:
         res["hint"] = "例如：把 U3 换成 TP4056"
         return res
 
+    # 指代没有前文：「这几颗」对不上具体位号，问，不替用户圈范围
+    if is_batch and anaphora and not designators and not rng \
+            and not filter_val and not scope.get("near"):
+        res["missing"].append("「这几颗」指哪几颗没说清 —— 我这里是单句独立解析，"
+                              "看不到你上一句圈的范围，请直接报位号")
+        cand = kind_word or res["kind"]
+        res["hint"] = (f"例如：把 C3、C5、C7 都改成 100nF" if cand != "capacitor"
+                       else "例如：把 100nF 的电容都改成 1uF")
+        return res
+
     if res["action"] == "remove":
-        if not res["designator"] and not res["source_hint"]:
-            res["missing"].append("要删哪一颗没写（位号或型号）")
-            res["hint"] = "例如：删除 U3"
+        if not (designators or rng or scope["kind"] or filter_val
+                or scope.get("part") or scope.get("near")):
+            res["missing"].append("要删哪些没写（位号 / 连号区间 / 「所有 100nF 电容」这类条件）")
+            res["hint"] = "例如：删除 R1、R2、R3　或　删除所有 100nF 电容"
             return res
         res["ok"] = True
         return res
@@ -227,18 +434,21 @@ def parse(text: str) -> dict:
         return res
 
     if res["action"] == "revalue":
-        if not res["designator"]:
-            res["missing"].append("改哪一颗没写（位号）")
-        if not res["value"]:
+        if not target_val:
             res["missing"].append("改成多少没写（例如 10k / 100nF）")
+        if not (designators or rng or scope["kind"] or filter_val
+                or scope.get("near") or scope.get("netRaw")):
+            res["missing"].append("改哪些没写（位号 / 区间 / 「所有 100nF 电容」这类条件）")
         res["ok"] = not res["missing"]
-        res["hint"] = res["hint"] or "例如：把 R5 改成 10k"
+        res["hint"] = res["hint"] or "例如：把 R5 改成 10k　或　把 100nF 的电容都改成 1uF"
         return res
 
     if res["action"] == "swap":
         if not res["target"]:
             res["missing"].append("换成哪个型号没写")
-        if not res["designator"] and not res["role"]:
+        if not designators and not res["role"] and res["batch"]:
+            res["missing"].append("批量换型要逐颗确认引脚映射，请先指明单颗位号")
+        elif not designators and not res["role"]:
             res["missing"].append("换哪一颗（位号）没写")
 
     if res["action"] == "peripheral" and not res["designator"] and not res["role"]:

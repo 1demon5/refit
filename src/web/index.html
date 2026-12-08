@@ -205,6 +205,9 @@
       <span class="chip" data-t="在 U1 的 PA0 上加一个 10k 上拉电阻到 3V3">加一颗上拉</span>
       <span class="chip" data-t="删除 LED5">删一颗 LED</span>
       <span class="chip" data-t="查一下 U1">查 U1 接了啥</span>
+      <span class="chip" data-t="把 100nF 的电容都改成 1uF">批量改一批值</span>
+      <span class="chip" data-t="删除 SW1、SW2、SW3">批量删三颗</span>
+      <span class="chip" data-t="所有电容都改成 1uF">粗范围（会拦）</span>
     </div>
 
     <button id="run">开始推演</button>
@@ -549,6 +552,116 @@ async function loadEditViz(d, op){
     hint = "橙框是改值的这颗；位置、封装、走线都不变。";
   }
 
+  // 批量：先给「这一批改哪些」，再给这批的结论。
+  // 批量最容易错的是范围不是判据，所以清单必须排在结论前面。
+  if(op && op.endsWith("_batch")){
+    const list = e.designators || [];
+    const sel = d.scope || {};
+    const rules = sel.rules || [];
+    const ros = e.roster || {};
+    const rtype = {explicit:"位号列表", range:"连号区间", value:"按值筛", part:"按型号筛",
+                   net:"按网络筛", near:"按邻近筛", kind:"按类型筛", exclude:"排除"};
+    const fun = rules.map(r=>`<tr><td class="detail">${esc(rtype[r.type]||r.type)}</td>
+      <td class="detail">${esc(r.text)}</td>
+      <td class="detail">${r.hit} / ${r.of}</td>
+      <td class="detail">${esc(r.note||"")}</td></tr>`).join("");
+    const rosRows = (ros.rows||[]).map(r=>`<tr>
+      <td class="detail">${esc(r.designator)}</td>
+      <td class="detail">${esc(r.part||"—")}</td>
+      <td class="detail">${esc(r.value||"—")}</td>
+      <td class="detail">${esc(r.footprint||"—")}</td>
+      <td class="detail">${r.pinCount}</td>
+      <td class="detail" style="${r.nets?"":"color:var(--dim)"}">${r.nets ? r.nets+" 条" : "都没接"}</td></tr>`).join("");
+    // 新增没有「圈定范围」这一步（新器件还不存在），别画一张空表
+    if(rules.length || (ros.rows||[]).length){
+    html += `<div class="card" style="margin-top:14px">
+      <h2>这一批改哪些 <span class="sub">${list.length} 颗 · 条件逐层收窄，每层都报命中数</span></h2>
+      ${fun ? `<div class="tight">${tbl(["条件","写法","命中","说明"], fun)}</div>` : ""}
+      ${sel.broad ? `<div class="vnote" style="color:var(--hold);font-weight:600">⚠️ 粗筛 —— 这批只有类型条件，
+        没有值 / 型号 / 网络这类可核对的条件。范围对不对，只能靠下面这张清单逐颗看。</div>` : ""}
+      ${(sel.vague||[]).map(v=>`<div class="vnote" style="color:var(--hold)">⚠️ ${esc(v)}</div>`).join("")}
+      <div class="tight" style="margin-top:10px">${tbl(["位号","型号","当前值","封装","脚数","接网络"], rosRows)}</div>
+      <div class="vnote">「接网络」为 0 的料在工程里本来就是悬空的：改它只影响 BOM，不影响电路。</div>
+    </div>`;
+    }
+
+    if(op === "remove_batch"){
+      const chain = new Set(e.chainNets||[]);
+      const aff = (e.affected||[]).map(a=>{
+        const txt = a.kind==="gone" ? "网络整条消失" : (a.kind==="dangling" ? "只剩一个焊盘" : "仍成立");
+        const col = a.kind==="ok" ? "" : "color:var(--refuse);font-weight:600";
+        return `<tr><td class="detail">${esc(a.net)}</td>
+          <td class="detail">${a.before}</td>
+          <td class="detail" style="${col}">${a.after}</td>
+          <td class="detail">${a.killed}${chain.has(a.net)?" ⚠":""}</td>
+          <td class="detail" style="${col}">${esc(txt)}</td>
+          <td class="detail" style="color:var(--dim)">${esc((a.rest||[]).slice(0,2).join("、")||"—")}</td></tr>`;
+      }).join("");
+      html += `<div class="card" style="margin-top:14px">
+        <h2>删完这些网络还成不成立 <span class="sub">${list.length} 颗一起删 ·
+          ${e.nNets||0} 条网络受影响 · 贴着焊盘 ${e.nearTracks||0} 段走线</span></h2>
+        <div class="tight">${tbl(["网络","删前","删后","本批删掉","结论","删后剩谁"], aff)}</div>
+        <div class="vnote">「本批删掉」≥2 且结论是「只剩一个焊盘」的行带 ⚠ —— 这条网络是<b>被这批删了两颗以上</b>才塌的，
+          单颗看都不成问题。批量删除和逐颗删除的差别全在这几行上。</div>
+      </div>`;
+    }
+
+    if(op === "revalue_batch"){
+      const rows = (e.rows||[]).map(r=>`<tr>
+        <td class="detail">${esc(r.designator)}</td>
+        <td class="detail" style="color:var(--dim)">${esc(r.from||"（空）")}</td>
+        <td class="detail">${esc(r.to||"")}</td>
+        <td class="detail">${esc(r.footprint||"—")}</td>
+        <td class="detail" style="${r.ok?"":"color:var(--refuse)"}">${esc(r.ok?"可改":(r.note||"改不了"))}</td></tr>`).join("");
+      html += `<div class="card" style="margin-top:14px">
+        <h2>值怎么变 <span class="sub">${list.length} 颗：${esc(e.fromOne||e.from||"")} → ${esc(e.to||"")}
+          · 整批合计 ${esc(e.from||"")} → ${esc(e.valueSumAfter||"")}</span></h2>
+        <div class="tight">${tbl(["位号","改前","改后","封装","结论"], rows)}</div>
+        <div class="vnote">改值不动 PCB、不动网络，但 BOM 上 ${list.length} 项料号要一起换 —— 漏一项就是打样回来少一颗。</div>
+      </div>`;
+    }
+
+    if(op === "add_batch"){
+      const rows = (e.pins||[]).map(p=>{
+        const a = (e.anchors||[]).filter(x=>x.net===p.net)[0] || {};
+        return `<tr><td class="detail">${esc(p.n)}</td><td class="detail">${esc(p.net)}</td>
+          <td class="detail">${esc(a.how||"")}</td></tr>`;
+      }).join("");
+      html += `<div class="card" style="margin-top:14px">
+        <h2>新加的 ${list.length} 颗怎么接 <span class="sub">${esc(list.join("、"))}　
+          ${esc(e.kindLabel||"")} ${esc(e.value||"")}　${esc(e.footprint||"")}</span></h2>
+        <div class="tight">${tbl(["脚号","接到网络","接入点怎么认出来的"], rows)}</div>
+        <div class="vnote">${list.length} 颗接法完全一样，位号连号不撞号。板上还没有它们的位置和铜 ——
+          ${list.length} 个摆放位置、${list.length * (e.pins||[]).length} 段线要你自己布。</div>
+      </div>`;
+    }
+
+    if(op === "query_batch"){
+      const hist = Object.entries(e.valueHist||{}).sort((a,b)=>b[1]-a[1])
+        .map(([v,n])=>`<tr><td class="detail">${esc(v)}</td><td class="detail">${n} 颗</td></tr>`).join("");
+      html += `<div class="card" style="margin-top:14px">
+        <h2>这一批里都有什么 <span class="sub">${list.length} 颗</span></h2>
+        <div class="tight">${tbl(["值","颗数"], hist)}</div>
+        <div class="vnote">只读，没有改任何东西。</div>
+      </div>`;
+    }
+
+    if(op === "add_batch"){
+      // 新器件在板上还没有位置，标不出来。标锚点所在的芯片更有用。
+      const pa = (e.anchors||[]).filter(a=>a.kind==="pin")[0];
+      if(pa && pa.how){ des = String(pa.how).split(".")[0]; label = des;
+        hint = `橙框是 ${esc(des)}：${list.length} 颗新器件都接到它的 ${esc(pa.how)}。`; }
+    } else if(list.length){
+      des = list.join(",");
+      label = "";
+      hint = op === "remove_batch"
+        ? `橙框是这 ${list.length} 颗。删完它们占的位置空出来，贴着焊盘的走线要一起删。`
+        : (op === "revalue_batch"
+          ? `橙框是这 ${list.length} 颗。只改值，位置、封装、走线全不动。`
+          : `橙框是这批 ${list.length} 颗。`);
+    }
+  }
+
   if(des){
     try{
       const b = await api(`/api/board?project=${encodeURIComponent(proj)}`
@@ -592,7 +705,9 @@ function render(d){
 
   // ECOn 条数容易误读成「n 处要改」，实际大半是复核过的「不用动」
   const es = d.ecoSummary || {};
-  const opTitle = {remove:"删除清单", add:"新增清单", revalue:"改值清单"}[op];
+  const opTitle = {remove:"删除清单", add:"新增清单", revalue:"改值清单",
+                   remove_batch:"删除清单", add_batch:"新增清单",
+                   revalue_batch:"改值清单", query_batch:"清单"}[op];
   const ecoTitle = opTitle
     ? `${opTitle}（${(d.eco||[]).length} 条）`
     : (es.nets

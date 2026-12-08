@@ -28,6 +28,14 @@
 
 改值：只改 `value`，不碰封装与网络。判据是「值变了会不会影响电路」，
       所以只在能算出影响时提示（RC 时间常数、分压比、上拉电流），不做阻断。
+
+批量与单颗的唯一区别，也是本模块最要紧的一条
+--------------------------------------------
+**一批必须一次性合成，不能逐颗判定再取与。**
+反例：NET_X = {R1.1, R2.1}。逐颗看，删 R1 剩 1 个（悬空）、删 R2 剩 1 个（悬空），
+于是报「两条悬空网」；但两颗一起删，NET_X 剩 0 —— 整条网络消失，
+处置方式是「网络删掉」，不是「标 NC」。同一句话，逐颗算和整批算给出**不同的做法**。
+所以 batch_* 一律先在内存里把整批改完，再逐网络比对。
 """
 
 from __future__ import annotations
@@ -148,6 +156,19 @@ def _label(raw: str, pre: str, suf: str, kind: str | None) -> str:
     if kind == "inductor" and not re.search(r"[Hh]$", s):
         return s + "H"
     return s
+
+
+def label_value(v: dict, kind: str | None) -> dict:
+    """给一个已解析的值补上人话标签，返回新 dict（不改原对象）。
+
+    intent 层要同时处理「动词前的筛选值」和「动词后的目标值」，
+    两者都得走同一套补单位逻辑，否则一句「把 100nF 都改成 1uF」
+    前后两个值显示成两种写法，人没法对照。
+    """
+    out = dict(v or {})
+    out["label"] = _label(out.get("raw", ""), out.get("prefix", ""),
+                          out.get("suffix", ""), kind)
+    return out
 
 
 # ---------------------------------------------------------------- 接入点解析
@@ -681,6 +702,24 @@ def query_net(graph: dict, net: str) -> dict:
 
 # ---------------------------------------------------------------- PCB 走线统计
 
+def _touches(track: dict, pad: dict, r: float) -> bool:
+    """走线端点是否落在焊盘范围内。"""
+    return ((abs(track["x1"] - pad["x"]) <= r and abs(track["y1"] - pad["y"]) <= r)
+            or (abs(track["x2"] - pad["x"]) <= r and abs(track["y2"] - pad["y"]) <= r))
+
+
+def _same_net(track: dict, pad: dict) -> bool:
+    """只认**属于这个焊盘网络**的走线。
+
+    只看几何会把「碰巧从焊盘边上擦过去、但属于别的网络」的线也算进来。
+    密排 LED 板上，一个 0402 焊盘周围 8mm 内能划到十几段别人的线 ——
+    报「要删 18 段」会让人以为这些都得拆，实际一段都不该动。
+    网络名有一边为空时判不了归属，直接不算 —— 宁可少报，报错比漏报糟。
+    """
+    a, b = (track.get("net") or ""), (pad.get("net") or "")
+    return bool(a) and bool(b) and a == b
+
+
 def tracks_by_net(project) -> dict:
     """每个网络在板上有多段走线。没有 PCB 或读不了就返回空 —— 不猜。"""
     try:
@@ -721,8 +760,7 @@ def near_tracks(project, des: str) -> dict:
                     r = max(p.get("w") or 0, p.get("h") or 0) / 2 + max(t.get("w") or 8, 8) / 2 + 6
                     if not p.get("through") and t.get("layer") != p.get("layer"):
                         continue
-                    if ((abs(t["x1"] - p["x"]) <= r and abs(t["y1"] - p["y"]) <= r)
-                            or (abs(t["x2"] - p["x"]) <= r and abs(t["y2"] - p["y"]) <= r)):
+                    if _touches(t, p, r) and _same_net(t, p):
                         hit.add(i)
                         break
             total += len(hit)
@@ -733,3 +771,501 @@ def near_tracks(project, des: str) -> dict:
         return {"total": total, "byNet": dict(by_net), "ok": True}
     except Exception:  # noqa: BLE001
         return {"total": 0, "byNet": {}, "ok": False}
+
+
+# ================================================================ 批量
+#
+# 这一节只回答一个问题：**一次动 N 颗，动完之后的图长什么样**。
+# 所有判据都建立在「整批改完之后」那张合成图上，不在单颗结果上做加减。
+
+
+def roster(graph: dict, dess: list[str]) -> dict:
+    """待改清单：每颗的位号 / 型号 / 当前值 / 封装 / 脚数 / 接了几条网络。
+
+    批量操作最需要人核对的不是结论，是**范围**。这张表就是给人扫的：
+    一眼看出圈进来的是不是他说的那批，圈多了还是圈少了。
+    """
+    rows = []
+    for d in dess:
+        c = (graph.get("components") or {}).get(d) or {}
+        pins = [p for p in (graph.get("pins") or {}).values() if p.get("designator") == d]
+        nets = {p.get("net") for p in pins if p.get("net")}
+        rows.append({
+            "designator": d,
+            "part": c.get("manufacturerPart") or "",
+            "value": c.get("value") or "",
+            "footprint": c.get("footprintName") or "",
+            "pinCount": len(pins) or int(c.get("pinCount") or 0),
+            "nets": len(nets),
+        })
+    # 同一组里出现几种不同的值 / 型号 / 封装 —— 全一致说明是同类料，不一致要让人看清
+    uniq = {k: len({r[k] for r in rows}) for k in ("part", "value", "footprint")}
+    return {"count": len(rows), "rows": rows, "distinct": uniq}
+
+
+def apply_delete_many(graph: dict, dess: list[str]) -> dict:
+    """沙盘：一次删掉一批（不写盘）。"""
+    g = copy.deepcopy(graph)
+    gone = set(dess)
+    for d in gone:
+        g["components"].pop(d, None)
+    for key in [k for k, v in g["pins"].items() if v.get("designator") in gone]:
+        del g["pins"][key]
+    for n in list(g["nets"]):
+        g["nets"][n] = [c for c in g["nets"][n] if c.get("designator") not in gone]
+        if not g["nets"][n]:
+            del g["nets"][n]
+    g["_refit"] = {"deleted": sorted(gone)}
+    return g
+
+
+def batch_delete_plan(graph: dict, dess: list[str], tracks_by_net: dict | None = None,
+                      near: dict | None = None) -> dict:
+    """删一批：**一次性合成后**再逐网络算「还剩几个成员」。
+
+    near 必须是 near_tracks_many() 的结果（按走线去重），
+    逐颗 near_tracks() 累加会把「同时贴着两颗器件的那段线」数两遍。
+    """
+    tracks_by_net = tracks_by_net or {}
+    comps = graph.get("components") or {}
+    want = [d for d in dict.fromkeys(dess or []) if d]
+    found = [d for d in want if d in comps]
+    missing = [d for d in want if d not in comps]
+    if not found:
+        return {"ok": False, "error": "这一批位号在工程里一个都没有（" + "、".join(missing[:8]) + "）",
+                "missing": missing}
+
+    # 逐颗过「能不能删」的闸。挡住的只是这一颗，不连坐整批 ——
+    # 一批 10 颗里 1 颗是主控，工程师要的是「其余 9 颗照删，这 1 颗单独说」。
+    max_pin = max([int((c or {}).get("pinCount") or 0) for c in comps.values()] or [0])
+    blocked: list[dict] = []
+    deletable: list[str] = []
+    critical: list[str] = []
+    for d in found:
+        c = comps[d]
+        n_pin = int(c.get("pinCount") or 0)
+        if n_pin >= 32 or (n_pin >= 16 and n_pin >= max_pin):
+            blocked.append({"designator": d, "pinCount": n_pin,
+                            "reason": f"{d} 有 {n_pin} 个引脚，是全板主控级器件。删它等于换一块板"})
+            continue
+        deletable.append(d)
+        if _prefix_of(d) in CRITICAL_PREFIX:
+            critical.append(f"{d} 是{CRITICAL_PREFIX[_prefix_of(d)]}"
+                            f"（{c.get('manufacturerPart') or '型号未知'}），网络层面删完可能都还成立，"
+                            "但电路会缺一整块功能")
+
+    if not deletable:
+        return {"ok": False, "error": "这一批里有 " + "；".join(b["reason"] for b in blocked[:3]),
+                "blocked": blocked, "missing": missing}
+
+    after = apply_delete_many(graph, deletable)
+    gone_set = set(deletable)
+
+    # 受影响网络 = 这批里任何一颗碰过的网络
+    touched: list[str] = []
+    owner: dict[str, list[str]] = {}
+    for d in deletable:
+        for p in (graph.get("pins") or {}).values():
+            if p.get("designator") != d:
+                continue
+            n = p.get("net") or ""
+            if not n:
+                continue
+            if n not in owner:
+                owner[n] = []
+                touched.append(n)
+            owner[n].append(f"{d}.{p['pinNumber']}")
+
+    affected: list[dict] = []
+    for net in touched:
+        before = graph["nets"].get(net) or []
+        rest = [m for m in before if m.get("designator") not in gone_set]
+        killed = [m for m in before if m.get("designator") in gone_set]
+        kind = "gone" if not rest else ("dangling" if len(rest) == 1 else "ok")
+        affected.append({
+            "net": net,
+            "byPins": owner[net],
+            "before": len(before),
+            "after": len(rest),
+            "killed": len(killed),
+            "rest": [f"{m['designator']}.{m['pinNumber']}" for m in rest],
+            "killerParts": sorted({m["designator"] for m in killed}),
+            "kind": kind,
+            "tracks": tracks_by_net.get(net, 0),
+        })
+
+    near_total = (near or {}).get("total") or 0
+    near_by_net = (near or {}).get("byNet") or {}
+    dang = [a for a in affected if a["kind"] == "dangling"]
+    gone = [a for a in affected if a["kind"] == "gone"]
+
+    # 「批量连锁」：一条网络原本够用，是被这批删了两颗以上才塌到 1 个成员的。
+    # 这种网络单颗看不出问题，只有整批一起看才露出来 —— 单独点名。
+    chain = [a for a in dang if a["killed"] >= 2]
+
+    eco: list[dict] = [{
+        "net": "", "action": "delete_part",
+        "from": f"{len(deletable)} 颗", "to": "—",
+        "note": "一次移除 " + "、".join(deletable)
+                + (f"；另 {len(blocked)} 颗被挡住未纳入" if blocked else "")
+                + (f"；连到这批焊盘的 {near_total} 段走线要一起删" if near_total else ""),
+    }]
+    for a in affected:
+        seg = near_by_net.get(a["net"], 0)
+        seg_txt = f"其中贴着这批焊盘的有 {seg} 段" if seg else ""
+        if a["kind"] == "gone":
+            eco.append({"net": a["net"], "action": "delete_net",
+                        "from": f"{a['before']} 个成员", "to": "网络消失",
+                        "note": f"{a['net']} 的 {a['before']} 个成员全在这批里"
+                                f"（{'、'.join(a['killerParts'])}），删完整条网络不存在，"
+                                f"该网络 {a['tracks']} 段走线全部作废"})
+        elif a["kind"] == "dangling":
+            eco.append({"net": a["net"], "action": "dangling",
+                        "from": f"{a['before']} 个成员", "to": f"只剩 {a['rest'][0]}",
+                        "note": f"{a['net']} 本批删掉 {a['killed']} 个成员"
+                                f"（{'、'.join(a['killerParts'])}），只剩 {a['rest'][0]} 一个焊盘："
+                                f"会连到空气，必须处置" + (f"；{seg_txt}" if seg_txt else "")})
+        else:
+            eco.append({"net": a["net"], "action": "delete_member",
+                        "from": f"{a['before']} 个成员", "to": f"{a['after']} 个成员",
+                        "note": f"{a['net']} 仍成立，少 {a['killed']} 个成员"
+                                + (f"；{seg_txt}" if seg_txt else "")})
+
+    notes: list[str] = []
+    if len(deletable) > 1 and touched:
+        notes.append(f"这批 {len(deletable)} 颗一起删：一次性合成后逐网络比对，"
+                     f"{len(touched)} 条受影响网络里有 {len(dang)} 条只剩一个焊盘、"
+                     f"{len(gone)} 条整条消失。")
+    if chain:
+        notes.append("其中 " + "、".join(a["net"] for a in chain[:4])
+                     + " 是被**本批删了两颗以上**才塌到只剩一个焊盘的 —— "
+                       "单颗看都不成问题，一起删才露出来，处置时别按单颗的经验来")
+    for a in dang:
+        if a["killed"] < 2:
+            notes.append(f"{a['net']} 删完只剩 {a['rest'][0]}：删走线标 NC，或让它改接别的网络")
+    if gone:
+        notes.append(f"{len(gone)} 条网络整条消失（{'、'.join(a['net'] for a in gone[:5])}）—— "
+                     "这是正常的，别在当前里找它们")
+    notes += critical
+
+    return {
+        "ok": True,
+        "designators": deletable,
+        "blocked": blocked,
+        "missing": missing,
+        "affected": affected,
+        "eco": eco,
+        "notes": notes,
+        "critical": critical,
+        "roster": roster(graph, deletable),
+        "nNets": len(touched),
+        "nTracks": sum(a["tracks"] for a in affected),
+        "nearTracks": near_total,
+        "nearByNet": near_by_net,
+        "danglingNets": [a["net"] for a in dang],
+        "goneNets": [a["net"] for a in gone],
+        "chainNets": [a["net"] for a in chain],
+        "after": after,
+    }
+
+
+def near_tracks_many(project, dess: list[str]) -> dict:
+    """贴着这几颗器件焊盘的走线，**按走线去重**。
+
+    两个器件紧邻时，同一段线会同时贴住两边的焊盘。逐颗 near_tracks() 再相加，
+    会把 1 段报成 2 段 —— 数字虚高，人就会以为要多拆一倍。
+    """
+    if not dess:
+        return {"total": 0, "byNet": {}, "ok": False}
+    try:
+        from src.ingest.epcb import project_boards
+        from src.verify.connectivity import tracks_of
+        want = set(dess)
+        total, by_net = 0, Counter()
+        for b in project_boards(Path(project)):
+            pads = [p for p in (b.get("pins") or {}).values() if p.get("designator") in want]
+            if not pads:
+                continue
+            tracks = tracks_of(Path(b["source"]["path"]))
+            hit: set[int] = set()
+            for i, t in enumerate(tracks):
+                for p in pads:
+                    r = max(p.get("w") or 0, p.get("h") or 0) / 2 + max(t.get("w") or 8, 8) / 2 + 6
+                    if not p.get("through") and t.get("layer") != p.get("layer"):
+                        continue
+                    if _touches(t, p, r) and _same_net(t, p):
+                        hit.add(i)
+                        break
+            total += len(hit)
+            for i in hit:
+                n = tracks[i].get("net") or ""
+                if n:
+                    by_net[n] += 1
+        return {"total": total, "byNet": dict(by_net), "ok": True}
+    except Exception:  # noqa: BLE001
+        return {"total": 0, "byNet": {}, "ok": False}
+
+
+def apply_revalue_many(graph: dict, dess: list[str], label: str) -> dict:
+    g = copy.deepcopy(graph)
+    for d in dess:
+        if d in g["components"]:
+            g["components"][d]["value"] = label
+            g["components"][d]["refit"] = {"value": label, "pending": ["supplierPart"],
+                                           "note": "值改了但料号没换，BOM 需人工更新"}
+    return g
+
+
+def fmt_si(si: float, kind: str | None) -> str:
+    """把 SI 值写成人话：1e-07 → 100nF，4700 → 4.7kΩ。"""
+    if not si:
+        return "0"
+    if kind == "capacitor" or (kind is None and si < 1e-3):
+        for mul, unit in ((1e-3, "mF"), (1e-6, "µF"), (1e-9, "nF"), (1e-12, "pF")):
+            if si >= mul * 0.999:
+                return f"{si / mul:.4g}{unit}"
+        return f"{si:.4g}F"
+    if kind == "inductor":
+        for mul, unit in ((1e-3, "mH"), (1e-6, "µH"), (1e-9, "nH")):
+            if si >= mul * 0.999:
+                return f"{si / mul:.4g}{unit}"
+        return f"{si:.4g}H"
+    for mul, unit in ((1e6, "MΩ"), (1e3, "kΩ")):
+        if si >= mul * 0.999:
+            return f"{si / mul:.4g}{unit}"
+    return f"{si:.4g}Ω"
+
+
+def value_sum(graph: dict, dess: list[str], kind: str | None) -> dict:
+    """这一批料的总值：总容值 / 总阻值。读不出的单独计数，不塞 0 进去。"""
+    total, n, unknown = 0.0, 0, []
+    for d in dess:
+        c = (graph.get("components") or {}).get(d) or {}
+        v = parse_value(c.get("value") or "", kind)
+        if v and v.get("si"):
+            total += v["si"]
+            n += 1
+        else:
+            unknown.append(d)
+    return {"si": total, "n": n, "unknown": unknown, "label": fmt_si(total, kind)}
+
+
+def load_caps(graph: dict) -> dict[str, str]:
+    """晶振负载电容：有一端挂在晶振脚上的电容。
+
+    批量改值时这一类必须单独拦一下 —— 去耦电容从 100nF 改到 1uF 是常规操作，
+    但负载电容从 20pF 改到 1uF，晶振直接不起振。两者在同一句话里，
+    按「全部电容」一起改就会踩坑。
+
+    **不要求另一端是地**：这板子上 C7/C8 的地脚在工程里就是空的（未连网络），
+    按「另一端必须接地」判会把两颗真正的负载电容漏掉 —— 而那正是最不能改的两颗。
+    """
+    y_nets: set[str] = set()
+    for net, members in (graph.get("nets") or {}).items():
+        # 地 / 电源不算「晶振脚」：晶振本身也有一条腿下地，
+        # 把 GND 算进去，板上每一颗下地电容都会被当成负载电容。
+        if is_gnd(net) or is_rail(net):
+            continue
+        for m in members:
+            if _prefix_of(m.get("designator") or "") == "Y":
+                y_nets.add(net)
+                break
+    out: dict[str, str] = {}
+    if not y_nets:
+        return out
+    for d, c in (graph.get("components") or {}).items():
+        if _prefix_of(d) != "C":
+            continue
+        nets = [p.get("net") or "" for p in (graph.get("pins") or {}).values()
+                if p.get("designator") == d]
+        on_y = [n for n in nets if n and n in y_nets]
+        if not on_y:
+            continue
+        other = [n for n in nets if n and n not in y_nets]
+        tail = f"，另一端接 {other[0]}" if other else "，另一端在工程里没接网络"
+        out[d] = f"{d}（{c.get('value') or '值未知'}）挂在 {on_y[0]} 上{tail}"
+    return out
+
+
+def batch_revalue_plan(graph: dict, dess: list[str], value: dict) -> dict:
+    """批量改值：逐颗过「值这一栏改不改得动」，再算整批的电气账。
+
+    与批量删除不同，改值互不影响（每颗只动自己的 value 字段），
+    所以这里可以逐颗判定 —— 但**电气账必须整批一起算**：
+    10 颗上拉同时改小，静态电流是叠加的，单颗看每颗都不超标。
+    """
+    comps = graph.get("components") or {}
+    want = [d for d in dict.fromkeys(dess or []) if d]
+    found = [d for d in want if d in comps]
+    missing = [d for d in want if d not in comps]
+    if not found:
+        return {"ok": False, "error": "这一批位号在工程里一个都没有", "missing": missing}
+
+    rows: list[dict] = []
+    ok_list: list[str] = []
+    refused: list[dict] = []
+    eco: list[dict] = []
+    for d in found:
+        p = revalue_plan(graph, d, value)
+        c = comps[d]
+        if p.get("ok"):
+            ok_list.append(d)
+            rows.append({"designator": d, "ok": True,
+                         "from": p["from"], "to": p["to"],
+                         "footprint": p["footprint"], "note": ""})
+            eco.append({"net": "", "action": "revalue",
+                        "from": f"{d} {p['from'] or '（原值空）'}",
+                        "to": f"{d} {p['to']}",
+                        "note": f"封装 {p['footprint'] or '—'} 与网络不动"})
+        else:
+            refused.append({"designator": d, "reason": p.get("error") or "改不了",
+                            "blocked": bool(p.get("blocked"))})
+            rows.append({"designator": d, "ok": False,
+                         "from": c.get("value") or "", "to": value.get("label") or "",
+                         "footprint": c.get("footprintName") or "",
+                         "note": p.get("error") or "改不了"})
+
+    if not ok_list:
+        # 一颗都改不了：把「为什么」说清，别只回一句「改不了」。
+        # 这一类多半是选错了器件类型（按键/连接器没有「值」这一栏）。
+        # reason 本身已经带了位号（「SW1（TS-1088）的电气参数不是…」），别再套一层括号
+        reasons = "；".join(r["reason"] for r in refused[:2])
+        return {"ok": False, "refused": refused, "missing": missing,
+                "error": f"这一批没有一颗能改值：{reasons}"}
+
+    kind = kind_from_designator(ok_list[0])
+    before = value_sum(graph, ok_list, kind)
+    after_si = (value.get("si") or 0) * len(ok_list)
+    notes: list[str] = []
+    if ok_list:
+        delta = f"{before['label']} → {fmt_si(after_si, kind)}（{len(ok_list)} 颗合计）"
+        notes.append(f"整批总值：{delta}")
+        if before["si"]:
+            r = (after_si / before["si"]) if before["si"] else 0
+            if r and (r >= 3 or r <= 1 / 3):
+                notes.append(f"总值变成原来的 {r:.3g} 倍 —— 这个幅度不是微调，"
+                             "确认整批都该一起变，而不是只想改其中几颗")
+
+    # 晶振负载电容：批量改值最容易一起踩进去的坑。
+    # 这一段只放进 loadNote，不塞进 notes —— 判定层要用它做 HOLD 的主理由，
+    # 两边都写会在报告里出现两遍同样的话。
+    loads = load_caps(graph)
+    hit_loads = [d for d in ok_list if d in loads]
+    load_note = ""
+    if hit_loads:
+        load_note = ("这批里混进了晶振负载电容：" + "；".join(loads[d] for d in hit_loads)
+                     + f"。负载电容通常 10–22pF，改成 {value.get('label') or '新值'} 会让晶振不起振 —— "
+                       "去耦电容可以一起改，负载电容必须单独处理")
+
+    # 同一网络上的 RC 伙伴：整批改完，时间常数是整组一起变
+    partners: set[str] = set()
+    net_of = {}
+    for d in ok_list:
+        for p in (graph.get("pins") or {}).values():
+            if p.get("designator") == d and p.get("net"):
+                net_of.setdefault(d, set()).add(p["net"])
+    for d in ok_list:
+        pre = _prefix_of(d)
+        partner = "C" if pre in ("R", "RN", "RV") else ("R" if pre == "C" else "")
+        if not partner:
+            continue
+        for q in (graph.get("components") or {}):
+            if _prefix_of(q) != partner:
+                continue
+            for p in (graph.get("pins") or {}).values():
+                if p.get("designator") == q and p.get("net") in net_of.get(d, set()):
+                    partners.add(q)
+                    break
+    if partners:
+        notes.append(f"同一批网络上还挂着 {'、'.join(sorted(partners)[:6])}："
+                     "RC 时间常数 / 分压比是整组一起变的，改完要把这一组当整体复核一遍")
+
+    # 工程里本来就悬空的料：改值只影响 BOM，对电路零影响。
+    # 不说清楚，用户会以为改完电路行为变了；说了，顺手还能发现「这颗本来就该接哪」。
+    ros = roster(graph, ok_list)
+    no_net = [r["designator"] for r in ros["rows"] if r["nets"] == 0]
+    if no_net:
+        shown = "、".join(no_net[:6]) + (f" 等 {len(no_net)} 颗" if len(no_net) > 6 else "")
+        notes.append(f"其中 {len(no_net)} 颗（{shown}）在工程里两端都没接网络 —— "
+                     "改值只影响 BOM 与丝印，不影响任何电路；顺手核一下它们本来该接哪")
+
+    if refused:
+        notes.append(f"{len(refused)} 颗改不了（" + "、".join(r["designator"] for r in refused[:6])
+                     + "）：" + "；".join(r["reason"] for r in refused[:2]))
+
+    return {
+        "ok": bool(ok_list),
+        "designators": ok_list,
+        "refused": refused,
+        "missing": missing,
+        "rows": rows,
+        "eco": eco,
+        "notes": notes,
+        "roster": ros,
+        "from": before["label"],          # 整批合计（改前）
+        "fromOne": rows[0]["from"] if rows else "",
+        "to": value.get("label") or "",
+        "valueSumBefore": before,
+        "valueSumAfter": fmt_si(after_si, kind),
+        "loadCaps": hit_loads,
+        "loadNote": load_note,
+        "after": apply_revalue_many(graph, ok_list, value.get("label") or ""),
+    }
+
+
+def batch_add_plan(graph: dict, spec: dict, count: int,
+                   tracks_by_net: dict | None = None) -> dict:
+    """加 N 颗同样的器件，接同一组接入点。
+
+    「加 4 颗 100nF 去耦电容」是工程师的日常说法。位号必须**连号且不撞号**：
+    每加一颗都以「加完之后」的图为基准取下一个空号，否则 4 颗会全叫 C18。
+    """
+    count = max(1, int(count or 1))
+    plans: list[dict] = []
+    g = graph
+    for _ in range(count):
+        p = add_plan(g, spec, tracks_by_net)
+        if not p.get("ok"):
+            if not plans:
+                return {"ok": False, "missing": p.get("missing") or ["加不了"],
+                        "kind": spec.get("kind")}
+            break
+        plans.append(p)
+        g = apply_add(g, p)
+
+    des = [p["designator"] for p in plans]
+    eco: list[dict] = []
+    for p in plans:
+        eco += p["eco"]
+    notes: list[str] = []
+    if plans:
+        notes.append(f"一共加 {len(plans)} 颗：{'、'.join(des)}，"
+                     f"都接 {'、'.join(a['net'] for a in plans[0]['anchors'])}，"
+                     f"封装 {plans[0]['footprint']}")
+        notes.append(f"PCB 上要放 {len(plans)} 个位置、布 "
+                     f"{len(plans) * len(plans[0]['pins'])} 段线；我们只给「接哪条网络」，不代布线")
+        if plans[0].get("footprintGuessed"):
+            notes.append("封装是按类型给的建议值，板上没有同类器件可参照")
+        # 同网络并 N 颗：容值/电流是叠加的，说清叠加后的总量
+        a0 = plans[0]["anchors"]
+        if len(a0) == 2 and (spec.get("value") or {}).get("si"):
+            si = spec["value"]["si"] * len(plans)
+            k = spec.get("kind")
+            notes.append(f"这 {len(plans)} 颗是并联的，等效 {fmt_si(si, k)}"
+                         + ("（去耦电容并联没问题，但每颗都要各自贴着芯片电源脚放）"
+                            if k == "capacitor" else ""))
+    return {
+        "ok": bool(plans),
+        "designators": des,
+        "plans": plans,
+        "count": len(plans),
+        "kind": spec.get("kind"),
+        "eco": eco,
+        "notes": notes,
+        "pins": plans[0]["pins"] if plans else [],
+        "anchors": plans[0]["anchors"] if plans else [],
+        "footprint": plans[0]["footprint"] if plans else "",
+        "value": plans[0]["value"] if plans else "",
+        "kindLabel": plans[0]["kindLabel"] if plans else "",
+        "after": g,
+    }

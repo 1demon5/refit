@@ -182,7 +182,13 @@ def _svg(w: float, h: float, body: str, extra: str = "") -> str:
 
 def svg_layout(v: dict, highlight: str | None = None, label: str = "",
                changed: set[str] | None = None, hot_pins: bool = True) -> str:
-    """整板布局：板框 + 器件外接框 + 位号。highlight 那颗用暖色标出。"""
+    """整板布局：板框 + 器件外接框 + 位号。highlight 那颗用暖色标出。
+
+    highlight 支持逗号分隔的多颗（"C1,C2,C9"）—— 批量改一批时，
+    只标一颗会让人以为只改那一颗。标全之后数量本身就是信息：
+    一眼看出「这 9 颗散在板上哪几处」，比读一列位号直观。
+    """
+    hot_set = {x.strip() for x in (highlight or "").split(",") if x.strip()}
     b = v["board"]
     f = Frame(b, margin=max(60, b["w"] * 0.02))
     changed = changed or set()
@@ -198,7 +204,7 @@ def svg_layout(v: dict, highlight: str | None = None, label: str = "",
         x1, x2 = f.x(c["x1"]), f.x(c["x2"])
         y1, y2 = f.y(c["y2"]), f.y(c["y1"])   # y2 是下边（值更小）→ 画布 y 更大
         w, h = max(x2 - x1, fs * 0.5), max(y2 - y1, fs * 0.5)
-        hot = (c["designator"] == highlight)
+        hot = c["designator"] in hot_set
         fill = "#ffe9d6" if hot else ("#dbe6f4" if c["pins"] >= 8 else "#e6ecf4")
         stroke = HOT if hot else LINE
         sw = max(2, W / 500) if hot else max(1, W / 1100)
@@ -218,8 +224,10 @@ def svg_layout(v: dict, highlight: str | None = None, label: str = "",
                          f'font-size="{_num(size)}" fill="{HOT if hot else "#46586c"}" '
                          f'text-anchor="middle">{_esc(c["designator"])}</text>')
 
-    if highlight:
-        c = next((x for x in v["components"] if x["designator"] == highlight), None)
+    if hot_set:
+        # 单颗时外框画在它周围并挂标签；多颗时标签会互相压住，只画框，数量写在页面上
+        c = (next((x for x in v["components"] if x["designator"] == highlight), None)
+             if len(hot_set) == 1 else None)
         if c:
             x1, x2 = f.x(c["x1"]), f.x(c["x2"])
             y1, y2 = f.y(c["y2"]), f.y(c["y1"])

@@ -133,6 +133,22 @@ def render_terminal(run) -> str:
         out.append(f"　　　· {why}")
     out.append("")
 
+    # 圈定范围（批量）：先说改哪些，再说改成什么
+    scope = run.ctx.get("scope")
+    if scope and scope.get("rules"):
+        head = f"圈定范围（{len(scope['targets'])} 颗"
+        head += "，粗筛需确认）" if scope.get("broad") else "）"
+        out.append(head)
+        out.append(_rule())
+        for r in scope["rules"]:
+            out.append(f"  {pad(r['type'], 10)}{pad(trunc(r['text'], 20), 22)}"
+                       f"{r['hit']:>4} / {r['of']}")
+            if r.get("note"):
+                out.append(f"      · {r['note']}")
+        out.append(f"  最终：{', '.join(scope['targets'][:12])}"
+                   + (f" 等 {len(scope['targets'])} 颗" if len(scope["targets"]) > 12 else ""))
+        out.append("")
+
     # 重映射计划
     planres = run.ctx.get("plan")
     if planres and planres.get("plan"):
@@ -211,6 +227,46 @@ def render_md(run, art_dir: Path | None = None) -> str:
                       ("source_hint", "你提到的源型号"), ("locks", "锁定约束")):
             v = intent.get(k)
             L.append(f"| {kk} | {('、'.join(v) if isinstance(v, list) else v) or '—'} |")
+        if intent.get("batch"):
+            L.append(f"| 批量 | 是（{'位号列表 ' + str(len(intent['designators'])) + ' 个' if intent.get('designators') else '按条件圈定'}） |")
+        if intent.get("filterValue"):
+            L.append(f"| 筛选值 | {(intent['filterValue'] or {}).get('label')} |")
+        if intent.get("exclude"):
+            L.append(f"| 排除 | {'、'.join(intent['exclude'])} |")
+        L.append("")
+
+    scope = run.ctx.get("scope")
+    if scope and scope.get("rules"):
+        L.append("## 圈定范围")
+        L.append("")
+        L.append("条件逐层收窄，每一层都报命中数——**这一批改哪些，以此表为准**：")
+        L.append("")
+        L.append("| 条件 | 写法 | 命中 | 说明 |")
+        L.append("|---|---|---|---|")
+        for r in scope["rules"]:
+            L.append(f"| {r['type']} | `{r['text']}` | {r['hit']} / {r['of']} "
+                     f"| {r.get('note') or ''} |")
+        L.append("")
+        if scope.get("broad"):
+            L.append("> ⚠️ **粗筛**：这批只有类型条件，没有值 / 型号 / 网络这类可核对的条件。"
+                     "范围对不对只能靠逐颗看清单。")
+            L.append("")
+        for v in scope.get("vague") or []:
+            L.append(f"- ⚠️ {v}")
+        if scope.get("vague"):
+            L.append("")
+
+    ros = ((run.ctx.get("edit") or {}).get("roster") or {})
+    if ros.get("rows"):
+        L.append(f"### 待改清单（{ros['count']} 颗）")
+        L.append("")
+        L.append("| 位号 | 型号 | 当前值 | 封装 | 脚数 | 接了几条网络 |")
+        L.append("|---|---|---|---|---|---|")
+        for r in ros["rows"][:60]:
+            L.append(f"| `{r['designator']}` | {r['part'] or '—'} | {r['value'] or '—'} "
+                     f"| {r['footprint'] or '—'} | {r['pinCount']} | {r['nets']} |")
+        if ros["count"] > 60:
+            L.append(f"| … | 另有 {ros['count'] - 60} 颗 | | | | |")
         L.append("")
 
     planres = run.ctx.get("plan")
@@ -301,6 +357,7 @@ def to_dict(run) -> dict:
         "steps": [dict(s) for s in run.steps],
         "manual": [{"title": t, "detail": d} for t, d in (run.manual or [])],
         "intent": ctx.get("intent") or {},
+        "scope": ctx.get("scope") or {},
         "mcu": ctx.get("mcu"),
         "mcuPins": ctx.get("mcuPins") or [],
         "source": ctx.get("source") or {},

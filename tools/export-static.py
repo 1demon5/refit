@@ -77,6 +77,20 @@ CASES = [
      "why": "只改值：PCB、网络一格不动，只有 BOM 要换料"},
     {"id": "4l-query", "project": "4l", "text": "查一下 U1",
      "why": "查连接：48 个脚各自接哪条网络、那条网络上还有谁，只读不改"},
+    # 批量：一句话圈一批。多了一层「范围」判断，判定与单颗不同
+    {"id": "4l-batch-val", "project": "4l", "text": "把 100nF 的电容都改成 1uF",
+     "alias": ["把100nF都改成1uF", "100nF 的电容都改 1uF"],
+     "why": "批量改值：按值圈出 9 颗，整批一次性给前后值和合计容值，BOM 要换 9 项"},
+    {"id": "4l-batch-del", "project": "4l", "text": "删除 SW1、SW2、SW3",
+     "alias": ["把 SW1、SW2、SW3 都删掉"],
+     "why": "批量删除：三颗一起删后 KEY 只剩一个焊盘，判 HOLD 并指出处置办法"},
+    {"id": "4l-batch-all", "project": "4l", "text": "所有电容都改成 1uF",
+     "why": "粗范围批量改值：17 颗里混着两颗晶振负载电容，改 1uF 会让晶振不起振 —— 直接拦"},
+    {"id": "4l-batch-add", "project": "4l", "text": "加 4 颗 100nF 电容到 3V3 和 GND",
+     "alias": ["加四颗 100nF 到 3V3 和 GND"],
+     "why": "批量新增：位号连号不撞号，四颗接同一对网络，等效容值直接算出来"},
+    {"id": "4l-batch-near", "project": "4l", "text": "把 U1 旁边的电容都改成 1uF",
+     "why": "按物理位置圈范围：用 PCB 焊盘坐标判 8mm 内的电容，不是按网络猜"},
 ]
 
 
@@ -104,6 +118,9 @@ def build_case(case: dict, proj_path: Path) -> dict:
     if op == "add":
         pa = next((a for a in (edit.get("anchors") or []) if a.get("kind") == "pin"), None)
         hl = (str((pa or {}).get("how") or "").split(".")[0]) or ""
+    elif op.endswith("_batch"):
+        # 批量：一批全标出来。只标一颗会让人以为只改那一颗。
+        hl = ",".join(edit.get("designators") or [])
     if not rows:
         # 没识别出换芯（例如只追问、只体检）：不生成整板走线图，省一份 180KB
         tracks = None
@@ -122,6 +139,8 @@ def build_case(case: dict, proj_path: Path) -> dict:
             label = f"接入点 {hl}" if hl else ""      # 新器件不在板上，标它接的那颗
         elif op == "remove":
             label = f"{des} 要删"
+        elif op.endswith("_batch"):
+            label = ""            # 多颗时标签会互相压住，数量写在页面上
         meta = {"board": v["size"], "layers": v["layerCount"],
                 "components": len(v["components"]), "tracks": len(v["tracks"]),
                 "pcb": v["pcb"]}
