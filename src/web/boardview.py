@@ -40,6 +40,7 @@ LINE = "#c3ceda"
 PAD = "#c8d4e2"
 PAD_NET = "#5b7fa6"
 HOT = "#d94f2b"
+AMBER = "#c4811a"   # 改前那栏用琥珀：同几个脚，但不该读成"原来就错"
 
 
 class NoPcb(Exception):
@@ -309,8 +310,9 @@ def svg_pins(v: dict | None, des: str, rows: list[dict], side: str = "after",
         y = by1 + 24 + k * s
         net = r.get(side, "") or ""
         changed = bool(r.get("changed"))
-        color = HOT if changed else "#9aa9bb"
-        text_color = HOT if changed else INK
+        tone = HOT if (changed and side == "after") else (AMBER if changed else "#9aa9bb")
+        color = tone
+        text_color = tone if changed else INK
         num_color = "#ffffff" if changed else "#5f7185"
 
         if left:
@@ -331,7 +333,7 @@ def svg_pins(v: dict | None, des: str, rows: list[dict], side: str = "after",
         bx = num_bg_x if left else num_bg_x - bw
         out.append(f'<rect x="{_num(bx)}" y="{_num(y - fs * 0.78)}" width="{_num(bw)}" '
                    f'height="{_num(fs * 1.56)}" rx="{_num(fs * 0.3)}" '
-                   f'fill="{HOT if changed else "#e8eef6"}"/>')
+                   f'fill="{tone if changed else "#e8eef6"}"/>')
         out.append(f'<text class="d" x="{_num(num_x if left else num_x)}" y="{_num(y + fs * 0.34)}" '
                    f'font-size="{_num(fs * 0.86)}" fill="{num_color}" '
                    f'text-anchor="{num_anchor}">{_esc(r["n"])}</text>')
