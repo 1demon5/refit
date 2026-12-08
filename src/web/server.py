@@ -103,7 +103,8 @@ class Handler(BaseHTTPRequestHandler):
                    "application/json; charset=utf-8")
 
     def do_GET(self):
-        if self.path in ("/", "/index.html"):
+        path = urlparse(self.path).path          # 去掉 ?q=... 这类查询串再比路由
+        if path in ("/", "/index.html"):
             if not INDEX.exists():
                 return self._send(500, b"index.html missing", "text/plain")
             return self._send(200, INDEX.read_bytes(), "text/html; charset=utf-8")

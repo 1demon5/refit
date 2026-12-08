@@ -61,6 +61,22 @@ CASES = [
     {"id": "6l-swap", "project": "6l", "text": "把 U1 换成 GD32E230C8T6",
      "alias": ["把U1换成GD32E230C8T6"],
      "why": "六层板同句：层数变了，判定链路不变"},
+    # 增删改查的另外三种：判据和换型完全不同，各自单列
+    {"id": "4l-del", "project": "4l", "text": "删除 LED5",
+     "alias": ["删掉 LED5", "把 LED5 去掉"],
+     "why": "删一颗 LED：两条网络都还成立，只少一个成员；7 段走线要一起删"},
+    {"id": "4l-del-hold", "project": "4l", "text": "删掉 R1",
+     "alias": ["删除 R1"],
+     "why": "删 Type-C 的 CC 下拉：CC1 删完只剩一个焊盘，判 HOLD 并给出处置办法"},
+    {"id": "4l-del-mcu", "project": "4l", "text": "删除 U1",
+     "why": "删主控：直接拒绝，并告诉他换型该怎么说"},
+    {"id": "4l-add", "project": "4l", "text": "在 U1 的 PA0 上加一个 10k 上拉电阻到 3V3",
+     "alias": ["在 PA0 上加个 10k 上拉"],
+     "why": "加一颗上拉：位号取最小空号，封装沿用板上同类，顺带算清楚多耗多少静态电流"},
+    {"id": "4l-revalue", "project": "4l", "text": "把 R5 改成 10k",
+     "why": "只改值：PCB、网络一格不动，只有 BOM 要换料"},
+    {"id": "4l-query", "project": "4l", "text": "查一下 U1",
+     "why": "查连接：48 个脚各自接哪条网络、那条网络上还有谁，只读不改"},
 ]
 
 
@@ -81,6 +97,13 @@ def build_case(case: dict, proj_path: Path) -> dict:
 
     rows = d.get("mcuPins") or []
     des = d.get("mcu") or ""
+    edit = d.get("edit") or {}
+    op = edit.get("op") or ""
+    # 增器件时它自己不在板上，标它接的那个参考器件
+    hl = des
+    if op == "add":
+        pa = next((a for a in (edit.get("anchors") or []) if a.get("kind") == "pin"), None)
+        hl = (str((pa or {}).get("how") or "").split(".")[0]) or ""
     if not rows:
         # 没识别出换芯（例如只追问、只体检）：不生成整板走线图，省一份 180KB
         tracks = None
@@ -95,13 +118,18 @@ def build_case(case: dict, proj_path: Path) -> dict:
 
     if v:
         label = f"{des} → {(d.get('target') or {}).get('name') or ''}".strip(" →")
+        if op == "add":
+            label = f"接入点 {hl}" if hl else ""      # 新器件不在板上，标它接的那颗
+        elif op == "remove":
+            label = f"{des} 要删"
         meta = {"board": v["size"], "layers": v["layerCount"],
                 "components": len(v["components"]), "tracks": len(v["tracks"]),
                 "pcb": v["pcb"]}
+        known = {c["designator"] for c in v["components"]}
         board = {
-            "layout": dict(svg=bv.svg_layout(v, highlight=des or None, label=label),
+            "layout": dict(svg=bv.svg_layout(v, highlight=hl or None, label=label),
                            mode="layout", note="按 .epcb2 真实坐标绘制", **meta),
-            "part": dict(svg=bv.svg_part(v, des, label=label) if des else "",
+            "part": dict(svg=bv.svg_part(v, hl, label=label) if hl and hl in known else "",
                          mode="part", **meta),
         }
         if rows and any(r.get("changed") for r in rows):

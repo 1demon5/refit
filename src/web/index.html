@@ -109,6 +109,10 @@
   td{padding:7px 8px;border-bottom:1px solid #f0f2f5;vertical-align:top}
   tr:last-child td{border-bottom:0}
   td.n{font-family:var(--mono);color:var(--dim);width:26px}
+  .tight{overflow-x:auto}
+  .tight td,.tight th{white-space:nowrap}
+  .scroll{overflow-x:auto}
+  .scroll td:nth-child(-n+2),.scroll th:nth-child(-n+2){white-space:nowrap}
   td.k{width:auto}
   .st{font-family:var(--mono);font-size:12px;white-space:nowrap}
   .st.PASS{color:var(--go)} .st.FAIL{color:var(--refuse)} .st.SKIP{color:var(--dim)}
@@ -198,6 +202,9 @@
       <span class="chip" data-t="把 U1 换成 STM32F407VGT6">换一个库里没有的</span>
       <span class="chip" data-t="把芯片换了">只说半句</span>
       <span class="chip" data-t="检查一下这块板">只体检不改</span>
+      <span class="chip" data-t="在 U1 的 PA0 上加一个 10k 上拉电阻到 3V3">加一颗上拉</span>
+      <span class="chip" data-t="删除 LED5">删一颗 LED</span>
+      <span class="chip" data-t="查一下 U1">查 U1 接了啥</span>
     </div>
 
     <button id="run">开始推演</button>
@@ -283,8 +290,22 @@ async function loadProjects(){
     ).join("");
     const first = d.projects.find(p=>p.valid);
     if(first){ sel.value = first.path; await loadCatalog(first.path); }
+
+    // 本地版：?q=一句话 直接跑（给技术员发直达链接用，省得他照着文档敲）。
+    // 必须排在「自动跑第一个快捷句」前面：两个都跑会互相覆盖，先发的请求
+    // 后回来，屏幕上留下的是旧结果 —— 这个 bug 只在带 q 参数时出现。
+    const q = new URLSearchParams(location.search).get("q");
+    if(q && !window.REFIT_STATIC){
+      const pj = new URLSearchParams(location.search).get("project");
+      if(pj && [...sel.options].some(o=>o.value===pj)){
+        sel.value = pj;
+        await loadCatalog(pj);
+      }
+      $("#text").value = q;
+      run();
+      return;
+    }
     // 本地模式：先替你跑一遍第一个快捷句，别让人对着一张空页面猜该点什么。
-    // 句子和结果都摆在界面上，不想看直接改输入框重跑。
     if(!STATIC && first){
       const c = document.querySelector(".chip[data-t]");
       if(c && c.dataset.t){ $("#text").value = c.dataset.t; run(); }
@@ -422,8 +443,135 @@ function syncChips(){
   c.textContent = alt ? `换 ${mcu.designator} → ${alt}` : `换 ${mcu.designator}`;
 }
 
+async function loadEditViz(d, op){
+  const root = $("#viz");
+  const e = d.edit || {};
+  const proj = d.project || "";
+  const tbl = (head, rows) => `<table style="margin-top:10px"><thead><tr>`
+    + head.map(h=>`<th>${esc(h)}</th>`).join("") + `</tr></thead><tbody>${rows}</tbody></table>`;
+  const kv = (k,v) => `<div class="kv">${esc(k)}　${esc(v||"—")}</div>`;
+  let html = "", des = "", label = "", hint = "";
+
+  if(op === "remove"){
+    const aff = (e.affected||[]).map(a=>{
+      const txt = a.kind==="gone" ? "网络消失" : (a.kind==="dangling" ? "只剩一个焊盘" : "仍成立");
+      const col = a.kind==="ok" ? "" : "color:var(--refuse);font-weight:600";
+      return `<tr><td class="detail">${esc(a.net)}</td><td class="detail">${a.before}</td>
+        <td class="detail" style="${col}">${a.after}</td>
+        <td class="detail" style="${col}">${esc(txt)}</td>
+        <td class="detail" title="${esc((a.rest||[]).join("、"))}">${
+          a.rest && a.rest.length
+            ? esc(a.rest.slice(0,3).join("、")) + (a.rest.length>3 ? ` 等 ${a.rest.length} 个` : "")
+            : "—"}</td></tr>`;
+    }).join("");
+    html += `<div class="card" style="margin-top:14px">
+      <h2>删掉的是哪一颗 <span class="sub">${esc(e.designator||"")} · ${e.pinCount||0} 脚 ·
+        影响 ${e.nNets||0} 条网络 · 贴着焊盘 ${e.nearTracks||0} 段走线</span></h2>
+      ${kv("型号", [e.part, e.footprint, e.value].filter(Boolean).join("　") || "—")}
+      ${aff ? `<div class="tight">${tbl(["网络","删前","删后","结论","删后剩谁"], aff)}</div>`
+            : `<div class="vnote">它的脚本来就没接任何网络。</div>`}
+      <div class="vnote">「删后成员」掉到 1 的网络，那个焊盘会连到空气 —— 这是删器件唯一真会出问题的地方。
+        网络在板上有多少段走线不按行列（太多了），只看卡片标题里的「贴着焊盘 N 段」——那才是要删的。</div>
+    </div>`;
+    des = e.designator || ""; label = `${des} 要删`;
+    hint = "橙框就是要删的这颗，先看清它长在哪、周围挨着谁。";
+  }
+
+  if(op === "add"){
+    const rows = (e.pins||[]).map(p=>{
+      const a = (e.anchors||[]).filter(x=>x.net===p.net)[0] || {};
+      return `<tr><td class="detail">${esc(p.n)}</td><td class="detail">${esc(p.net)}</td>
+        <td class="detail">${esc(a.how||"")}</td></tr>`;
+    }).join("");
+    html += `<div class="card" style="margin-top:14px">
+      <h2>新器件怎么接 <span class="sub">${esc(e.designator||"")}　${esc(e.kindLabel||"")}
+        ${esc(e.value||"")}　${esc(e.footprint||"")}</span></h2>
+      ${tbl(["脚号","接到网络","这个接入点是怎么认出来的"], rows)}
+      <div class="vnote">新器件在板上还没有位置、没有焊盘、没有铜 —— 所以画不出「它在哪」。
+        图里标的是参考器件，也就是这几个接入点所在的芯片。</div>
+      ${(e.notes||[]).map(n=>`<div class="vnote">· ${esc(n)}</div>`).join("")}
+    </div>`;
+    const pa = (e.anchors||[]).filter(a=>a.kind==="pin")[0];
+    if(pa && pa.how){
+      des = String(pa.how).split(".")[0];
+      label = `${des}`;
+      hint = `橙框是 ${esc(des)}：新器件的第 ${(e.pins||[])[0]?e.pins[0].n:1} 脚要接到它的 ${esc(pa.how)}。`;
+    }
+  }
+
+  if(op === "query"){
+    if(e.part){
+      const q = e.part;
+      const rows = (q.rows||[]).map(r=>`<tr><td class="detail">${esc(r.n)}</td>
+        <td class="detail">${esc(r.name||"")}</td>
+        <td class="detail" style="${r.net?"":"color:var(--dim)"}">${esc(r.net||"悬空")}</td>
+        <td class="detail">${esc((r.peers||[]).join("、")||"—")}</td></tr>`).join("");
+      html += `<div class="card" style="margin-top:14px">
+        <h2>${esc(q.designator)} 接了些什么 <span class="sub">${esc(q.part)}　${esc(q.footprint)}
+          · ${q.pinCount} 脚 / 已接 ${q.usedPins} / 悬空 ${q.floatingPins}</span></h2>
+        <div class="scroll">${tbl(["脚号","脚名","网络","同网络上的其他焊盘"], rows)}</div>
+        <div class="vnote">只读，没有改任何东西。</div>
+      </div>`;
+      des = q.designator; label = q.designator;
+      hint = "橙框是你查的这颗。";
+    } else if(e.net){
+      const q = e.net;
+      const rows = (q.parts||[]).map(p=>`<tr><td class="detail">${esc(p.designator)}</td>
+        <td class="detail">${esc(p.part||"")}</td><td class="detail">${esc(p.value||"")}</td>
+        <td class="detail">${esc((p.pins||[]).join(", "))}</td></tr>`).join("");
+      html += `<div class="card" style="margin-top:14px">
+        <h2>${esc(q.net)} 上挂了谁 <span class="sub">${q.count} 个焊盘 · ${(q.parts||[]).length} 个器件</span></h2>
+        ${tbl(["位号","型号","值","脚号"], rows)}
+        <div class="vnote">只读，没有改任何东西。</div>
+      </div>`;
+    } else if(e.overview){
+      const o = e.overview;
+      const big = (o.big||[]).map(x=>`<tr><td class="detail">${esc(x.designator)}</td><td class="detail">${x.pins} 脚</td></tr>`).join("");
+      const nets = (o.nets||[]).map(x=>`<tr><td class="detail">${esc(x.net)}</td><td class="detail">${x.members} 个成员</td></tr>`).join("");
+      html += `<div class="card" style="margin-top:14px">
+        <h2>这块板上有什么 <span class="sub">${o.components} 个器件 · ${o.nets} 条网络 · ${o.pins} 个引脚</span></h2>
+        <div class="vizgrid"><div class="vizbox">${tbl(["脚数最多的器件",""], big)}</div>
+        <div class="vizbox">${tbl(["成员最多的网络",""], nets)}</div></div>
+        <div class="vnote">想查某个器件：「查 U1」；想查某条网络：「KEY 上挂了哪些器件」。</div>
+      </div>`;
+    }
+  }
+
+  if(op === "revalue"){
+    html += `<div class="card" style="margin-top:14px">
+      <h2>只改值 <span class="sub">${esc(e.designator||"")}　${esc(e.footprint||"")}</span></h2>
+      ${kv("改前", e.from || "（空）")}
+      ${kv("改后", e.to)}
+      ${(e.notes||[]).map(n=>`<div class="vnote">· ${esc(n)}</div>`).join("")}
+      <div class="vnote">值和料号绑在一起：值改了，BOM 上的料号必须跟着换，PCB 一格不动。</div>
+    </div>`;
+    des = e.designator || ""; label = `${des}`;
+    hint = "橙框是改值的这颗；位置、封装、走线都不变。";
+  }
+
+  if(des){
+    try{
+      const b = await api(`/api/board?project=${encodeURIComponent(proj)}`
+        + `&des=${encodeURIComponent(des)}&label=${encodeURIComponent(label)}&mode=layout`);
+      if(b && b.svg){
+        html += `<div class="card" style="margin-top:14px">
+          <h2>板子上的位置 <span class="sub">${b.board.mmW} × ${b.board.mmH} mm ·
+            ${b.layers} 层 · ${b.components} 器件</span></h2>
+          <div class="boardwrap">${b.svg}</div>
+          <div class="vnote">${hint}　按 ${esc(b.pcb||"")} 的真实坐标绘制，不含丝印、铜皮与 3D。</div>
+        </div>`;
+      } else if(b && b.nopcb){
+        html += `<div class="card" style="margin-top:14px"><div class="vnote">${esc(b.nopcb)}</div></div>`;
+      }
+    }catch(err){ /* 图是辅助，画不出不影响判定 */ }
+  }
+
+  root.innerHTML = html || '<div class="card" style="margin-top:14px"><div class="vnote">这次没有可画的图。</div></div>';
+}
+
 function render(d){
   const v = d.verdict || "ERROR";
+  const op = (d.edit||{}).op || "";
   const steps = (d.steps||[]).map((s,i)=>`
     <tr>
       <td class="n">${i+1}</td>
@@ -438,15 +586,19 @@ function render(d){
     const t = Array.isArray(e.to)?e.to.join(", "):e.to;
     return `<tr><td class="detail">${esc(e.net)}</td>
             <td class="detail">${esc(ecoLbl[e.action] || e.action)}</td>
-            <td class="detail">${esc(f)}</td><td class="detail">${esc(t)}</td></tr>`;
+            <td class="detail">${esc(f)}</td><td class="detail">${esc(t)}</td>
+            ${op?"<td class=\"detail\">"+esc(e.note||"")+"</td>":""}</tr>`;
   }).join("");
 
   // ECOn 条数容易误读成「n 处要改」，实际大半是复核过的「不用动」
   const es = d.ecoSummary || {};
-  const ecoTitle = es.nets
-    ? `重映射计划（${es.nets} 个网络：${es.unchanged} 个不用动`
-      + `${es.changed ? `，${es.changed} 个要动` : ""}）`
-    : `重映射计划（${(d.eco||[]).length} 个网络）`;
+  const opTitle = {remove:"删除清单", add:"新增清单", revalue:"改值清单"}[op];
+  const ecoTitle = opTitle
+    ? `${opTitle}（${(d.eco||[]).length} 条）`
+    : (es.nets
+      ? `重映射计划（${es.nets} 个网络：${es.unchanged} 个不用动`
+        + `${es.changed ? `，${es.changed} 个要动` : ""}）`
+      : `重映射计划（${(d.eco||[]).length} 个网络）`);
 
   // 脚位兼容不等于固件能跑。这条必须比判定牌还显眼。
   const coreWarn = (()=>{
@@ -502,7 +654,8 @@ function render(d){
 
     ${eco?`<div class="card" style="margin-top:14px">
       <h2>${ecoTitle}</h2>
-      <table><thead><tr><th>网络</th><th>动作</th><th>源引脚</th><th>目标引脚</th></tr></thead>
+      <table><thead><tr><th>网络</th><th>动作</th><th>改前</th><th>改后</th>
+        ${op?"<th>说明</th>":""}</tr></thead>
       <tbody>${eco}</tbody></table>
     </div>`:""}
 
@@ -525,6 +678,9 @@ function render(d){
 async function loadViz(d){
   const root = $("#viz");
   if(!root) return;
+  // 增 / 删 / 改值 / 查：判据和换型完全不同，图也不同，别硬套换型那两张
+  const op = (d.edit||{}).op;
+  if(op) return loadEditViz(d, op);
   root.innerHTML = '<div class="card" style="margin-top:14px"><div class="vload">正在画图…</div></div>';
 
   const mcu = d.mcu || "";
@@ -642,7 +798,9 @@ async function loadViz(d){
   }
 }
 
+let runSeq = 0;
 async function run(){
+  const my = ++runSeq;
   const project = $("#proj").value;
   const text = $("#text").value.trim();
   if(!project){ return; }
@@ -653,6 +811,7 @@ async function run(){
   try{
     const d = await api("/api/run",{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({project,text})});
+    if(my !== runSeq) return;          // 已经有更新的请求，丢弃这次结果
     if(d.error){
       $("#out").innerHTML = `<div class="card err"><b>没跑成</b><div style="margin-top:6px">${esc(d.error)}</div></div>`;
       $("#meta").textContent = "出错";
@@ -660,8 +819,7 @@ async function run(){
   }catch(e){
     $("#out").innerHTML = `<div class="card err">连不上本地服务：${esc(e.message)}</div>`;
   }finally{
-    btn.disabled = false;
-    btn.textContent = "开始推演";
+    if(my === runSeq){ btn.disabled = false; btn.textContent = "开始推演"; }
   }
 }
 

@@ -389,7 +389,7 @@ class TestSwapVerbVariants(unittest.TestCase):
 
 
 class TestRemoveIntent(unittest.TestCase):
-    """删除器件：要认得出，并且由编排队明确说不做，而不是假装没看懂。"""
+    """删除器件：要认得出，并且真的算清删完网络还成不成立。"""
 
     def test_delete_verb_recognized(self):
         it = intent.parse("删除SC0603F3900F2BNRH")
@@ -401,12 +401,84 @@ class TestRemoveIntent(unittest.TestCase):
         self.assertEqual(it["action"], "remove")
         self.assertFalse(it["ok"])
 
-    def test_pipeline_refuses_instead_of_unknown(self):
+    def test_delete_mcu_is_refused(self):
         r = pipeline.run("删除 U1", str(GRAPH_C))
         self.assertEqual(r.verdict, "REFUSE")
-        self.assertTrue(any("删除" in w for w in r.verdict_why))
+        self.assertIn("主控", "".join(r.verdict_why))
         # 不能退回「没看懂要做什么」——那会让用户以为是自己没说清
         self.assertFalse(any("没看懂" in s["detail"] for s in r.steps))
+
+    def test_delete_small_part_goes_when_nets_survive(self):
+        r = pipeline.run("删除 R1", str(GRAPH_C))
+        self.assertEqual(r.verdict, "GO", r.verdict_why)
+        self.assertEqual(r.ctx["after"]["components"].get("R1"), None)
+        self.assertNotIn("R1.1", r.ctx["after"]["pins"])
+
+    def test_delete_reports_dangling(self):
+        # D1 是串在 R3 与地之间的 LED：删掉后它那一侧只剩 R3 一个焊盘
+        r = pipeline.run("把 D1 去掉", str(GRAPH_C))
+        self.assertIn(r.verdict, {"GO", "HOLD"})
+        if r.verdict == "HOLD":
+            self.assertTrue(any("悬空" in w or "只剩" in w for w in r.verdict_why))
+
+
+class TestAddIntent(unittest.TestCase):
+    """新增器件：接入点必须落到真实网络，缺一个就说不缺什么。"""
+
+    def test_add_with_pin_and_rail(self):
+        # U1.PA0 在 case-c 图里接的是 N_LED，写成「U1 的 PA0」要能落到那条网络
+        r = pipeline.run("在 U1 的 PA0 上加一个 10k 上拉电阻到 V33", str(GRAPH_C))
+        self.assertIn(r.verdict, {"GO", "HOLD"}, r.verdict_why)
+        e = r.ctx["edit"]
+        self.assertEqual(e["op"], "add")
+        self.assertEqual([p["net"] for p in e["pins"]], ["N_LED", "V33"])
+        self.assertIn("R4", r.ctx["after"]["components"], "位号应取当前最小空号")
+
+    def test_add_without_second_anchor_asks(self):
+        r = pipeline.run("加一个 100nF 电容", str(GRAPH_C))
+        self.assertEqual(r.verdict, "NEED_INFO")
+        self.assertTrue(any("接入点" in w for w in r.verdict_why))
+
+    def test_add_unknown_kind_asks(self):
+        it = intent.parse("加一个东西到 GND")
+        self.assertFalse(it["ok"])
+
+
+class TestRevalueIntent(unittest.TestCase):
+    def test_value_change_is_not_swap(self):
+        it = intent.parse("把 R1 改成 22k")
+        self.assertEqual(it["action"], "revalue")
+        self.assertEqual(it["valueLabel"], "22kΩ")
+
+    def test_ic_cannot_be_revalued(self):
+        r = pipeline.run("把 U1 改成 10k", str(GRAPH_C))
+        self.assertEqual(r.verdict, "REFUSE")
+
+    def test_revalue_touches_no_net(self):
+        r = pipeline.run("把 R1 改成 22k", str(GRAPH_C))
+        self.assertIn(r.verdict, {"GO", "HOLD"}, r.verdict_why)
+        self.assertEqual(r.ctx["after"]["components"]["R1"]["value"], "22kΩ")
+        self.assertEqual(r.ctx["diff"]["changed"], [])
+
+
+class TestQueryIntent(unittest.TestCase):
+    def test_query_part_lists_nets(self):
+        r = pipeline.run("查一下 U1", str(GRAPH_C))
+        self.assertEqual(r.verdict, "GO")
+        q = r.ctx["edit"]["part"]
+        self.assertEqual(q["designator"], "U1")
+        self.assertEqual(len(q["rows"]), q["pinCount"])
+
+    def test_query_net_lists_parts(self):
+        r = pipeline.run("V33 上挂了哪些器件", str(GRAPH_C))
+        self.assertEqual(r.verdict, "GO")
+        self.assertEqual(r.ctx["edit"]["net"]["net"], "V33")
+        self.assertTrue(len(r.ctx["edit"]["net"]["parts"]) > 1)
+
+    def test_query_without_target_asks(self):
+        r = pipeline.run("查一下", str(GRAPH_C))
+        self.assertEqual(r.verdict, "NEED_INFO")
+        self.assertIn("查器件", "".join(r.verdict_why))
 
 
 class TestWrongDesignatorHint(unittest.TestCase):

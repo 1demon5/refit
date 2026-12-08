@@ -20,6 +20,17 @@ ACTION_LABEL = {
     "func_match": "按功能角色换脚（要人确认）",
     "remap": "换到别的脚",
     "drop": "原脚悬空",
+    # 删除器件
+    "delete_part": "移除器件",
+    "delete_net": "网络整条消失",
+    "dangling": "删完只剩一个焊盘（必须处置）",
+    "delete_member": "网络仍成立，少一个成员",
+    # 新增器件
+    "add_part": "新增器件",
+    "add_member": "新脚接到已有网络",
+    "new_track": "待布新线",
+    # 改值
+    "revalue": "只改值（换料不换板）",
 }
 
 MARKS = {
@@ -226,12 +237,26 @@ def render_md(run, art_dir: Path | None = None) -> str:
                      f"现有 {pf.get('decoupling_present')} 颗 → {pf.get('verdict')}")
             L.append("")
 
+    # 增 / 删 / 改值没有「net → 脚号」的映射表，走另一张清单
+    if planres and planres.get("eco") and not planres.get("plan"):
+        L.append("## 变更清单")
+        L.append("")
+        L.append("| 网络 | 动作 | 改前 | 改后 | 说明 |")
+        L.append("|---|---|---|---|---|")
+        for e in planres["eco"]:
+            f = "、".join(e["from"]) if isinstance(e.get("from"), list) else (e.get("from") or "—")
+            t = "、".join(e["to"]) if isinstance(e.get("to"), list) else (e.get("to") or "—")
+            L.append(f"| `{e.get('net') or '—'}` | {ACTION_LABEL.get(e.get('action'), e.get('action'))} "
+                     f"| {f} | {t} | {e.get('note') or ''} |")
+        L.append("")
+
     dif = run.ctx.get("diff")
     if dif:
         L.append("## 零意外差异（沙盘）")
         L.append("")
-        L.append(f"把 `{dif['mcu']}` 从两侧成员里剔掉后，逐网络比对 {dif['nets_checked']} 个网络："
-                 + ("**非本器件成员零变化**。" if dif["ok"] else f"**{len(dif['changed'])} 个网络被波及**。"))
+        L.append(dif.get("note") or
+                 (f"把 `{dif['mcu']}` 从两侧成员里剔掉后，逐网络比对 {dif['nets_checked']} 个网络："
+                  + ("**非本器件成员零变化**。" if dif["ok"] else f"**{len(dif['changed'])} 个网络被波及**。")))
         L.append("")
         for c in dif["changed"][:10]:
             L.append(f"- `{c['net']}` {c['kind']}：缺 {c.get('gone')} 多 {c.get('added')}")
@@ -295,6 +320,7 @@ def to_dict(run) -> dict:
         "suggest": ctx.get("suggest") or [],
         "core": ctx.get("core") or {},
         "dbSize": ctx.get("db_size"),
+        "edit": ctx.get("edit") or {},
     }
 
 

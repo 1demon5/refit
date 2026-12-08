@@ -135,6 +135,374 @@ class Run:
         self.verdict_why = why
         return self
 
+    # ---- 认位号（换型 / 删除 / 改值都要过这一关） ----
+    def _resolve_des(self, it: dict, verb: str = "换") -> tuple[str | None, "Run | None"]:
+        graph = self.ctx["graph"]
+        des = it.get("designator")
+        if not des and it.get("role") == "mcu":
+            cands = [d for d, c in graph["components"].items()
+                     if len(c.get("pins") or []) >= 16]
+            if len(cands) == 1:
+                self.step("ref", "认主控", "PASS",
+                          f"按「{it['role']}」认定为 {cands[0]}（全板唯一 ≥16 脚器件）")
+                return cands[0], None
+            if not cands:
+                return None, self.stop("NEED_INFO", ["板上没有 ≥16 脚的器件，认不出主控"],
+                                       "ref", "认主控", "候选 0 个")
+            return None, self.stop(
+                "NEED_INFO",
+                [f"板上有 {len(cands)} 个 ≥16 脚器件：{', '.join(sorted(cands))}，请指明位号"],
+                "ref", "认主控", f"候选 {len(cands)} 个，不猜")
+        if not des:
+            return None, self.stop("NEED_INFO", [f"没说{verb}哪一颗"], "ref", "认位号", "位号为空")
+        if des not in graph["components"]:
+            # 位号敲错是高频手误，把「板上有哪些」直接给他，别只回一句"没有"
+            same = sorted(d for d in graph["components"]
+                          if d[:1].upper() == des[:1].upper())
+            mcus = sorted(d for d, c in graph["components"].items()
+                          if len(c.get("pins") or []) >= 16)
+            why = [f"工程里没有位号 {des}（共 {len(graph['components'])} 个器件）"]
+            if same:
+                why.append(f"同前缀的位号有：{', '.join(same[:12])}")
+            if mcus:
+                why.append(f"可{verb}的主控候选：{', '.join(mcus)}")
+            return None, self.stop("NEED_INFO", why,
+                                   "ref", "认位号", f"{des} 不在 {len(graph['components'])} 个器件里")
+        if it.get("designator"):
+            self.step("ref", "认位号", "PASS", f"{des} 在工程里")
+        return des, None
+
+    # ---- 删除器件 ----
+    def _remove(self, it: dict) -> "Run":
+        from src.decide import edit as edit_mod
+
+        graph = self.ctx["graph"]
+        des, err = self._resolve_des(it, "删")
+        if err:
+            return err
+        self.ctx["mcu"] = des
+
+        tb = edit_mod.tracks_by_net(self.project) if self.project else {}
+        near = edit_mod.near_tracks(self.project, des) if self.project else {}
+        plan = edit_mod.delete_plan(graph, des, tb, near)
+        if not plan.get("ok"):
+            return self.stop("NEED_INFO", [plan.get("error") or "删不了"],
+                             "delete", "删除器件", plan.get("error") or "")
+        self.ctx["plan"] = {"eco": plan["eco"], "plan": {}, "dropped": []}
+        self.ctx["edit"] = {"op": "remove", **{k: plan[k] for k in
+                                              ("designator", "part", "footprint", "value",
+                                               "pinCount", "affected", "notes", "critical",
+                                               "nearTracks", "nNets", "danglingNets",
+                                               "goneNets", "pins")}}
+        self.step("delete", "删除器件", "PASS",
+                  f"{des}　{plan['part']}　{plan['pinCount']} 脚　影响 {plan['nNets']} 条网络"
+                  + (f"　贴着它焊盘要删 {plan['nearTracks']} 段走线" if plan["nearTracks"] else ""))
+
+        if plan["blocks"]:
+            return self.stop("REFUSE", plan["blocks"], "verdict", "判定", "主控级器件不做删除")
+
+        after = edit_mod.apply_delete(graph, des)
+        self.ctx["after"] = after
+        self.step("sandbox", "沙盘推演", "PASS",
+                  f"合成后 {len(after['nets'])} 网络 / {len(after['pins'])} 引脚"
+                  f"（删前 {len(graph['nets'])} / {len(graph['pins'])}）　（未写盘）")
+
+        # 越界检查：除了掉这颗器件的脚，别的成员一格都不许变
+        stray = []
+        for n in set(graph["nets"]) | set(after["nets"]):
+            b = sorted(f"{c['designator']}.{c['pinNumber']}" for c in graph["nets"].get(n, []))
+            a = sorted(f"{c['designator']}.{c['pinNumber']}" for c in after["nets"].get(n, []))
+            if b == a:
+                continue
+            gone = [x for x in b if x not in a]
+            added = [x for x in a if x not in b]
+            if added or any(not x.startswith(des + ".") for x in gone):
+                stray.append({"net": n, "gone": gone, "added": added})
+        self.ctx["diff"] = {"ok": not stray, "changed": stray,
+                            "nets_checked": len(set(graph["nets"]) | set(after["nets"])),
+                            "mcu": des,
+                            "note": f"把 {des} 从两侧成员里剔掉后，逐网络比对 "
+                                    f"{len(set(graph['nets']) | set(after['nets']))} 个网络："
+                                    + ("**非本器件成员零变化**。" if not stray
+                                       else f"**{len(stray)} 个网络被波及**。")}
+        self.step("diff", "越界检查", "PASS" if not stray else "FAIL",
+                  (f"{len(set(graph['nets']) | set(after['nets']))} 个网络，"
+                   f"只有 {des} 的成员变化") if not stray else f"{len(stray)} 条网络被波及")
+
+        # 约束账本：差分对 / 晶振 / 调试口这类成对约束会在这里露出来
+        locks = intent_mod.resolve_locks(it.get("locks") or [], list(graph["nets"]))
+        ledger = ledger_mod.build(graph, lock=locks or None)
+        self.ctx["ledger"] = ledger
+        try:
+            lcheck = ledger_mod.check(ledger, after, des)
+            vios = lcheck["violations"]
+        except Exception as e:  # noqa: BLE001
+            vios = []
+            self.step("ledger", "约束账本", "SKIP", f"跳过：{e}")
+        else:
+            self.step("ledger", "约束账本", "PASS" if not vios else "FAIL",
+                      f"{ledger['count']} 条约束 / 违反 {len(vios)}"
+                      + ("：" + "；".join(str(v.get("reason") or v) for v in vios[:3]) if vios else ""))
+
+        # 体检对比
+        rails = health_mod.infer_rails(list(graph["nets"]))
+        hb = health_mod.inspect(graph, rails)
+        ha = health_mod.inspect(after, health_mod.infer_rails(list(after["nets"])))
+        kb = {(f["rule"], f.get("ref", ""), f.get("net", "")) for f in hb["findings"]}
+        ka = {(f["rule"], f.get("ref", ""), f.get("net", "")) for f in ha["findings"]}
+        self.ctx["health"] = {"before": hb["summary"], "after": ha["summary"],
+                              "new": [list(x) for x in sorted(ka - kb)],
+                              "gone": [list(x) for x in sorted(kb - ka)]}
+        self.step("health", "体检对比", "PASS",
+                  f"error {hb['summary']['error']}→{ha['summary']['error']} / "
+                  f"warn {hb['summary']['warn']}→{ha['summary']['warn']}")
+
+        dang = plan["danglingNets"]
+        if stray or vios:
+            self.verdict = "REFUSE"
+            self.verdict_why = ([f"越界：{len(stray)} 条网络被波及" ] if stray else []) + \
+                               ([f"约束违反 {len(vios)} 条"] if vios else [])
+        elif dang or plan["critical"]:
+            self.verdict = "HOLD"
+            if dang:
+                self.verdict_why.append(
+                    f"{len(dang)} 条网络删完只剩一个焊盘：{'、'.join(dang[:4])}"
+                    "　这些脚会连到空气，必须先决定怎么处置")
+            if plan["critical"]:
+                self.verdict_why.append(plan["critical"])
+        else:
+            self.verdict = "GO"
+            self.verdict_why.append(
+                f"{plan['nNets']} 条受影响网络删完仍都成立（最少的还剩 "
+                f"{min([a['after'] for a in plan['affected']] or [0])} 个成员），"
+                f"没留悬空网；连到它焊盘的 {plan['nearTracks']} 段走线一并删掉即可")
+        self.verdict_why += plan["notes"][:4]
+        self.step("verdict", "判定", "PASS" if self.verdict == "GO" else "FAIL",
+                  VERDICT_TEXT[self.verdict])
+        self.manual = [
+            ("在 EDA 里删除器件", f"原理图删掉 {des}，同步到 PCB；符号与封装的库引用会随之释放"),
+            ("删掉它焊盘上的走线", f"共 {plan['nearTracks']} 段（按坐标判定：走线端点落在"
+                                   f"{des} 焊盘范围内的线）"),
+            ("处理悬空网络", "、".join(dang) + " —— 删走线标 NC，或改接别处" if dang
+             else "本次没有产生悬空网络"),
+            ("原理图 → PCB 导入变更", "CLI 的 importChanges 返回 true 却可能零变更，**必须人工点「应用修改」**"),
+            ("保存落盘", "界面改动默认不写盘，**必须人工 Ctrl+S**，然后查文件大小与时间戳"),
+            ("PCB 复验", "python -m src.verify.connectivity，确认断网数为 0 或与本次删除一致"),
+        ]
+        return self
+
+    # ---- 新增器件 ----
+    def _add(self, it: dict) -> "Run":
+        from src.decide import edit as edit_mod
+
+        graph = self.ctx["graph"]
+        anc = edit_mod.resolve_anchors(self.text, graph)
+        spec = {"kind": it.get("kind"), "value": it.get("value"),
+                "anchors": anc["anchors"]}
+        plan = edit_mod.add_plan(graph, spec)
+        self.ctx["edit"] = {"op": "add", **(plan if plan.get("ok") else
+                                          {"missing": plan.get("missing") or [],
+                                           "kind": it.get("kind")})}
+        if not plan.get("ok"):
+            why = list(plan["missing"])
+            if anc["unknown"]:
+                why.append("这些接入点在工程里找不到对应网络：" + "、".join(anc["unknown"][:4]))
+            nets = list(graph["nets"])
+            why.append(f"板上共 {len(nets)} 条网络，写法示例：「在 U1 的 PA0 上加一个 10k 上拉电阻到 3V3」"
+                       f"——接入点写成 位号.脚名 最准")
+            if anc["anchors"]:
+                why.append("已认到的接入点：" + "、".join(a["net"] for a in anc["anchors"]))
+            return self.stop("NEED_INFO", why, "add", "新增器件",
+                             "；".join(plan["missing"]))
+
+        self.ctx["plan"] = {"eco": plan["eco"], "plan": {}, "dropped": []}
+        self.ctx["edit"].update({k: plan[k] for k in
+                                 ("designator", "kind", "kindLabel", "value", "footprint",
+                                  "footprintGuessed", "pins", "notes", "anchors")})
+        self.ctx["mcu"] = plan["designator"]
+        self.step("add", "新增器件", "PASS",
+                  f"{plan['designator']}　{plan['kindLabel']}"
+                  f"{(' ' + plan['value']) if plan['value'] else ''}　{plan['footprint']}　"
+                  + "、".join(f"{p['n']}→{p['net']}" for p in plan["pins"]))
+
+        after = edit_mod.apply_add(graph, plan)
+        self.ctx["after"] = after
+        self.step("sandbox", "沙盘推演", "PASS",
+                  f"合成后 {len(after['nets'])} 网络 / {len(after['pins'])} 引脚"
+                  f"（加前 {len(graph['nets'])} / {len(graph['pins'])}）　（未写盘）")
+
+        # 越界检查：其它器件的成员一格都不许动，网络成员只能多这一个
+        des = plan["designator"]
+        stray, mine = [], 0
+        for n in set(graph["nets"]) | set(after["nets"]):
+            b = sorted(f"{c['designator']}.{c['pinNumber']}" for c in graph["nets"].get(n, []))
+            a = sorted(f"{c['designator']}.{c['pinNumber']}" for c in after["nets"].get(n, []))
+            added = [x for x in a if x not in b]
+            gone = [x for x in b if x not in a]
+            if gone or any(not x.startswith(des + ".") for x in added):
+                stray.append({"net": n, "gone": gone, "added": added})
+            mine += len([x for x in added if x.startswith(des + ".")])
+        self.ctx["diff"] = {"ok": not stray, "changed": stray,
+                            "nets_checked": len(set(graph["nets"]) | set(after["nets"])),
+                            "mcu": des,
+                            "note": f"新增器件 {des} 的 {mine} 个成员只出现在它接的那几条网络上，"
+                                    f"其余 {len(graph['nets'])} 条网络逐条比对零变化"}
+        self.step("diff", "越界检查", "PASS" if not stray else "FAIL",
+                  f"只新增了 {mine} 个成员（都属于 {des}），其它器件零变化"
+                  if not stray else f"{len(stray)} 条网络被波及")
+
+        rails = health_mod.infer_rails(list(graph["nets"]))
+        hb = health_mod.inspect(graph, rails)
+        ha = health_mod.inspect(after, health_mod.infer_rails(list(after["nets"])))
+        kb = {(f["rule"], f.get("ref", ""), f.get("net", "")) for f in hb["findings"]}
+        ka = {(f["rule"], f.get("ref", ""), f.get("net", "")) for f in ha["findings"]}
+        self.ctx["health"] = {"before": hb["summary"], "after": ha["summary"],
+                              "new": [list(x) for x in sorted(ka - kb)],
+                              "gone": [list(x) for x in sorted(kb - ka)]}
+        self.step("health", "体检对比", "PASS",
+                  f"error {hb['summary']['error']}→{ha['summary']['error']} / "
+                  f"warn {hb['summary']['warn']}→{ha['summary']['warn']}")
+
+        if stray:
+            self.verdict = "REFUSE"
+            self.verdict_why = [f"越界：{len(stray)} 条网络被计划外的改动波及"]
+        elif plan.get("footprintGuessed"):
+            self.verdict = "HOLD"
+            self.verdict_why.append(
+                f"封装 {plan['footprint']} 是按类型给的建议值 —— 板上没有同类器件可参照，"
+                "选型时请按实际采购的封装改")
+        else:
+            self.verdict = "GO"
+            self.verdict_why.append(
+                f"{plan['designator']} 的 {len(plan['pins'])} 个脚全部挂在已有网络上（"
+                + "、".join(p["net"] for p in plan["pins"])
+                + f"），位号 {plan['designator']} 是当前最小空号，封装沿用板上同类器件的 "
+                f"{plan['footprint']}")
+        self.verdict_why += plan["notes"][:4]
+        self.step("verdict", "判定", "PASS" if self.verdict == "GO" else "FAIL",
+                  VERDICT_TEXT[self.verdict])
+        self.manual = [
+            ("在 EDA 里放置新器件", f"按 {plan['kindLabel']}{(' ' + plan['value']) if plan['value'] else ''}"
+                                    f"、{plan['footprint']} 选型，位号用 {plan['designator']}"),
+            ("接上网络", "、".join(f"第{p['n']}脚 → {p['net']}" for p in plan["pins"])),
+            ("在 PCB 上放置并布线", "新器件在板上还没有位置，也没有铜；"
+                                    "我们只给「接哪条网络」，不代布线"),
+            ("选料并更新 BOM", "料号由你按阻值/容值 + 封装选，我们不编造立创编号"),
+            ("原理图 → PCB 导入变更", "CLI 的 importChanges 返回 true 却可能零变更，**必须人工点「应用修改」**"),
+            ("保存落盘", "界面改动默认不写盘，**必须人工 Ctrl+S**"),
+        ]
+        return self
+
+    # ---- 查连接 ----
+    def _query(self, it: dict) -> "Run":
+        from src.decide import edit as edit_mod
+
+        graph = self.ctx["graph"]
+        res: dict = {"op": "query"}
+        des = it.get("designator")
+        # 「V33 上挂了哪些器件」里的 V33 长得像位号，先看它是不是板上真实的位号
+        if des and des not in graph["components"] and des in graph["nets"]:
+            des = None
+            self.ctx["_query_net"] = it.get("designator")
+
+        if des:
+            q = edit_mod.query_part(graph, des)
+            if not q["ok"]:
+                same = sorted(d for d in graph["components"]
+                              if d[:1].upper() == des[:1].upper())
+                why = [q["error"]]
+                if same:
+                    why.append(f"前缀相同的位号有：{', '.join(same[:14])}")
+                return self.stop("NEED_INFO", why, "query", "查器件", q["error"])
+            res["part"] = q
+            self.ctx["mcu"] = des
+            self.step("query", "查器件", "PASS",
+                      f"{des}　{q['part']}　{q['footprint']}　{q['pinCount']} 脚 / "
+                      f"已接 {q['usedPins']} 脚 / 悬空 {q['floatingPins']} 脚")
+            self.ctx["edit"] = res
+            self.verdict = "GO"
+            self.verdict_why = [f"只查不改：{des} 的 {q['pinCount']} 个脚里 {q['usedPins']} 个接了网络，"
+                                f"{q['floatingPins']} 个悬空"]
+            self.step("verdict", "判定", "PASS", VERDICT_TEXT[self.verdict])
+            self.manual = []
+            return self
+
+        anc = edit_mod.resolve_anchors(self.text, graph)
+        forced = self.ctx.pop("_query_net", None)
+        if forced and forced in graph["nets"]:
+            anc["anchors"] = [{"net": forced, "how": "网络名", "kind": "net"}] + anc["anchors"]
+        if anc["anchors"]:
+            net = anc["anchors"][0]["net"]
+            q = edit_mod.query_net(graph, net)
+            if not q["ok"]:
+                return self.stop("NEED_INFO", [q["error"]], "query", "查网络", q["error"])
+            res["net"] = q
+            self.step("query", "查网络", "PASS",
+                      f"{net}　{q['count']} 个焊盘 / {len(q['parts'])} 个器件")
+            self.ctx["edit"] = res
+            self.verdict = "GO"
+            self.verdict_why = [f"只查不改：{net} 上挂了 {len(q['parts'])} 个器件、{q['count']} 个焊盘"]
+            self.step("verdict", "判定", "PASS", VERDICT_TEXT[self.verdict])
+            self.manual = []
+            return self
+
+        # 既没位号也没网络名 —— 给板上概览，不猜他想看哪一个
+        comps = graph["components"]
+        big = sorted(((d, len(c.get("pins") or [])) for d, c in comps.items()),
+                     key=lambda x: -x[1])[:8]
+        nets = sorted(graph["nets"], key=lambda n: -len(graph["nets"][n]))[:10]
+        self.ctx["edit"] = {"op": "query", "overview": {
+            "components": len(comps), "nets": len(graph["nets"]),
+            "pins": len(graph["pins"]),
+            "big": [{"designator": d, "pins": n} for d, n in big],
+            "nets": [{"net": n, "members": len(graph["nets"][n])} for n in nets],
+        }}
+        return self.stop(
+            "NEED_INFO",
+            [f"要查什么没写清（共 {len(comps)} 个器件 / {len(graph['nets'])} 条网络）",
+             "查器件：「查 U1」；查网络：「KEY 上挂了哪些器件」"],
+            "query", "查连接", "既没位号也没网络名")
+
+    # ---- 只改值 ----
+    def _revalue(self, it: dict) -> "Run":
+        from src.decide import edit as edit_mod
+
+        graph = self.ctx["graph"]
+        des, err = self._resolve_des(it, "改")
+        if err:
+            return err
+        self.ctx["mcu"] = des
+        plan = edit_mod.revalue_plan(graph, des, it.get("value") or {})
+        self.ctx["edit"] = {"op": "revalue", **plan}
+        if not plan.get("ok"):
+            if plan.get("blocked"):
+                return self.stop("REFUSE", [plan["error"]], "revalue", "改值", plan["error"])
+            return self.stop("NEED_INFO", [plan.get("error") or "改不了"],
+                             "revalue", "改值", plan.get("error") or "")
+
+        self.ctx["plan"] = {"eco": plan["eco"], "plan": {}, "dropped": []}
+        self.step("revalue", "改值", "PASS",
+                  f"{des}　{plan['from'] or '（原值空）'} → {plan['to']}　封装 {plan['footprint'] or '—'} 不动")
+        after = edit_mod.apply_revalue(graph, des, plan["to"])
+        self.ctx["after"] = after
+        self.step("sandbox", "沙盘推演", "PASS",
+                  "网络与引脚零变化，只有 value 字段变了（未写盘）")
+        self.ctx["diff"] = {"ok": True, "changed": [], "nets_checked": len(graph["nets"]), "mcu": des}
+        self.step("diff", "越界检查", "PASS",
+                  f"{len(graph['nets'])} 个网络、{len(graph['pins'])} 个引脚逐条比对，零变化")
+        self.verdict = "GO"
+        self.verdict_why.append(
+            f"{des} 从 {plan['from'] or '空'} 改成 {plan['to']}：PCB 不用动，网络不用动，"
+            "只有 BOM 要换成对应值的新料号")
+        self.verdict_why += plan["notes"][:4]
+        self.step("verdict", "判定", "PASS", VERDICT_TEXT[self.verdict])
+        self.manual = [
+            ("改原理图里的值", f"{des} 的 Value 改成 {plan['to']}，型号换成对应料号"),
+            ("更新 BOM", "值改了但料号不会自己跟着变，必须手工换成实际采购的那颗"),
+            ("保存落盘", "界面改动默认不写盘，**必须人工 Ctrl+S**"),
+        ]
+        return self
+
     # ---- 主流程 ----
     def execute(self) -> "Run":
         # 0. 读工程（也接受已经建好的 design.graph.json，方便离线复算与单测）
@@ -170,50 +538,22 @@ class Run:
         if it["action"] == "audit":
             return self._audit()
 
+        # 增删改查四种动作各走各的判据：删看「网络少一个成员还成不成立」，
+        # 增看「新脚挂哪条已有网络、有没有位置」，改值看「值变了影响什么」，
+        # 查只读不改。拿换型的逻辑去凑，出来的结论一定是错的。
         if it["action"] == "remove":
-            # 认得出意图，但这条链路没做：删器件会改变网络成员数，
-            # 判据得跟着改（哪些网络只剩一个焊盘、哪些走线悬空），不能拿换型的逻辑凑。
-            cur = it["designator"] or it["source_hint"] or ""
-            return self.stop(
-                "REFUSE",
-                [f"「删除 {cur}」这条目前不做：删器件会改变网络成员数，"
-                 "判断口径与换型不同，不拿换型的逻辑凑一个结果",
-                 "现在能做的是：换成同封装替代型号（界面左侧器件清单里点一下）／只体检"],
-                "remove", "删除器件", f"意图为删除 {cur}，超出当前能力范围")
+            return self._remove(it)
+        if it["action"] == "add":
+            return self._add(it)
+        if it["action"] == "query":
+            return self._query(it)
+        if it["action"] == "revalue":
+            return self._revalue(it)
 
         # 2. 认位号
-        mcu = it["designator"]
-        if not mcu and it["role"] == "mcu":
-            cands = [d for d, c in graph["components"].items()
-                     if len(c.get("pins") or []) >= 16]
-            if len(cands) == 1:
-                mcu = cands[0]
-                self.step("ref", "认主控", "PASS",
-                          f"按「{it['role']}」认定为 {mcu}（全板唯一 ≥16 脚器件）")
-            elif not cands:
-                return self.stop("NEED_INFO", ["板上没有 ≥16 脚的器件，认不出主控"],
-                                 "ref", "认主控", "候选 0 个")
-            else:
-                return self.stop("NEED_INFO",
-                                 [f"板上有 {len(cands)} 个 ≥16 脚器件：{', '.join(sorted(cands))}，请指明位号"],
-                                 "ref", "认主控", f"候选 {len(cands)} 个，不猜")
-        if not mcu:
-            return self.stop("NEED_INFO", ["没说换哪一颗"], "ref", "认位号", "位号为空")
-        if mcu not in graph["components"]:
-            # 位号敲错是高频手误，把「板上有哪些」直接给他，别只回一句"没有"
-            same = sorted(d for d in graph["components"]
-                          if d[:1].upper() == mcu[:1].upper())
-            mcus = sorted(d for d, c in graph["components"].items()
-                          if len(c.get("pins") or []) >= 16)
-            why = [f"工程里没有位号 {mcu}（共 {len(graph['components'])} 个器件）"]
-            if same:
-                why.append(f"同前缀的位号有：{', '.join(same)}")
-            if mcus:
-                why.append(f"可换的主控候选：{', '.join(mcus)}")
-            return self.stop("NEED_INFO", why,
-                             "ref", "认位号", f"{mcu} 不在 {len(graph['components'])} 个器件里")
-        if it["designator"]:
-            self.step("ref", "认位号", "PASS", f"{mcu} 在工程里")
+        mcu, err = self._resolve_des(it, "换")
+        if err:
+            return err
         self.ctx["mcu"] = mcu
 
         # 3. 源型号：从工程实读，不信用户口述
