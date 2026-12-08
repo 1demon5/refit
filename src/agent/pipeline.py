@@ -72,7 +72,16 @@ class Run:
         self.ctx["db_size"] = len(db)
         entry = parts_mod.lookup(db, name)
         if entry:
-            return entry, "内置库" if entry.get("source", "").endswith("mcus.json") else "现场缓存"
+            src = str(entry.get("source") or "")
+            if entry.get("local"):
+                how = "本机工程扫描"
+            elif "eda-live" in src:
+                how = "现场取（EDA 器件库）"
+            elif src.endswith("parts-cache.json"):
+                how = "现场缓存"
+            else:
+                how = "内置库"
+            return entry, how
 
         if self.live or self.lcsc:
             try:
@@ -233,12 +242,20 @@ class Run:
             db = parts_mod.load(self.db_path)
             cands = parts_mod.suggest(db, source_fp, exclude=source_name)
             self.ctx["suggest"] = cands
+            n_local = sum(1 for v in db.values() if v.get("local"))
             why = [f"型号库里没有 {it['target']} 的引脚表，不算"]
             if cands:
                 why.append(f"同封装（{source_fp}）库里现成可换 {len(cands)} 个："
                            + "、".join(c["name"] for c in cands))
-            why.append("三种补数据的办法：--lcsc <立创编号>（客户端开着时现场取）、"
-                       "--pins-file <引脚表>、或 --assume-same-pinout（你自己确认脚位一致）")
+            if n_local == 0:
+                why.append("库里目前只有内置的几十颗。你机器上别的工程用过的器件可以扫进来："
+                           "`python -m src.agent.libscan <目录>`（离线，只读工程文件）")
+            else:
+                why.append(f"已从本机工程扫到 {n_local} 个型号，其中没有 {it['target']}。"
+                           "换个大一点的目录重扫，或改用下面任一条补数据")
+            why.append("补数据四条路：--lcsc <立创编号>（客户端开着时现场取）、"
+                       "--pins-file <引脚表>、--assume-same-pinout（你确认脚位一致），"
+                       "以及扫本机工程")
             return self.stop("NEED_INFO", why, "target", "查目标型号",
                              f"{it['target']} 不在库（{len(db)} 个型号）")
         self.step("target", "查目标型号", "PASS",
@@ -353,6 +370,15 @@ class Run:
                   f" / 新增 {len(new)} / 消失 {len(gone)}")
 
         # 12. 判定
+        # 脚位兼容 ≠ 固件能跑。内核/厂商不同必须单列一条，否则工程师会以为改完就能烧。
+        from src.decide import core as core_mod
+        corecmp = core_mod.compare(source_name, tgt["name"])
+        self.ctx["core"] = corecmp
+        if corecmp["status"] != "same":
+            self.step("core", "内核核对",
+                      "SKIP" if corecmp["status"] == "unknown" else "FAIL",
+                      corecmp["note"], mode="manual")
+
         # 按功能角色匹配的引脚（晶振/复位这类「名字不同、用途相同」）必须让人看一眼，
         # 因为脚的用途对了不代表外围取值还对（晶振负载电容、复位 RC）。
         funcs = [e for e in (planres.get("eco") or []) if e.get("action") == "func_match"]
@@ -388,6 +414,8 @@ class Run:
             self.verdict_why.append(
                 f"{len(planres['plan'])} 个网络重映射完成，约束 {ledger['count']} 条零违反，"
                 f"非 {mcu} 成员零变化")
+        if corecmp["status"] != "same":
+            self.verdict_why.insert(0, corecmp["note"])
         self.step("verdict", "判定", "PASS" if self.verdict == "GO" else "FAIL",
                   VERDICT_TEXT[self.verdict])
         self.manual = list(MANUAL_STEPS)

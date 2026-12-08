@@ -13,6 +13,15 @@ from src.agent.pipeline import MANUAL_STEPS, VERDICT_TEXT
 
 W = 74
 
+# ECO 动作 → 给人看的说法。少一个词，别人就要去翻源码才知道是什么意思。
+ACTION_LABEL = {
+    "keep": "不用动（同信号同脚号）",
+    "reallocate_power": "电源/地脚重新分配",
+    "func_match": "按功能角色换脚（要人确认）",
+    "remap": "换到别的脚",
+    "drop": "原脚悬空",
+}
+
 MARKS = {
     "PASS": "√", "FAIL": "×", "SKIP": "–",
     "auto": "自动", "manual": "人工",
@@ -57,6 +66,28 @@ def _group_plan(eco: list[dict]) -> dict:
         if e["action"] != "keep":
             g["action"] = e["action"]
     return out
+
+
+def _eco_summary(eco: list[dict]) -> dict:
+    """ECO 里大部分是「同信号同脚号 → 不用动」。
+
+    只报总条数会让人以为有几十处要改，所以按网络去重后分开算：
+    哪些是真要动的，哪些只是复核过一遍。
+    """
+    if not eco:
+        return {}
+    groups = _group_plan(eco)
+    actions: dict[str, int] = {}
+    for g in groups.values():
+        actions[g["action"]] = actions.get(g["action"], 0) + 1
+    unchanged = actions.get("keep", 0)
+    return {
+        "nets": len(groups),
+        "unchanged": unchanged,
+        "changed": len(groups) - unchanged,
+        "byAction": actions,
+        "labels": ACTION_LABEL,
+    }
 
 
 def _rule(ch: str = "-") -> str:
@@ -252,6 +283,7 @@ def to_dict(run) -> dict:
         "pinmap": ctx.get("pinmap") or {},
         "plan": plan.get("plan") or {},
         "eco": plan.get("eco") or [],
+        "ecoSummary": _eco_summary(plan.get("eco") or []),
         "dropped": plan.get("dropped") or [],
         "diff": ctx.get("diff") or {},
         "dangling": ctx.get("dangling") or [],
@@ -261,6 +293,7 @@ def to_dict(run) -> dict:
         "pinshort": ctx.get("pinshort") or {},
         "board": ctx.get("board") or {},
         "suggest": ctx.get("suggest") or [],
+        "core": ctx.get("core") or {},
         "dbSize": ctx.get("db_size"),
     }
 

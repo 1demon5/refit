@@ -78,6 +78,16 @@
   .pick .chip{background:#fff;font-family:var(--mono);font-size:11.5px}
   .pempty{padding:16px 10px;text-align:center;color:var(--dim);font-size:12px}
   .pnote{font-size:11px;color:var(--dim);margin-top:5px;line-height:1.65}
+  .libbox{margin-top:2px}
+  .libstat{font-size:11px;color:var(--mid);line-height:1.7;margin-bottom:5px}
+  .libstat b{font-weight:600;color:var(--ink)}
+  .scanrow{display:flex;gap:5px}
+  .scanrow input{margin:0;flex:1;min-width:0;font-size:11.5px;padding:4px 7px}
+  .mini{width:auto;flex:0 0 auto;font-size:11.5px;padding:4px 10px;border-radius:7px;
+    background:#fff;color:var(--mid);border:1px solid var(--line);cursor:pointer;
+    box-shadow:none;margin:0}
+  .mini:hover{border-color:var(--accent);color:var(--accent)}
+  .mini:disabled{opacity:.55;cursor:default}
   .lab{display:flex;align-items:center;gap:8px;margin:12px 0 5px;font-size:12px;color:var(--mid)}
   .lab b{font-weight:500;color:var(--mid)}
   .lab .cut{margin-left:auto;cursor:pointer;color:var(--dim);font-size:11px;
@@ -90,6 +100,9 @@
   .vtext{font-size:15px;font-weight:600}
   .vwhy{margin:6px 0 0;padding-left:18px;color:var(--mid);font-size:13px}
   .vwhy li{margin:2px 0}
+  .corewarn{margin-top:14px;background:#fff;border:1px solid var(--line);
+    border-radius:10px;padding:11px 14px;font-size:12.5px;color:var(--mid);line-height:1.75}
+  .corewarn b{font-size:13px;margin-right:2px}
   table{width:100%;border-collapse:collapse;font-size:13px}
   th{text-align:left;font-weight:600;color:var(--dim);font-size:11px;letter-spacing:.5px;
     text-transform:uppercase;padding:6px 8px;border-bottom:1px solid var(--line)}
@@ -161,6 +174,19 @@
     <div class="plist" id="plist"><div class="pempty">选一个工程后自动列出</div></div>
     <div class="pnote" id="pnote">型号读自工程文件。点一行 → 填进「一句话」；
       能不能换由推演判定，标「可换」只代表库里有同封装的引脚表。</div>
+
+    <div class="lab" id="liblab">
+      <b>型号库</b><span id="libn">—</span>
+    </div>
+    <div class="libbox" id="libbox">
+      <div class="libstat" id="libstat">读取中…</div>
+      <div class="scanrow">
+        <input id="libroot" placeholder="要扫的目录，如 D:\pcb">
+        <button class="mini" id="scan">扫描</button>
+      </div>
+      <div class="pnote" id="libres">扫本机其他工程，把里面用过的器件收进库 ——
+        只读工程文件，不动你的东西。</div>
+    </div>
 
     <label for="text">一句话</label>
     <textarea id="text" placeholder="把 U1 换成 GD32E230C8T6"></textarea>
@@ -256,7 +282,13 @@ async function loadProjects(){
       `<option value="${esc(p.path)}" ${p.valid?"":"data-x=1"}>${esc(p.name)}${p.valid?"":"（无 .eprj3）"}</option>`
     ).join("");
     const first = d.projects.find(p=>p.valid);
-    if(first){ sel.value = first.path; loadCatalog(first.path); }
+    if(first){ sel.value = first.path; await loadCatalog(first.path); }
+    // 本地模式：先替你跑一遍第一个快捷句，别让人对着一张空页面猜该点什么。
+    // 句子和结果都摆在界面上，不想看直接改输入框重跑。
+    if(!STATIC && first){
+      const c = document.querySelector(".chip[data-t]");
+      if(c && c.dataset.t){ $("#text").value = c.dataset.t; run(); }
+    }
     // 静态演示：?case=xxx 直达某个预演用例；没带参数就跑第一个，
     // 让人一打开就有东西看，不用先猜到该点什么。
     if(window.REFIT_STATIC){
@@ -400,18 +432,43 @@ function render(d){
       <td class="detail">${esc(s.detail)}</td>
     </tr>`).join("");
 
+  const ecoLbl = (d.ecoSummary || {}).labels || {};
   const eco = (d.eco||[]).map(e=>{
     const f = Array.isArray(e.from)?e.from.join(", "):e.from;
     const t = Array.isArray(e.to)?e.to.join(", "):e.to;
-    return `<tr><td class="detail">${esc(e.net)}</td><td class="detail">${esc(e.action)}</td>
+    return `<tr><td class="detail">${esc(e.net)}</td>
+            <td class="detail">${esc(ecoLbl[e.action] || e.action)}</td>
             <td class="detail">${esc(f)}</td><td class="detail">${esc(t)}</td></tr>`;
   }).join("");
+
+  // ECOn 条数容易误读成「n 处要改」，实际大半是复核过的「不用动」
+  const es = d.ecoSummary || {};
+  const ecoTitle = es.nets
+    ? `重映射计划（${es.nets} 个网络：${es.unchanged} 个不用动`
+      + `${es.changed ? `，${es.changed} 个要动` : ""}）`
+    : `重映射计划（${(d.eco||[]).length} 个网络）`;
+
+  // 脚位兼容不等于固件能跑。这条必须比判定牌还显眼。
+  const coreWarn = (()=>{
+    const c = d.core || {};
+    if(!c.status || c.status === "same") return "";
+    const bad = c.status === "different";
+    const col = bad ? "var(--refuse)" : "var(--hold)";
+    const head = bad ? "固件必须重写" : (c.status === "unknown" ? "内核未确认" : "固件要移植");
+    return `<div class="corewarn" style="border-left:3px solid ${col}">
+      <b style="color:${col}">${head}</b>　${esc(c.note)}
+      ${(c.from && c.to) ? `<div class="vnote">${esc(c.from.core)}（${esc(c.from.vendor)}）
+        → ${esc(c.to.core)}（${esc(c.to.vendor)}）　按型号系列前缀推断，最终以数据手册为准</div>` : ""}
+    </div>`;
+  })();
 
   const man = (d.manual||[]).map((m,i)=>`
     <div class="man"><div class="no">${i+1}</div>
       <div><b>${esc(m.title)}</b><p>${esc(m.detail)}</p></div></div>`).join("");
 
-  const why = (d.why||[]).map(x=>`<li>${esc(x)}</li>`).join("");
+  // 内核那句已经在下面用独立警示条说了，这里去掉免得同一句话说两遍
+  const coreNote = (d.core || {}).note || "";
+  const why = (d.why||[]).filter(x=>x !== coreNote).map(x=>`<li>${esc(x)}</li>`).join("");
 
   const tgt = d.target && d.target.name ? `
     <div class="kv">目标型号　${esc(d.target.name)}　${esc(d.target.footprint||"")}
@@ -434,6 +491,7 @@ function render(d){
       </div>
     </div>
 
+    ${coreWarn}
     <div id="viz"></div>
 
     <div class="card" style="margin-top:14px">
@@ -443,7 +501,7 @@ function render(d){
     </div>
 
     ${eco?`<div class="card" style="margin-top:14px">
-      <h2>重映射计划（${(d.eco||[]).length} 个网络）</h2>
+      <h2>${ecoTitle}</h2>
       <table><thead><tr><th>网络</th><th>动作</th><th>源引脚</th><th>目标引脚</th></tr></thead>
       <tbody>${eco}</tbody></table>
     </div>`:""}
@@ -477,7 +535,16 @@ async function loadViz(d){
   let html = "";
 
   // ---- 第一张：走线 + 换版脚。工程师第一眼要知道「改在板的哪儿、动哪几根线」
-  if(mcu){
+  const nChanged = pinRows.filter(r=>r.changed).length;
+
+  if(mcu && pinRows.length && nChanged === 0){
+    // 一个脚都没换网：板上没有任何变化，画走线图只会让人以为「有东西改了」
+    html += `<div class="card" style="margin-top:14px">
+      <h2>改版落在哪 <span class="sub">${esc(mcu)} · 0 个脚换网</span></h2>
+      <div class="vnote" style="margin:0">${pinRows.length} 个脚的网络一个都没变，
+        ${esc(mcu)} 的位置、封装、周围走线全都不动 —— 这是直接替换，只换料。
+        不画走线图是因为图上不会有任何差异。</div></div>`;
+  } else if(mcu){
     try{
       const t = await api("/api/tracks",{method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({project:d.project, des:mcu, rows:pinRows, label:label0})});
@@ -617,7 +684,56 @@ $("#expert").onclick = ()=>{
   $("#expert").textContent = hidden ? "收起源始 JSON" : "展开原始 JSON";
 };
 
+/* 型号库：库越大，能换的型号越多。本机工程里用过的器件可以直接扫进来。 */
+async function loadLibrary(){
+  if(STATIC){ $("#liblab").style.display="none"; $("#libbox").style.display="none"; return; }
+  try{
+    const d = await api("/api/library");
+    if(d.error){ $("#libstat").textContent = d.error; return; }
+    $("#libn").textContent = `${d.total} 个`;
+    const bits = [`内置 <b>${d.builtin}</b>`, `本机扫描 <b>${d.local}</b>`];
+    if(d.edaCache) bits.push(`EDA 缓存 <b>${d.edaCache}</b>`);
+    let html = bits.join(" · ");
+    if(d.scannedAt){
+      html += `<br>上次扫描 ${esc(d.scannedAt.replace("T"," ").slice(0,16))}`
+            + `　${d.projects} 个工程`;
+      if(d.rejected) html += `　跳过 ${d.rejected} 颗（脚名不全/脚号重复）`;
+    }
+    $("#libstat").innerHTML = html;
+    if(!$("#libroot").value && d.home) $("#libroot").value = d.samples || d.home;
+  }catch(e){
+    $("#libstat").textContent = "库信息读不到：" + e.message;
+  }
+}
+
+$("#scan").onclick = async ()=>{
+  const roots = ($("#libroot").value || "").split(/[;\n]/).map(s=>s.trim()).filter(Boolean);
+  if(!roots.length){ $("#libres").textContent = "先填一个要扫的目录"; return; }
+  const btn = $("#scan");
+  btn.disabled = true; btn.textContent = "扫描中";
+  $("#libres").textContent = "正在遍历目录并读原理图，工程多的话要几十秒…";
+  try{
+    const d = await api("/api/scan", {method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({roots, maxProjects:200, depth:4})});
+    if(d.error){ $("#libres").textContent = d.error; return; }
+    const nC = Object.keys(d.conflicts || {}).length;
+    $("#libres").innerHTML =
+      `扫了 <b>${d.projects}</b> 个工程　收到 <b>${d.parts}</b> 个型号　${d.seconds}s`
+      + (nC ? `<br>剔掉 ${nC} 个同名但引脚表对不上的型号（宁可没有，不混用）` : "")
+      + (d.projectList && d.projectList.length
+          ? `<br>工程：${d.projectList.map(esc).join("、")}` : "");
+    await loadLibrary();
+    if($("#proj").value) loadCatalog($("#proj").value);   // 「可换」标记要按新库重算
+  }catch(e){
+    $("#libres").textContent = "扫描失败：" + e.message;
+  }finally{
+    btn.disabled = false; btn.textContent = "扫描";
+  }
+};
+
 loadProjects();
+loadLibrary();
 </script>
 </body>
 </html>

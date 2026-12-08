@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import sys
 import time
@@ -21,6 +22,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+
+# 公网页面只该出现内置库里的料。本机工程扫出来的型号属于「别人机器上的东西」，
+# 一律不进静态站 —— 判定结果、候选清单都不能受它影响。
+os.environ["REFIT_LIB_LOCAL"] = "0"
 
 from src.agent import catalog, pipeline  # noqa: E402
 from src.agent.report import to_dict  # noqa: E402
@@ -41,6 +46,9 @@ CASES = [
     {"id": "4l-swap", "project": "4l", "text": "把 U1 换成 GD32E230C8T6",
      "alias": ["把U1换成GD32E230C8T6", "U1 换 GD32E230C8T6"],
      "why": "四层板换主控：库里有同封装引脚表，22 个网络要重排，2 个脚换网"},
+    {"id": "4l-direct", "project": "4l", "text": "把 U1 换成 STM32F103C8T6",
+     "alias": ["把U1换成STM32F103C8T6"],
+     "why": "脚位完全兼容的直接替换：0 个脚换网，走线一根不用动，但内核不同固件要移植"},
     {"id": "4l-unknown", "project": "4l", "text": "把 U1 换成 STM32F407VGT6",
      "alias": ["把U1换成STM32F407VGT6"],
      "why": "换一颗库里没有的：它不硬猜引脚，直接说缺什么"},
@@ -96,10 +104,13 @@ def build_case(case: dict, proj_path: Path) -> dict:
             "part": dict(svg=bv.svg_part(v, des, label=label) if des else "",
                          mode="part", **meta),
         }
-        if rows:
+        if rows and any(r.get("changed") for r in rows):
             tracks = bv.tracks_pair(v, des or None, rows, label=label)
             tracks.update({"size": v["size"], "layers": v["layerCount"],
                            "tracks": len(v["tracks"]), "pcb": v["pcb"]})
+        else:
+            # 一个脚都没换网：前端也不画这张图（画了等于骗人「有变化」），别白存一份
+            tracks = None
 
     d["elapsed"] = round(time.time() - t0, 2)
     return {"run": d, "pins": pins or {"error": "没有逐脚数据"},

@@ -61,8 +61,15 @@ def list_projects() -> list[dict]:
                 else ("六层样本（合成）" if "6layer" in str(d).lower() else d.name)
             out.append({"name": f"[{label}] {d.name}", "path": str(d),
                         "valid": True, "kind": "sample"})
-    # 样本排前面（它们是拿来看效果的），本机工程按名字排后面
-    out.sort(key=lambda x: (0 if x.get("kind") == "sample" else 1, x["name"]))
+    # 样本排前面（它们是拿来看效果的），四层板第一 —— 它是官方真实板，
+    # 六层是合成变体，顺序反了会让人先看到一个"假"板。
+    def _rank(x: dict):
+        name = x["name"]
+        if x.get("kind") == "sample":
+            return (0, 0 if "四层" in name else 1, name)
+        return (1, 0, name)
+
+    out.sort(key=_rank)
     return out
 
 
@@ -108,7 +115,42 @@ class Handler(BaseHTTPRequestHandler):
             return self._board()
         if self.path.startswith("/api/ping"):
             return self._json({"ok": True, "t": time.time()})
+        if self.path.startswith("/api/library"):
+            return self._library()
         return self._send(404, b"not found", "text/plain")
+
+    def _library(self):
+        """型号库概况：内置多少、本机工程扫到多少、上次扫描是什么时候。"""
+        try:
+            from src.agent import libscan, parts
+            idx = libscan.load()
+            db = parts.load()
+            builtin = sum(1 for v in db.values()
+                          if not v.get("local") and "eda-live" not in str(v.get("source")))
+            eds = sum(1 for v in db.values() if "eda-live" in str(v.get("source")))
+            local = sum(1 for v in db.values() if v.get("local"))
+            meta = {}
+            p = libscan.INDEX
+            if p.exists():
+                try:
+                    meta = json.loads(p.read_text(encoding="utf-8"))
+                except (json.JSONDecodeError, OSError):
+                    meta = {}
+            return self._json({
+                "total": len(db), "builtin": builtin, "edaCache": eds, "local": local,
+                "indexed": len(idx),
+                "scannedAt": meta.get("scannedAt") or "",
+                "projects": len(meta.get("projects") or []),
+                "roots": meta.get("roots") or [],
+                "rejected": len(meta.get("rejected") or {}),
+                "conflicts": meta.get("conflicts") or {},
+                "home": str(Path.home()),
+                "samples": str(ROOT / "samples"),
+                "note": "本机索引只从工程文件里抄引脚名，一个脚都不猜；冲突的型号整条剔掉",
+            })
+        except Exception as e:  # noqa: BLE001
+            traceback.print_exc()
+            return self._json({"error": f"{type(e).__name__}: {e}"}, 500)
 
     def _board(self):
         """板级视图：布局 / 走线 / 单器件放大。没有 PCB 就如实回来，不画假图。"""
@@ -157,6 +199,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path.startswith("/api/pins"):
             return self._pins()
+        if self.path.startswith("/api/scan"):
+            return self._scan()
         if self.path.startswith("/api/tracks"):
             return self._tracks()
         if not self.path.startswith("/api/run"):
@@ -181,6 +225,44 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:  # noqa: BLE001
             traceback.print_exc()
             return self._json({"error": f"{type(e).__name__}: {e}"}, 500)
+
+    def _scan(self):
+        """扫本机工程，把它们用过的器件引脚表收进型号库。
+
+        只读工程文件；写的是本仓库 runs/local-index.json，不碰用户的工程。
+        """
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(n) or b"{}")
+        except Exception:  # noqa: BLE001
+            return self._json({"error": "请求体不是合法 JSON"}, 400)
+
+        roots = [str(r).strip() for r in (body.get("roots") or []) if str(r).strip()]
+        if not roots:
+            roots = [str(ROOT / "samples")]
+        bad = [r for r in roots if not Path(r).exists()]
+        if bad:
+            return self._json({"error": f"目录不存在：{'、'.join(bad)}"}, 400)
+
+        from src.agent import libscan
+        try:
+            res = libscan.scan(roots, max_projects=int(body.get("maxProjects") or 200),
+                               max_depth=int(body.get("depth") or 4))
+        except Exception as e:  # noqa: BLE001
+            traceback.print_exc()
+            return self._json({"error": f"{type(e).__name__}: {e}"}, 500)
+
+        # 扫完把新增的型号列出来，让用户看见「这次扫到了什么」
+        parts_out = [{"name": v["name"], "footprint": v.get("footprint", ""),
+                      "pins": len(v.get("pins") or []), "hits": v.get("hits", 1)}
+                     for v in sorted(res["parts"].values(), key=lambda x: -int(x.get("hits") or 1))]
+        return self._json({
+            "projects": len(res["projects"]), "parts": len(res["parts"]),
+            "seconds": res["seconds"], "roots": res["roots"],
+            "conflicts": res["conflicts"], "rejected": res["rejected"],
+            "errors": res["errors"], "list": parts_out[:60],
+            "projectList": [Path(p).name for p in res["projects"]][:40],
+        })
 
     def _tracks(self):
         """走线图 + 换版脚的标注：整板一张看位置，器件周边一张看具体哪几个脚。"""

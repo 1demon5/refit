@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 
@@ -47,6 +48,17 @@ def load(path: str | Path | None = None) -> dict:
                     db[k] = v
         except Exception:  # noqa: BLE001
             pass
+        # 本机工程索引：优先度最低（内置库和 EDA 现取的都在它之前），
+        # 但它能把「库里没有」变成「你机器上别的板子用过，引脚表在这儿」。
+        # 导出公开静态站时用 REFIT_LIB_LOCAL=0 关掉：别人机器上的料不该出现在公网页面上。
+        if os.environ.get("REFIT_LIB_LOCAL", "1") != "0":
+            try:
+                from src.agent import libscan
+                for k, v in libscan.as_db(libscan.load()).items():
+                    if k not in db:
+                        db[k] = v
+            except Exception:  # noqa: BLE001
+                pass
     return db
 
 
