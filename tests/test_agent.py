@@ -366,6 +366,28 @@ class TestCatalog(unittest.TestCase):
                 self.assertEqual(r["swapCount"], 0, r["designator"])
 
 
+class TestSwapVerbVariants(unittest.TestCase):
+    """换型的口语写法很多，认不出就会变成「没看懂」，等于把锅甩给用户。"""
+
+    def test_short_verb(self):
+        it = intent.parse("把 U1 换 GD32E230C8T6")
+        self.assertEqual(it["action"], "swap")
+        self.assertEqual(it["designator"], "U1")
+        self.assertEqual(it["target"], "GD32E230C8T6")
+
+    def test_past_tense_without_target(self):
+        it = intent.parse("把芯片换了")
+        self.assertEqual(it["action"], "swap")
+        self.assertEqual(it["role"], "mcu")
+        self.assertFalse(it["ok"], "没说换成什么，必须问，不能猜")
+        self.assertIn("换成哪个型号没写", it["missing"])
+
+    def test_role_sentence_resolves_by_pincount(self):
+        r = pipeline.run("把主控换成 GD32E230C8T6", str(GRAPH_C))
+        self.assertEqual(r.verdict, "GO")
+        self.assertEqual(r.ctx["mcu"], "U1")
+
+
 class TestRemoveIntent(unittest.TestCase):
     """删除器件：要认得出，并且由编排队明确说不做，而不是假装没看懂。"""
 
