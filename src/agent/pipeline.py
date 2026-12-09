@@ -53,6 +53,22 @@ MANUAL_STEPS = [
 MAX_BATCH = 40
 
 
+def _anchor_lines(anc: dict) -> list[str]:
+    """接入点的交代方式：**认到了谁、哪个词没落地**，一句一句说清。
+
+    以前只说「只找到 1 个接入点」—— 用户不知道该改哪半句。
+    现在把「已认到 GND」和「VCC 没落地（板上有 3V3 / 5V）」分开说，
+    人一眼能看出是哪个词说错了。
+    """
+    out: list[str] = []
+    if anc.get("anchors"):
+        out.append("已认到接入点：" + "、".join(a["net"] for a in anc["anchors"]))
+    unk = anc.get("unknown") or []
+    if unk:
+        out.append("没落地的词：" + "、".join(unk[:4]))
+    return out
+
+
 def _mix_src(from_set: list[dict], limit: int = 5) -> str:
     """混值批次的「原值」写法：4.7kΩ×4、10kΩ×3、5.1kΩ×2。
 
@@ -539,14 +555,13 @@ class Run:
         from src.decide import edit as edit_mod
 
         graph = self.ctx["graph"]
-        anc = edit_mod.resolve_anchors(self.text, graph)
+        anc = edit_mod.resolve_anchors(self.text, graph, it.get("kind"))
         spec = {"kind": it.get("kind"), "value": it.get("value"), "anchors": anc["anchors"]}
         count = max(1, int(it.get("count") or 1))
         plan = edit_mod.batch_add_plan(graph, spec, count)
         if not plan.get("ok"):
             why = list(plan.get("missing") or ["加不了"])
-            if anc["unknown"]:
-                why.append("这些接入点在工程里找不到对应网络：" + "、".join(anc["unknown"][:4]))
+            why += _anchor_lines(anc)
             why.append(f"板上共 {len(graph['nets'])} 条网络，写法示例："
                        "「加 4 颗 100nF 电容到 3V3 和 GND」——接入点写成 位号.脚名 最准")
             return self.stop("NEED_INFO", why, "add", "批量新增", "；".join(plan.get("missing") or []))
@@ -585,6 +600,10 @@ class Run:
                 + "、".join(p["net"] for p in plan["pins"])
                 + f"），位号连号且不撞号，封装沿用板上同类器件的 {plan['footprint']}")
         self.verdict_why += [n for n in plan["notes"][:4] if n not in self.verdict_why]
+        if str(it.get("kindFrom") or "").startswith("值 "):
+            self.verdict_why.append(
+                f"器件类型是按值判的：句子里没写「电容」还是「电阻」，"
+                f"按 {it['kindFrom'][2:]} 判成{plan['kindLabel']} —— 判错了就补上类型重说")
         self.step("verdict", "判定", "PASS" if self.verdict == "GO" else "FAIL",
                   VERDICT_TEXT[self.verdict])
         self.manual = [
@@ -764,7 +783,7 @@ class Run:
         from src.decide import edit as edit_mod
 
         graph = self.ctx["graph"]
-        anc = edit_mod.resolve_anchors(self.text, graph)
+        anc = edit_mod.resolve_anchors(self.text, graph, it.get("kind"))
         spec = {"kind": it.get("kind"), "value": it.get("value"),
                 "anchors": anc["anchors"]}
         plan = edit_mod.add_plan(graph, spec)
@@ -773,13 +792,10 @@ class Run:
                                            "kind": it.get("kind")})}
         if not plan.get("ok"):
             why = list(plan["missing"])
-            if anc["unknown"]:
-                why.append("这些接入点在工程里找不到对应网络：" + "、".join(anc["unknown"][:4]))
+            why += _anchor_lines(anc)
             nets = list(graph["nets"])
             why.append(f"板上共 {len(nets)} 条网络，写法示例：「在 U1 的 PA0 上加一个 10k 上拉电阻到 3V3」"
                        f"——接入点写成 位号.脚名 最准")
-            if anc["anchors"]:
-                why.append("已认到的接入点：" + "、".join(a["net"] for a in anc["anchors"]))
             return self.stop("NEED_INFO", why, "add", "新增器件",
                              "；".join(plan["missing"]))
 
@@ -847,6 +863,10 @@ class Run:
                 + f"），位号 {plan['designator']} 是当前最小空号，封装沿用板上同类器件的 "
                 f"{plan['footprint']}")
         self.verdict_why += plan["notes"][:4]
+        if str(it.get("kindFrom") or "").startswith("值 "):
+            self.verdict_why.append(
+                f"器件类型是按值判的：句子里没写「电容」还是「电阻」，"
+                f"按 {it['kindFrom'][2:]} 判成{plan['kindLabel']} —— 判错了就补上类型重说")
         self.step("verdict", "判定", "PASS" if self.verdict == "GO" else "FAIL",
                   VERDICT_TEXT[self.verdict])
         self.manual = [

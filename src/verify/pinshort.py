@@ -57,6 +57,25 @@ def _load(project: Path):
     return project, graph
 
 
+def judge_group(members: list[dict]) -> tuple[bool, str]:
+    """同一坐标上的几个引脚：到底是不是短路？三态判定，宁可报风险也不报安全。
+
+       全部有网络且相同        → 只是画得挤，无害
+       全部有网络但有多个网络  → 确认短路
+       有引脚网络未知          → **无法证明无害**，按风险处理
+
+    单独抽出来是为了能被单测钉住 —— 这条判据的三种走向都要各有一条测试，
+    否则「无法判定」那一支最容易在重构时被悄悄改成「无害」。
+    """
+    nets = {m["net"] for m in members if m["net"]}
+    unresolved = [m for m in members if not m["net"]]
+    if len(nets) > 1:
+        return True, "短路：多个不同网络被引脚末端合并"
+    if unresolved:
+        return True, f"无法判定：{len(unresolved)} 个引脚网络未解析，重合可能是短路"
+    return False, "同一网络，几何重合但电气无误"
+
+
 def find_coincident(project: Path) -> dict:
     """返回所有「不同器件的引脚末端落在同一点」的位置。"""
     from src.ingest.esch import parse_sheet, rotate
@@ -89,19 +108,9 @@ def find_coincident(project: Path) -> dict:
     for (x, y), members in spots.items():
         if len({m["designator"] for m in members}) < 2:
             continue
+        harmful, note = judge_group(members)
         nets = {m["net"] for m in members if m["net"]}
         unresolved = [m for m in members if not m["net"]]
-        # 判定三态，宁可报风险也不报安全：
-        #   全部有网络且相同        → 只是画得挤，无害
-        #   全部有网络但有多个网络  → 确认短路
-        #   有引脚网络未知          → **无法证明无害**，按风险处理
-        if len(nets) > 1:
-            harmful, note = True, "短路：多个不同网络被引脚末端合并"
-        elif unresolved:
-            harmful, note = True, (f"无法判定：{len(unresolved)} 个引脚网络未解析，"
-                                   "重合可能是短路")
-        else:
-            harmful, note = False, "同一网络，几何重合但电气无误"
         groups.append({
             "x": x, "y": y, "pins": members,
             "nets": sorted(nets),

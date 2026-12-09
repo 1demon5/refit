@@ -248,6 +248,7 @@ def parse(text: str) -> dict:
         "target": None,
         "source_hint": None,
         "kind": None,
+        "kindFrom": "",
         "value": None,
         "valueLabel": None,
         "filterValue": None,
@@ -301,11 +302,20 @@ def parse(text: str) -> dict:
     # 机型：句子里写明的类型词优先；没写就看位号前缀（R5 → 电阻）
     kind_word = edit_mod.kind_of(raw)
     kind = kind_word
+    kind_from = "词" if kind_word else ""
     if kind is None and designators:
         kind = edit_mod.kind_from_designator(designators[0])
+        kind_from = f"位号 {designators[0]}"
     if kind is None and rng:
         kind = edit_mod.kind_from_designator(rng[0] + "1")
+        kind_from = f"位号 {rng[0]}1"
+    # 只报了值（「加个 100nF」「加个 10k」）：按单位推类型，并记下来由让人能纠错
+    if kind is None and res["action"] == "add":
+        v_guess = edit_mod.parse_value(raw)
+        kind = edit_mod.kind_from_value(v_guess)
+        kind_from = f"值 {v_guess['raw']}" if kind and v_guess else ""
     res["kind"] = kind
+    res["kindFrom"] = kind_from
 
     # 值：**动词前的是筛选条件，动词后的是目标值**。
     # 一句「把 100nF 都改成 1uF」里两个值都在，取错就会「改成它本来就是的值」——

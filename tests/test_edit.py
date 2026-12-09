@@ -184,6 +184,71 @@ class TestAddAnchors(unittest.TestCase):
         self.assertIn("U1.PB9", r["unknown"])
 
 
+class TestAnchorFallback(unittest.TestCase):
+    """接入点的四种「话没说完」：电源别名、并接参照、去耦地端、类型推断。
+
+    这一组钉的都是一件事：**猜出来的部分必须在理由里写清是猜的**，
+    猜不出就列出来问，绝不闷头拿一个默认值把活干完。
+    """
+
+    def setUp(self):
+        self.g = mk(
+            {"U1": ("MCU", 4, "QFN"), "C2": ("CAP", 2, "C0402"), "R1": ("RES", 2, "R0402")},
+            {"3V3": [("U1", 1), ("C2", 1)], "5V": [("U1", 2)],
+             "GND": [("U1", 3), ("C2", 2), ("R1", 2)], "SIG": [("U1", 4), ("R1", 1)]})
+
+    def test_rail_alias_lands_when_unique(self):
+        # 说 VCC，板上叫 3V3：同类电源轨只有一条时才敢落，并写明「按 3V3 认」
+        r = edit.resolve_anchors("在 VCC 和 GND 之间加个 100nF", self.g, "capacitor")
+        self.assertEqual([a["net"] for a in r["anchors"]], ["3V3", "GND"])
+        self.assertIn("VCC→3V3", r["anchors"][0]["how"])
+
+    def test_rail_alias_does_not_pick_among_two(self):
+        # 板上有 3V3 和 3V3A 两条同类轨：不猜，直接问接哪条
+        g = mk({"U1": ("MCU", 3, "QFN")},
+               {"3V3": [("U1", 1)], "3V3A": [("U1", 2)], "GND": [("U1", 3)]})
+        r = edit.resolve_anchors("在 VCC 和 GND 之间加个 100nF", g, "capacitor")
+        self.assertEqual([a["net"] for a in r["anchors"]], ["GND"])
+        self.assertTrue(any("VCC" in u for u in r["unknown"]), r["unknown"])
+
+    def test_near_reference_derives_its_two_nets(self):
+        # 「在 C2 旁边」= 与 C2 并接，接入点就是 C2 的两条网络
+        r = edit.resolve_anchors("在 C2 旁边加一个 100nF", self.g, "capacitor")
+        self.assertEqual([a["net"] for a in r["anchors"]], ["3V3", "GND"])
+        self.assertTrue(all(a["kind"] == "near" for a in r["anchors"]))
+
+    def test_near_reference_only_for_same_kind(self):
+        # 在电容旁边加电阻 = 另一个电路，不能按并接推
+        r = edit.resolve_anchors("在 C2 旁边加一个 10k 电阻", self.g, "resistor")
+        self.assertEqual(r["anchors"], [])
+
+    def test_decoupling_fills_the_ground_end(self):
+        r = edit.resolve_anchors("给 5V 加个 100nF", self.g, "capacitor")
+        self.assertEqual([a["net"] for a in r["anchors"]], ["5V", "GND"])
+        self.assertEqual(r["anchors"][1]["kind"], "gnd")
+
+    def test_two_grounds_are_not_guessed(self):
+        g = mk({"U1": ("MCU", 4, "QFN")},
+               {"5V": [("U1", 1)], "GND": [("U1", 2)], "AGND": [("U1", 3)]})
+        r = edit.resolve_anchors("给 5V 加个 100nF", g, "capacitor")
+        self.assertEqual([a["net"] for a in r["anchors"]], ["5V"])
+        self.assertTrue(any("AGND" in u and "GND" in u for u in r["unknown"]), r["unknown"])
+
+    def test_kind_from_value(self):
+        self.assertEqual(edit.kind_from_value(edit.parse_value("100nF")), "capacitor")
+        self.assertEqual(edit.kind_from_value(edit.parse_value("4u7")), "capacitor")
+        self.assertEqual(edit.kind_from_value(edit.parse_value("10k")), "resistor")
+        self.assertEqual(edit.kind_from_value(edit.parse_value("10R")), "resistor")
+        self.assertIsNone(edit.kind_from_value(edit.parse_value("0402")))
+
+    def test_inferred_kind_is_marked_in_the_plan(self):
+        p = edit.add_plan(self.g, {"kind": "capacitor", "value": edit.parse_value("100nF", "capacitor"),
+                                   "anchors": edit.resolve_anchors("给 5V 加个 100nF", self.g,
+                                                                   "capacitor")["anchors"]})
+        self.assertTrue(p["ok"], p.get("missing"))
+        self.assertTrue(any("去耦惯例" in n for n in p["notes"]), p["notes"])
+
+
 class TestRevalue(unittest.TestCase):
     def test_resistor_value(self):
         g = mk({"R5": ("X", 2, "R0402")}, {})
@@ -225,3 +290,34 @@ class TestQuery(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestPullupCurrentWording(unittest.TestCase):
+    """上拉电流的措辞。说错一个词，电池板功耗会被夸大几个数量级：
+    「持续灌 0.33mA」和「按下时才有 0.33mA」差着一整个待机预算。
+    """
+
+    def test_button_to_ground_makes_it_a_pressed_only_load(self):
+        g = mk({"U1": ("MCU", 2, "QFN"), "SW1": ("TS-1088", 2, "SW")},
+               {"3V3": [("U1", 1)], "GND": [("U1", 2), ("SW1", 2)],
+                "KEY": [("U1", 1), ("SW1", 1)]})
+        g["pins"]["U1.1"]["pinName"] = "PA0"
+        p = edit.add_plan(g, {
+            "kind": "resistor", "value": edit.parse_value("10k", "resistor"),
+            "anchors": [{"net": "3V3", "how": "网络名", "kind": "net"},
+                        {"net": "KEY", "how": "网络名", "kind": "net"}]})
+        joined = " ".join(p["notes"])
+        self.assertIn("按下时才有", joined)
+        self.assertNotIn("静态功耗估", joined.replace("不要按静态功耗估", ""))
+
+    def test_no_button_keeps_the_worst_case_wording(self):
+        # 纯信号网（没有按键到地）：不能写「按下时才有」，那是把持续负载说小了
+        g = mk({"U1": ("MCU", 2, "QFN"), "R9": ("X", 2, "R0402")},
+               {"3V3": [("U1", 1)], "GND": [("U1", 2)], "SIG": [("U1", 1), ("R9", 1)]})
+        p = edit.add_plan(g, {
+            "kind": "resistor", "value": edit.parse_value("10k", "resistor"),
+            "anchors": [{"net": "3V3", "how": "网络名", "kind": "net"},
+                        {"net": "SIG", "how": "网络名", "kind": "net"}]})
+        joined = " ".join(p["notes"])
+        self.assertIn("最坏灌", joined)
+        self.assertNotIn("按下时才有", joined)

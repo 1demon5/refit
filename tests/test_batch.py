@@ -587,3 +587,40 @@ class TestFunctionalGuards(unittest.TestCase):
                                        edit.parse_value("1uF", "capacitor"))
         joined = " ".join(plan["notes"])
         self.assertNotIn("R1", joined, "共享电源轨/地的 R1 不该被算成 RC 伙伴")
+
+
+class TestDecouplingCounts(unittest.TestCase):
+    """去耦按「就近还剩几颗高频去耦」判，不是「这条轨上还有没有电容」。
+
+    22µF 大电容会把 100nF 的缺失完全掩盖：轨上还有电容，判据就过，
+    但 IC 电源脚边上只剩储能电容，纹波和瞬态响应已经变差了。
+    """
+
+    def _g(self, *caps):
+        comps = {"U1": ("MCU", 2, "QFN")}
+        nets = {"3V3": [("U1", "1")], "GND": [("U1", "2")]}
+        for des, val in caps:
+            comps[des] = ("C", 2, "C0402", val)
+            nets["3V3"].append((des, "1"))
+            nets["GND"].append((des, "2"))
+        return mk(comps, nets)
+
+    def test_bulk_cap_does_not_count_as_hf(self):
+        from src.decide import functional as fn
+        g = self._g(("C1", "100nF"), ("C2", "22uF"), ("C3", "100nF"))
+        r = fn.decoupling_loss(g, "C1")
+        self.assertEqual(r["hf_left"], ["C3"], "22µF 不该被算成高频去耦")
+        self.assertEqual(r["level"], "HOLD")
+
+    def test_last_hf_cap_says_none_left(self):
+        from src.decide import functional as fn
+        g = self._g(("C1", "100nF"), ("C2", "22uF"))
+        r = fn.decoupling_loss(g, "C1")
+        self.assertEqual(r["hf_left"], [])
+        self.assertIn("一颗不剩", r["reason"])
+
+    def test_removing_bulk_cap_is_not_a_decoupling_loss(self):
+        # 删 22µF 是储能问题，不是「高频去耦少了」—— 不套用这条判据
+        from src.decide import functional as fn
+        g = self._g(("C1", "100nF"), ("C2", "22uF"))
+        self.assertIsNone(fn.decoupling_loss(g, "C2"))

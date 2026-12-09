@@ -70,8 +70,8 @@ KINDS: dict[str, dict] = {
 RE_VALUE = re.compile(
     r"(?<![A-Za-z0-9.])(\d+(?:\.\d+)?)\s*(p|n|u|µ|m|k|K|M|R|r)?\s*(F|f|H|h|Ω|ohm|R|r)?(?![A-Za-z0-9])"
 )
-# 4k7 / 1k5 这种写法
-RE_VALUE_INFIX = re.compile(r"(?<![A-Za-z0-9.])(\d+)([kKmMrR])(\d+)(?![A-Za-z0-9])")
+# 4k7 / 1k5 / 4u7 / 2n2 这种写法。u/µ/n 也要认：4u7 比 4.7uF 更常出现在口头和 BOM 里
+RE_VALUE_INFIX = re.compile(r"(?<![A-Za-z0-9.])(\d+)([kKmMrRnµu])(\d+)(?![A-Za-z0-9])")
 
 MULT = {"p": 1e-12, "n": 1e-9, "u": 1e-6, "µ": 1e-6, "m": 1e-3,
         "k": 1e3, "K": 1e3, "M": 1e6, "R": 1.0, "r": 1.0}
@@ -174,6 +174,34 @@ def kind_of(text: str) -> str | None:
     return hit
 
 
+def kind_from_value(v: dict | None) -> str | None:
+    """只报了值、没报器件类型时，按**单位**推：100nF → 电容，10k → 电阻，4u7 → 电容。
+
+    「在 VCC 和 GND 之间加个 100nF」是工程师最顺口的说法，句子里没有「电容」三个字，
+    但 nF 只可能是容值。反过来，裸数字（「加 10 个」）一律不猜 —— 那是数量不是值。
+
+    推断出来的类型必须在理由里写明「按 100nF 判成电容」，让人有机会纠正：
+    推断错了又不说是推断，比不懂更糟。
+    """
+    if not v:
+        return None
+    suf = (v.get("suffix") or "").lower()
+    pre = v.get("prefix") or ""
+    if suf == "f":
+        return "capacitor"
+    if suf == "h":
+        return "inductor"
+    if suf in ("ω", "ohm", "r"):
+        return "resistor"
+    if suf:
+        return None
+    if pre in ("p", "n", "u", "µ"):
+        return "capacitor"
+    if pre in ("k", "K", "M", "m", "R", "r"):
+        return "resistor"
+    return None
+
+
 def parse_value(text: str, kind: str | None = None) -> dict | None:
     """从一句话里抽值。没有单位就不算 —— 否则封装号 0402、脚数 48 都会被当值。"""
     t = text or ""
@@ -231,6 +259,33 @@ def label_value(v: dict, kind: str | None) -> dict:
 RE_PIN_REF = re.compile(
     r"(?<![A-Za-z0-9])(" + r"[A-Z]{1,4}\d{1,3}" + r")\s*(?:的|之|上|\.)\s*([A-Za-z][A-Za-z0-9_/+.\-]{0,18})")
 RE_TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9_/+.\-]{1,20}")
+# 「在 C2 旁边加一颗」：C2 是位置参照，新器件与它**并接**才叫「旁边」
+RE_NEAR_REF = re.compile(
+    r"(?:在|靠近|挨着|贴着|靠着)\s*([A-Z]{1,4}\d{1,3})\s*(?:的)?\s*(?:旁边|旁|附近|边上|周围|一侧)")
+
+# 口径：工程师说的电源名和板上网名经常对不上（说 VCC，板上叫 3V3）。
+# 这里只做「同类唯一时落网」，不唯一就列出来问 —— **不猜是哪条轨**。
+RAIL_ALIAS: dict[str, str] = {
+    "VCC": "3v3", "VDD": "3v3", "AVDD": "3v3", "DVDD": "3v3", "VDD33": "3v3",
+    "VCC3": "3v3", "VCC33": "3v3", "3V3": "3v3", "3.3V": "3v3", "3V": "3v3",
+    "VIN": "5v", "VBUS": "5v", "VUSB": "5v", "VCC5": "5v", "5V0": "5v", "5V": "5v",
+    "VSS": "gnd", "GND": "gnd", "AGND": "gnd", "DGND": "gnd",
+}
+RE_NET_33 = re.compile(r"(?<![0-9])(?:3V3|3\.3V?|VCC3|VDD3|V33)(?![0-9])", re.I)
+RE_NET_5 = re.compile(r"(?<![0-9])(?:5V|5\.0V|VBUS|VUSB|VIN|VCC5)", re.I)
+RE_NET_GND = re.compile(r"(?:AGND|DGND|GND|VSS)", re.I)
+
+
+def _net_rail(net: str) -> str:
+    """把网名归到 3v3 / 5v / gnd 三类，归不上返回空。"""
+    n = net or ""
+    if RE_NET_GND.search(n):
+        return "gnd"
+    if RE_NET_33.search(n):
+        return "3v3"
+    if RE_NET_5.search(n):
+        return "5v"
+    return ""
 
 
 def _canon_pin(name: str) -> str:
@@ -241,13 +296,18 @@ def _canon_pin(name: str) -> str:
     return head.upper()
 
 
-def resolve_anchors(text: str, graph: dict) -> dict:
+def resolve_anchors(text: str, graph: dict, kind: str | None = None) -> dict:
     """把一句话里的接入点落到工程真实网络上。
 
-    三条路，按可信度排序：
+    四条路，按可信度排序：
         1. 「U1 的 PA1」—— 位号 + 脚名，最明确，直接查那条网络的网名；
         2. 文本里出现网络名（3V3 / GND / KEY）—— 完全匹配；
-        3. 文本里出现全板唯一的脚名（PA0）—— 只在唯一时才认，不猜。
+        3. 电源别名（VCC / VDD / VBUS）—— 同类轨**唯一**时才落网，多个就问；
+        4. 文本里出现全板唯一的脚名（PA0）—— 只在唯一时才认，不猜。
+
+    另外：「在 C2 旁边加一颗」——C2 是位置参照，新器件与它并接，
+    所以它的两条网络就是接入点。只在**同类两脚器件**时才这么推，
+    「在 C2 旁边加个电阻」不推 —— 那等于把电阻并在电源上，不是用户想要的。
 
     返回 {"anchors": [{net, how, kind}], "unknown": [没落地的词]}
     """
@@ -299,6 +359,26 @@ def resolve_anchors(text: str, graph: dict) -> dict:
                 continue
             found.append({"net": n, "how": "网络名", "kind": "net", "_pos": m.start()})
 
+    # 2.5) 电源别名：说 VCC / VDD / VBUS，板上可能叫 3V3 / 5V。
+    # 这一类**只在同类轨唯一时落网**，并且理由里写清「板上没有 VCC，按 3V3 认」。
+    # 板上有两条候选就不猜 —— 接错轨是把电容并在 5V 上而不是 3V3 上，看不出来。
+    for m in RE_TOKEN.finditer(text or ""):
+        tok = m.group(0).upper()
+        fam = RAIL_ALIAS.get(tok)
+        if not fam or _taken(m.start(), m.end()):
+            continue
+        if any(_net_rail(a["net"]) == fam for a in found):
+            continue
+        cands = [n for n in nets if _net_rail(n) == fam]
+        if len(cands) == 1:
+            found.append({"net": cands[0], "how": f"{tok}→{cands[0]}（板上没有 {tok} 这条网）",
+                          "kind": "alias", "_pos": m.start()})
+            used_span.append((m.start(), m.end()))
+        elif len(cands) > 1:
+            unknown.append(f"{tok}（板上有 {' / '.join(cands)}，你要接哪一条？）")
+        else:
+            unknown.append(f"{tok}（板上没有这类电源网）")
+
     # 3) 全板唯一的脚名
     for m in RE_TOKEN.finditer(text or ""):
         tok = m.group(0).upper()
@@ -312,6 +392,40 @@ def resolve_anchors(text: str, graph: dict) -> dict:
                 found.append({"net": net, "how": f"脚名 {tok}", "kind": "pinname",
                               "_pos": m.start()})
                 used_span.append((m.start(), m.end()))
+
+    # 4) 「在 C2 旁边加一颗」：参照器件是**位置**，不是待改对象。
+    # 只有两脚器件、且它正好落在两条网络上时才推 —— 并接就是这两条网络。
+    # 多脚器件（U1 旁边）不推：48 个脚里挑两个等于替用户编答案。
+    if not found:
+        for m in RE_NEAR_REF.finditer(text or ""):
+            ref = m.group(1)
+            comp = (graph.get("components") or {}).get(ref)
+            if not comp or int(comp.get("pinCount") or len(comp.get("pins") or []) or 0) != 2:
+                continue
+            # 只有「加的东西」和参照件同类时才并接 —— 在电容旁边加电阻是另一个电路
+            if kind and kind_from_designator(ref) != kind:
+                continue
+            ref_nets: list[str] = []
+            for p in (graph.get("pins") or {}).values():
+                if p.get("designator") == ref and p.get("net") and p["net"] not in ref_nets:
+                    ref_nets.append(p["net"])
+            if len(ref_nets) != 2:
+                continue
+            for k, n in enumerate(ref_nets):
+                found.append({"net": n, "how": f"{ref} 所在网络（并接）", "kind": "near",
+                              "_pos": m.start() + k * 0.01})
+            break
+
+    # 5) 「给 5V 加个去耦」：电容跨在电源和地之间，只报了电源这一端。
+    # 另一端按去耦惯例补地 —— **只在板上地网唯一时补**，有 AGND/DGND 两条就问，
+    # 数字地和模拟地接错，去耦等于白放。
+    if kind == "capacitor" and len(found) == 1 and _net_rail(found[0]["net"]) in ("3v3", "5v"):
+        gnds = [n for n in nets if _net_rail(n) == "gnd"]
+        if len(gnds) == 1:
+            found.append({"net": gnds[0], "how": "去耦另一端（地）", "kind": "gnd",
+                          "_pos": found[0].get("_pos", 0) + 0.02})
+        elif len(gnds) > 1:
+            unknown.append(f"要接 {' / '.join(gnds)} 哪条地？数字地和模拟地不能随便挑")
 
     # 按在句子里的先后排序：'从 A 到 B' 的第 1 脚就是 A，别让字典顺序决定极性
     found.sort(key=lambda a: a.get("_pos", 0))
@@ -671,6 +785,16 @@ def add_plan(graph: dict, spec: dict, tracks_by_net: dict | None = None) -> dict
                         f"{len(anchors)} 段线；我们只给「接哪条网络」，不代布线"})
 
     notes = _rail_note(kind, anchors, value, nets, graph)
+    al = [a for a in anchors if a.get("kind") == "alias"]
+    if al:
+        notes.append("电源名按板上真实网名落的：" + "、".join(a["how"] for a in al)
+                     + " —— 要接的不是这条，直接写网名")
+    if any(a.get("kind") == "near" for a in anchors):
+        notes.append("接入点是从参照器件所在的两条网络推的（并接），"
+                     "你要是想接别的轨，明说接哪一条")
+    if any(a.get("kind") == "gnd" for a in anchors):
+        notes.append("只报了一个电源接入点，另一端按去耦惯例接的是地 —— "
+                     "不是这么接的就明说另一端接哪条网")
     if fp_guessed:
         notes.append(f"板上没有 {prefix} 开头的器件可参照，封装 {fp} 是按类型给的建议，需你确认")
     if len(anchors) > need and need:

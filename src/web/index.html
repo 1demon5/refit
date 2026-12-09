@@ -121,7 +121,8 @@
   .corewarn b{display:block;font-size:13px;margin-bottom:3px}
   table{width:100%;border-collapse:collapse;font-size:13px}
   th{text-align:left;font-weight:600;color:var(--dim);font-size:11px;letter-spacing:.5px;
-    text-transform:uppercase;padding:6px 8px;border-bottom:1px solid var(--line)}
+    text-transform:uppercase;padding:6px 8px;border-bottom:1px solid var(--line);
+    white-space:nowrap}
   td{padding:7px 8px;border-bottom:1px solid #f0f2f5;vertical-align:top}
   tr:last-child td{border-bottom:0}
   td.n{font-family:var(--mono);color:var(--dim);width:26px}
@@ -134,7 +135,7 @@
   .st.PASS{color:var(--go)} .st.FAIL{color:var(--refuse)} .st.SKIP{color:var(--dim)}
   .mode{font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:4px;
     padding:0 4px;margin-left:4px}
-  .detail{color:var(--mid);font-size:12.5px;font-family:var(--mono);word-break:break-all}
+  .detail{color:var(--mid);font-size:12.5px;font-family:var(--mono);overflow-wrap:anywhere}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   @media(max-width:760px){.grid2{grid-template-columns:1fr}}
   .kv{font-family:var(--mono);font-size:12.5px;color:var(--mid)}
@@ -177,6 +178,8 @@
   .cover .dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;margin-top:5px}
   .cover .cn{color:var(--ink);font-weight:600;display:block;margin-bottom:1px}
   .cover .dd{color:var(--mid);display:block}
+  .cover .ct{display:block;margin-top:2px;font-family:var(--mono);font-size:10.5px;
+    color:#93a0b4;word-break:break-all}
   .cover h3{font-size:11px;letter-spacing:.6px;text-transform:uppercase;
     color:var(--dim);margin:12px 0 2px;font-weight:600}
 </style>
@@ -1126,18 +1129,18 @@ $("#expert").onclick = ()=>{
    把「算得出来 / 只能粗判 / 不做」摊开，比再多给一个功能更能建立信任。 */
 const COVER = {
   green: [
-    ["封装闸", "封装名不同直接拒绝，不给计划"],
-    ["引脚重映射", "按信号名逐脚对应，电源脚按脚名重分配"],
-    ["越界检查", "除被换器件外，网络成员一格都不许动"],
-    ["约束账本", "电源 / 地 / 关键网络逐条对照"],
-    ["电气体检", "上拉 / 下拉 / 单成员网，改前改后差分"],
-    ["铜连通", "按走线几何算网络是否真连上（网表对 ≠ 铜连上）"],
-    ["引脚末端重合", "两个脚端点重合 = 静默短路，网表查不出"],
-    ["板框 / 开孔 / 接口贴边", "USB 口到板边距离、要不要开孔"],
-    ["Type-C CC 下拉", "5.1k±10% 是规格值，改超窗口或删除一律拦下"],
-    ["复位 / BOOT / SWD / OSC", "功能本体丢失 → HOLD，明说丢了哪个功能"],
-    ["去耦就近", "按焊盘坐标算这条轨上还剩几颗高频去耦"],
-    ["批量漏斗", "每层筛几颗、剩几颗全报，筛空说「上一步还剩谁」"],
+    ["封装闸", "封装名不同直接拒绝，不给计划", "TestPipeline.test_footprint_gate_refuses"],
+    ["引脚重映射", "按信号名逐脚对应，电源脚按脚名重分配", "TestSandbox.test_power_pins_reallocated"],
+    ["越界检查", "除被换器件外，网络成员一格都不许动", "TestSandbox.test_no_out_of_scope_change"],
+    ["约束账本", "电源 / 地 / 关键网络逐条对照", "TestLedger.test_crystal_losing_its_cap_is_caught"],
+    ["电气体检", "上拉 / 下拉 / 单成员网，改前改后差分", "TestHealthBench.test_injected_defects_are_all_found"],
+    ["铜连通", "按走线几何算网络是否真连上（网表对 ≠ 铜连上）", "TestFourLayer.test_all_nets_connected"],
+    ["引脚末端重合", "两个脚端点重合 = 静默短路，网表查不出", "TestPinShortJudge.test_unknown_net_is_not_called_safe"],
+    ["板框 / 开孔 / 接口贴边", "USB 口到板边距离、要不要开孔", "TestBoardReport.test_outline_and_interfaces_are_read"],
+    ["Type-C CC 下拉", "5.1k±10% 是规格值，改超窗口或删除一律拦下", "TestFunctionalGuards.test_cc_pulldown_batch_blocked"],
+    ["复位 / BOOT / SWD / OSC", "功能本体丢失 → HOLD，明说丢了哪个功能", "TestFunctionalGuards.test_reset_button_function_loss"],
+    ["去耦就近", "按焊盘坐标算这条轨上还剩几颗高频去耦", "TestDecouplingCounts.test_bulk_cap_does_not_count_as_hf"],
+    ["批量漏斗", "每层筛几颗、剩几颗全报，筛空说「上一步还剩谁」", "TestBatchExpression.test_count_mismatch_asks_instead_of_picking"],
   ],
   yellow: [
     ["晶振 / 复位功能脚", "脚名不同但用途对上，外围取值（负载电容 / RC）算不出来 → 判 HOLD"],
@@ -1171,9 +1174,10 @@ function toggleCover(force){
   }
   const sec = (title, color, items)=>`
     <h3 style="color:${color}">${title}</h3>
-    ${items.map(([n,d])=>`<div class="row">
+    ${items.map(([n,d,t])=>`<div class="row">
       <span class="dot" style="background:${color}"></span>
-      <span><span class="cn">${esc(n)}</span><span class="dd">${esc(d)}</span></span></div>`).join("")}`;
+      <span><span class="cn">${esc(n)}</span><span class="dd">${esc(d)}</span>
+        ${t?`<span class="ct" title="docs/COVERAGE.md 里钉住这条的测试">钉住：${esc(t)}</span>`:""}</span></div>`).join("")}`;
   box.innerHTML = `
     <div style="font-size:12px;color:var(--mid);line-height:1.7;padding:4px 0 2px">
       <b>GO 只覆盖它算得出来的那部分。</b>看结论时对着这张表：

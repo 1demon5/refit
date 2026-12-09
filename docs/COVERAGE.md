@@ -3,24 +3,28 @@
 > 一句话：**工具说「GO」只覆盖它算得出来的那部分。**这张表是它的能力边界，
 > 不是免责声明 —— 每一档都写清「凭什么」，你可以逐档去验。
 
+**这张表是自检的**：绿档每一条都钉着一条测试（`tests/...`），
+`tests/test_coverage.py` 会逐条去核对这些测试还在不在。
+判据被改软、测试被删、条目被挪走，单测立刻红 —— 表不会比代码更乐观。
+
 ---
 
 ## 绿 · 能信（自动判定，有明确依据，可复算）
 
-| 判据 | 怎么算的 | 证据 |
-|---|---|---|
-| **封装闸** | 源/目标封装名不同 → 直接拒绝，不给计划 | `src/decide/replace.py` |
-| **引脚重映射** | 按信号名逐脚对应（同名 → 保持；异名 → 移位），电源脚按脚名重分配 | `src/decide/remap.py` |
-| **越界检查** | 沙盘合成后，除被换器件外的网络成员一格都不许动 | `src/agent/sandbox.py` `diff_outside` |
-| **约束账本** | 电源 / 地 / 关键网络的成员关系，改前改后逐条对照 | `src/decide/ledger.py` |
-| **电气体检** | 上拉 / 下拉 / 单成员网 / 去耦等规则，改前改后差分，新增隐患单列 | `src/health/` |
-| **铜连通** | 按 `.epcb2` 走线几何算每个网络是否真的连上（网表对 ≠ 铜连上） | `src/verify/connectivity.py` |
-| **引脚末端重合** | 两个引脚端点重合 → 静默短路，网表查不出来 | `src/verify/pinshort.py` |
-| **板框 / 开孔 / 接口贴边** | 板框尺寸、USB 口到板边距离、是否需要开孔 | `src/verify/board.py` |
-| **Type-C CC 下拉规格** | CC1/CC2 + 值 5.1k±10% + 接 Type-C → 规格件，改超窗口/删除一律拦下 | `src/decide/functional.py` |
-| **复位 / BOOT / SWD / OSC 功能网** | 功能本体（SW/Y/J）丢失 → HOLD，明说丢了哪个功能 | 同上 |
-| **去耦就近** | 删电容后，按 PCB 焊盘坐标算这条轨上还剩几颗高频去耦（≤1µF） | 同上 |
-| **批量条件漏斗** | 每层筛了几颗、剩几颗，全部报出来；筛空说「上一步还剩谁」 | `src/decide/selector.py` |
+| 判据 | 怎么算的 | 它真拦下过什么 | 钉住它的测试 |
+|---|---|---|---|
+| **封装闸** | 源/目标封装名不同 → 直接拒绝，不给计划（`src/decide/replace.py`） | 「把 J1 换成 CH32V203C8T6」：连接器换 MCU，封装不同，REFUSE，不给半成品清单 | `tests.test_agent.TestPipeline.test_footprint_gate_refuses` |
+| **引脚重映射** | 按信号名逐脚对应（同名保持 / 异名移位），电源脚按脚名重分配（`src/decide/remap.py`） | CH32V203 → GD32E230：5 个 VDD 脚重分配成 4 个、4 个 VSS 成 3 个，多出的 35/36 脚进 dropped 而不是悄悄丢掉 | `tests.test_agent.TestSandbox.test_power_pins_reallocated`<br>`tests.test_agent.TestSandbox.test_dropped_pins_recorded` |
+| **越界检查** | 沙盘合成后，除被换器件外网络成员一格都不许动（`sandbox.diff_outside`） | 任何一条网络多出/少了别人家的脚 → 直接 REFUSE，不出计划 | `tests.test_agent.TestSandbox.test_no_out_of_scope_change` |
+| **约束账本** | 差分对 / 调试口 / 晶振 / 电源域 / 锁定网，改前改后逐条对照（`src/constraints/ledger.py`） | 改完 N_RST 少了上拉、XTAL_IN 少了负载电容、调试网整条消失 —— 三种都报违反，不是「网表 diff 没变」就算过 | `tests.test_ledger.TestLedger.test_losing_a_reset_pullup_is_caught`<br>`tests.test_ledger.TestLedger.test_crystal_losing_its_cap_is_caught`<br>`tests.test_ledger.TestLedger.test_net_disappearing_is_caught` |
+| **电气体检** | 上拉 / 下拉 / 单成员网 / 去耦等规则，改前改后差分，新增隐患单列（`src/health/`） | 注入 12 项缺陷全检出、正常板 0 误报；漏检或误报变多 → 单测红 | `tests.test_agent.TestHealthBench.test_injected_defects_are_all_found` |
+| **铜连通** | 按 `.epcb2` 走线几何算每个网络是否真的连上（网表对 ≠ 铜连上） | J1 上移 135 mil、走线没跟上：网表还是对的，铜已经断了 | `tests.test_agent.TestFourLayer.test_all_nets_connected` |
+| **引脚末端重合** | 两个引脚端点落在同一点 → 静默短路（`src/verify/pinshort.py`） | BREATH555caseA 的 `J1.A5/U3.1`、`J1.A9/U3.2` 把 `N_CC1↔GND`、`VBUS↔N_PROG` 合并；网络没解析出来时按「无法判定」报风险，不当无害 | `tests.test_agent.TestPinShortJudge.test_two_nets_is_a_short`<br>`tests.test_agent.TestPinShortJudge.test_unknown_net_is_not_called_safe` |
+| **板框 / 开孔 / 接口贴边** | 板框尺寸、USB 口到板边距离、是否需要开孔（`src/verify/board.py`） | REFITCaseE：板框读得出、接口位置认得出，接口埋在板内如实报 FAIL | `tests.test_agent.TestBoardReport.test_outline_and_interfaces_are_read` |
+| **Type-C CC 下拉规格** | CC1/CC2 + 值 5.1k±10% + 接 Type-C → 规格件，改超窗口/删除一律拦下（`src/decide/functional.py`） | 「把 4.7k 以上的电阻都换成 10k」里的 R1/R2（5.1k CC 下拉）从可改清单剔除；删 R1 时明说「不要标 NC、不要改接别的网络」 | `tests.test_batch.TestFunctionalGuards.test_cc_pulldown_batch_blocked`<br>`tests.test_batch.TestFunctionalGuards.test_cc_delete_says_do_not_reroute` |
+| **复位 / BOOT / SWD / OSC 功能网** | 功能本体（SW/Y/J）丢失 → HOLD，明说丢了哪个功能（同上） | 「删除 SW1、SW2、SW3」不再只报 KEY 悬空，而是报「复位键 / BOOT 选择键丢了」 | `tests.test_batch.TestFunctionalGuards.test_reset_button_function_loss`<br>`tests.test_batch.TestFunctionalGuards.test_boot_button_function_loss` |
+| **去耦就近** | 删电容后，按 PCB 焊盘坐标算这条轨上还剩几颗高频去耦（≤1µF）（同上） | 删 C2（100nF）：轨上还有 22µF，判据不放过 —— 「还剩 2 颗高频去耦，但大电容管不了高频」 | `tests.test_batch.TestDecouplingCounts.test_bulk_cap_does_not_count_as_hf`<br>`tests.test_batch.TestDecouplingCounts.test_last_hf_cap_says_none_left` |
+| **批量条件漏斗** | 每层筛了几颗、剩几颗全部报出来；筛空说「上一步还剩谁」（`src/decide/selector.py`） | 「4.7k 以上的三颗」实际圈出 5 颗 → 反问而不是自己挑三颗 | `tests.test_batch.TestBatchExpression.test_count_mismatch_asks_instead_of_picking` |
 
 **这一档的共同点**：输入全在工程文件里（网络、引脚、坐标、封装名），结论可以拿同样的数据复算一遍。
 
@@ -28,16 +32,16 @@
 
 ## 黄 · 粗判（会给结论，但明确标注「要你看一眼」）
 
-| 判据 | 为什么只能粗判 | 工具怎么处理 |
-|---|---|---|
-| **晶振 / 复位脚按功能角色匹配** | 两边脚名不同（OSC_IN vs PF0-OSCIN），用途对上了，但外围取值（负载电容、RC）要不要跟着改，算不出来 | 判 HOLD，列出哪几个脚是功能匹配 |
-| **库外型号（`--assume-same-pinout`）** | 你断言脚位一一对应，工具不核验 | 判 HOLD，说清「未核验」 |
-| **引脚表来源不明** | 本机扫描 / 用户 CSV 来的引脚表，可能和实物有出入 | 判 HOLD，提示对数据手册 |
-| **内核差异** | 按型号系列前缀推断（GD32 → Cortex-M23），不是读数据手册 | 只作提醒条，不改硬件判定；整机判定因此降 HOLD |
-| **粗筛范围** | 只说「所有电容」「所有贴片」时，圈出来的范围没法核对 | 判 HOLD，说清混进了什么（比如晶振负载电容） |
-| **异形封装** | `USB-C-SMD_TYPE-C-16PIN` 这类只按「贴片 / 插件」粗判 | 不细判，按大类走 |
-| **去耦「就近」** | 用的是焊盘坐标 8 mm 内，没有铜皮 / 电源平面信息 | 只数颗数，不判平面阻抗 |
-| **上拉电流** | 信号网上有按键到地时，按「按下才有电流」估，没算占空比 | 措辞写「按下时」，不写「静态功耗」 |
+| 判据 | 为什么只能粗判 | 工具怎么处理 | 钉住它的测试 |
+|---|---|---|---|
+| **晶振 / 复位脚按功能角色匹配** | 两边脚名不同（OSC_IN vs PF0-OSCIN），用途对上了，但外围取值（负载电容、RC）要不要跟着改，算不出来 | 判 HOLD，列出哪几个脚是功能匹配 | `tests.test_agent.TestFuncMatchPlan.test_func_match_when_name_differs` |
+| **库外型号（`--assume-same-pinout`）** | 你断言脚位一一对应，工具不核验 | 判 HOLD，说清「未核验」 | `tests.test_agent.TestPipeline.test_unverified_target_downgrades_to_hold` |
+| **引脚表来源不明** | 本机扫描 / 用户 CSV 来的引脚表，可能和实物有出入 | 判 HOLD，提示对数据手册 | `tests.test_agent.TestParts.test_assume_same_is_marked_unverified` |
+| **内核差异** | 按型号系列前缀推断（GD32 → Cortex-M23），不是读数据手册 | 只作提醒条，不改硬件判定；整机判定因此降 HOLD | `tests.test_agent.TestDualVerdict.test_core_change_makes_system_hold` |
+| **粗筛范围** | 只说「所有电容」「所有贴片」时，圈出来的范围没法核对 | 判 HOLD，说清混进了什么（比如晶振负载电容） | `tests.test_batch.TestSelector.test_kind_only_is_coarse` |
+| **异形封装** | `USB-C-SMD_TYPE-C-16PIN` 这类只按「贴片 / 插件」粗判 | 不细判，按大类走 | — |
+| **去耦「就近」** | 用的是焊盘坐标 8 mm 内，没有铜皮 / 电源平面信息 | 只数颗数，不判平面阻抗 | — |
+| **上拉电流** | 信号网上有按键到地时，按「按下才有电流」估，没算占空比 | 措辞写「按下时」，不写「静态功耗」 | `tests.test_edit.TestPullupCurrentWording.test_button_to_ground_makes_it_a_pressed_only_load` |
 
 **这一档的共同点**：结论方向大概率对，但有一个变量在工程文件外面（数据手册、你的电路意图、铜皮）。
 
@@ -64,3 +68,22 @@
 2. **看到 HOLD**：先看理由落在黄档哪一条，那一条就是它不敢替你定的地方。
 3. **看到 REFUSE**：绿档里的硬判据没过（封装 / 硬冲突 / 越界），改法本身不成立。
 4. **想让它做红档里的事**：它不会做，也不会装作做了。
+5. **怀疑某条判据变松了**：表里点那条测试，单独跑它 —— 绿档的每一条都能被一条测试当场证伪。
+
+---
+
+## 这张表自己怎么被验证
+
+```
+python -m unittest tests.test_coverage -v
+```
+
+`tests/test_coverage.py` 做三件事：
+
+1. 绿档每一行必须至少有一个 `tests.xxx.TestYyy.test_zzz` —— 光写「有依据」不算数；
+2. 表里出现的每一个测试 ID 都要能 import 到、能取到方法 —— 改名/删除立刻红；
+3. 同一条测试不能被两行重复认领 —— 一条测试只许钉一个判据，否则删了它没人发现。
+
+要说清的地方：**这就是「表不能比代码乐观」的全部机制。**
+它证明不了判据是对的，只能证明「判据还没被悄悄改软、测试还在」。
+判据本身对不对，靠的是上表第二、三列和 `docs/known-limits.md` 里的边界说明。

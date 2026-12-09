@@ -469,6 +469,20 @@ class TestAddIntent(unittest.TestCase):
         it = intent.parse("加一个东西到 GND")
         self.assertFalse(it["ok"])
 
+    def test_value_unit_is_enough_to_tell_the_kind(self):
+        # 「加个 100nF」没说器件类型，nF 只可能是容值 —— 判成电容，并在理由里说这是按值判的
+        r = pipeline.run("在 VCC 和 GND 之间加个 100nF", str(GRAPH_C))
+        self.assertIn(r.verdict, {"GO", "HOLD"}, r.verdict_why)
+        e = r.ctx["edit"]
+        self.assertEqual(e["kind"], "capacitor")
+        self.assertTrue(any("按值判的" in w for w in r.verdict_why), r.verdict_why)
+
+    def test_rail_alias_is_written_down_not_silently_swapped(self):
+        # 板上没有叫 VCC 的网络，只有 V33：落网可以，但必须写明「VCC→V33」
+        r = pipeline.run("在 VCC 和 GND 之间加个 100nF", str(GRAPH_C))
+        self.assertEqual([p["net"] for p in r.ctx["edit"]["pins"]], ["V33", "GND"])
+        self.assertTrue(any("VCC→V33" in w for w in r.verdict_why), r.verdict_why)
+
 
 class TestRevalueIntent(unittest.TestCase):
     def test_value_change_is_not_swap(self):
@@ -596,3 +610,58 @@ class TestBoardview(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestPinShortJudge(unittest.TestCase):
+    """引脚末端重合的三态判定。绿档判据里最容易在重构时被改软的一条：
+    把「无法判定」悄悄改成「无害」，等于放过一次静默短路。
+    """
+
+    def test_two_nets_is_a_short(self):
+        from src.verify.pinshort import judge_group
+        bad, note = judge_group([
+            {"designator": "J1", "number": "A5", "net": "N_CC1"},
+            {"designator": "U3", "number": "1", "net": "GND"}])
+        self.assertTrue(bad)
+        self.assertIn("短路", note)
+
+    def test_same_net_is_only_crowded(self):
+        from src.verify.pinshort import judge_group
+        bad, note = judge_group([
+            {"designator": "J1", "number": "A12", "net": "GND"},
+            {"designator": "U3", "number": "3", "net": "GND"}])
+        self.assertFalse(bad)
+        self.assertIn("同一网络", note)
+
+    def test_unknown_net_is_not_called_safe(self):
+        from src.verify.pinshort import judge_group
+        bad, note = judge_group([
+            {"designator": "J1", "number": "A5", "net": ""},
+            {"designator": "U3", "number": "1", "net": "GND"}])
+        self.assertTrue(bad, "网络没解析出来时必须按风险报，不能当无害")
+        self.assertIn("无法判定", note)
+
+    def test_clean_fixture_has_no_coincidence(self):
+        from src.verify.pinshort import find_coincident
+        r = find_coincident(CASE_E)
+        self.assertEqual(r["harmfulGroups"], 0, r["note"])
+
+
+class TestBoardReport(unittest.TestCase):
+    def test_outline_and_interfaces_are_read(self):
+        from src.verify.board import board_report
+        r = board_report(CASE_E / "REFITCaseE.eprj3")
+        o = r["outline"]
+        self.assertGreater(o["w_mm"], 0)
+        self.assertGreater(o["h_mm"], 0)
+        self.assertIn("has", r["holes"])
+        self.assertTrue(r["interfaces"], "USB 口贴边必须被认出来，否则板框检查等于没跑")
+
+
+class TestHealthBench(unittest.TestCase):
+    def test_injected_defects_are_all_found(self):
+        from src.health.bench import evaluate
+        r = evaluate()
+        self.assertEqual(r["hit"], r["total"], f"漏检 {r['total'] - r['hit']} 项")
+        self.assertGreaterEqual(r["rate"], r["targets"]["rate_min"])
+        self.assertLessEqual(r["false_errors"], r["targets"]["false_positive_max"])

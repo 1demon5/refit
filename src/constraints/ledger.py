@@ -75,7 +75,9 @@ def build(graph: dict, lock: list[str] | None = None) -> dict:
     for n in nets:
         if DEBUG_RE.search(n) or XTAL_RE.search(n):
             continue
-        m = re.match(r"^(.*?)(_?)([DP]|DM|D\+|D-|_P|_N)$", n, re.I)
+        # DN 也要认：USB_DN / USB_DP 是最常见的差分对命名，只认 DP 会让
+        # 「差分对必须两根都在」这条约束根本建不出来（少一根都发现不了）
+        m = re.match(r"^(.*?)(_?)(DP|DN|DM|D\+|D-|_P|_N)$", n, re.I)
         if m and re.search(r"(USB|CAN|[+-]|_P$|_N$|DP|DM)", n, re.I):
             groups.setdefault(m.group(1).upper(), []).append(n)
     for prefix, pair in groups.items():
