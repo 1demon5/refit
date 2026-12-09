@@ -350,7 +350,7 @@ def decoupling_loss(graph: dict, des: str, project=None,
                     for d2 in left if d2 in pos_at]
             if cand:
                 far.append(min(cand))
-        out["reason"] = (f"{des}（{comp.get('value') or '?'}）是 {names} 的「就近」高频去耦。"
+        out["reason"] = (f"{des}（{comp.get('value') or '?'}）是 {names}的「就近」高频去耦。"
                          f"删掉后，这颗芯片 {NEAR_MM:.0f} mm 内一颗高频去耦都不剩"
                          + (f"（最近的同类电容在 {min(far) / MIL_PER_MM:.0f} mm 外）" if far else "")
                          + (f"。这条轨上还有 {len(left)} 颗高频去耦，但都不在它门口 —— "
