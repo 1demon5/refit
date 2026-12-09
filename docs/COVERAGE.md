@@ -13,7 +13,7 @@
 
 | 判据 | 怎么算的 | 它真拦下过什么 | 钉住它的测试 |
 |---|---|---|---|
-| **封装闸** | 源/目标封装名不同 → 直接拒绝，不给计划（`src/decide/replace.py`） | 「把 J1 换成 CH32V203C8T6」：连接器换 MCU，封装不同，REFUSE，不给半成品清单 | `tests.test_agent.TestPipeline.test_footprint_gate_refuses` |
+| **封装闸** | 源/目标封装名不同 → 直接拒绝，不给计划（`src/decide/pinmap.py`） | 「把 J1 换成 CH32V203C8T6」：连接器换 MCU，封装不同，REFUSE，不给半成品清单 | `tests.test_agent.TestPipeline.test_footprint_gate_refuses` |
 | **引脚重映射** | 按信号名逐脚对应（同名保持 / 异名移位），电源脚按脚名重分配（`src/decide/remap.py`） | CH32V203 → GD32E230：5 个 VDD 脚重分配成 4 个、4 个 VSS 成 3 个，多出的 35/36 脚进 dropped 而不是悄悄丢掉 | `tests.test_agent.TestSandbox.test_power_pins_reallocated`<br>`tests.test_agent.TestSandbox.test_dropped_pins_recorded` |
 | **越界检查** | 沙盘合成后，除被换器件外网络成员一格都不许动（`sandbox.diff_outside`） | 任何一条网络多出/少了别人家的脚 → 直接 REFUSE，不出计划 | `tests.test_agent.TestSandbox.test_no_out_of_scope_change` |
 | **约束账本** | 差分对 / 调试口 / 晶振 / 电源域 / 锁定网，改前改后逐条对照（`src/constraints/ledger.py`） | 改完 N_RST 少了上拉、XTAL_IN 少了负载电容、调试网整条消失 —— 三种都报违反，不是「网表 diff 没变」就算过 | `tests.test_ledger.TestLedger.test_losing_a_reset_pullup_is_caught`<br>`tests.test_ledger.TestLedger.test_crystal_losing_its_cap_is_caught`<br>`tests.test_ledger.TestLedger.test_net_disappearing_is_caught` |
@@ -23,7 +23,7 @@
 | **板框 / 开孔 / 接口贴边** | 板框尺寸、USB 口到板边距离、是否需要开孔（`src/verify/board.py`） | REFITCaseE：板框读得出、接口位置认得出，接口埋在板内如实报 FAIL | `tests.test_agent.TestBoardReport.test_outline_and_interfaces_are_read` |
 | **Type-C CC 下拉规格** | CC1/CC2 + 值 5.1k±10% + 接 Type-C → 规格件，改超窗口/删除一律拦下（`src/decide/functional.py`） | 「把 4.7k 以上的电阻都换成 10k」里的 R1/R2（5.1k CC 下拉）从可改清单剔除；删 R1 时明说「不要标 NC、不要改接别的网络」 | `tests.test_batch.TestFunctionalGuards.test_cc_pulldown_batch_blocked`<br>`tests.test_batch.TestFunctionalGuards.test_cc_delete_says_do_not_reroute` |
 | **复位 / BOOT / SWD / OSC 功能网** | 功能本体（SW/Y/J）丢失 → HOLD，明说丢了哪个功能（同上） | 「删除 SW1、SW2、SW3」不再只报 KEY 悬空，而是报「复位键 / BOOT 选择键丢了」 | `tests.test_batch.TestFunctionalGuards.test_reset_button_function_loss`<br>`tests.test_batch.TestFunctionalGuards.test_boot_button_function_loss` |
-| **去耦就近** | 删电容后，按 PCB 焊盘坐标算这条轨上**8 mm 内**还剩几颗高频去耦（≤1µF）（同上） | 删 C5（1µF）：U4.1（VIN）/U4.3（CE）8 mm 内一颗高频去耦都不剩，最近的同类电容在 11 mm 外。删 C2 则如实说「离最近的芯片电源脚 10 mm，本来就不算谁的就近去耦」 | `tests.test_batch.TestDecouplingCounts.test_bulk_cap_does_not_count_as_hf`<br>`tests.test_batch.TestDecouplingRadius.test_last_cap_at_the_pin_is_reported` |
+| **去耦就近** | 删电容后，按 PCB **焊盘最近边**算这条轨上 **8 mm 内**还剩几颗高频去耦（≤1µF）（同上） | 删 C5（1µF）：U4.1（VIN）/U4.3（CE）/U3.28（VDD）8 mm 内一颗高频去耦都不剩，最近的同类电容在 9.1 mm 外。删 C2（100nF）：离它 3.7 mm 的 U2.28（VDD）就没有就近去耦了，下一颗在 44 mm 外 | `tests.test_batch.TestDecouplingCounts.test_bulk_cap_does_not_count_as_hf`<br>`tests.test_batch.TestDecouplingRadius.test_last_cap_at_the_pin_is_reported`<br>`tests.test_batch.TestDecouplingPadBasis.test_cap_at_pin_one_of_a_big_package_is_near` |
 | **批量条件漏斗** | 每层筛了几颗、剩几颗全部报出来；筛空说「上一步还剩谁」（`src/decide/selector.py`） | 「4.7k 以上的三颗」实际圈出 5 颗 → 反问而不是自己挑三颗 | `tests.test_batch.TestBatchExpression.test_count_mismatch_asks_instead_of_picking` |
 
 **这一档的共同点**：输入全在工程文件里（网络、引脚、坐标、封装名），结论可以拿同样的数据复算一遍。
@@ -40,7 +40,7 @@
 | **内核差异** | 按型号系列前缀推断（GD32 → Cortex-M23），不是读数据手册 | 只作提醒条，不改硬件判定；整机判定因此降 HOLD | `tests.test_agent.TestDualVerdict.test_core_change_makes_system_hold` |
 | **粗筛范围** | 只说「所有电容」「所有贴片」时，圈出来的范围没法核对 | 判 HOLD，说清混进了什么（比如晶振负载电容） | `tests.test_batch.TestSelector.test_kind_only_is_coarse` |
 | **异形封装** | `USB-C-SMD_TYPE-C-16PIN` 这类只按「贴片 / 插件」粗判，具体脚型不判 | 不细判，按大类走；封装名读不出来按不匹配（宁可少圈） | `tests.test_batch.TestOddFootprint.test_usb_c_smd_counts_as_smd` |
-| **去耦「就近」** | 用的是**器件中心** 8 mm 内，不是焊盘到电源脚的真实回路；没有铜皮 / 电源平面信息 | 只数颗数，不判平面阻抗；工程不带 PCB 坐标时退回「同一条轨」并写明 `by: rail` | `tests.test_batch.TestDecouplingRadius.test_without_pcb_coordinates_it_says_rail_not_distance` |
+| **去耦「就近」** | 距离按**焊盘最近边**算，但没有铜皮 / 电源平面 / 过孔信息：8 mm 之外的低感回路、平面割裂、回流路径全都算不出来 | 只数颗数，不判平面阻抗；焊盘解析不出来时退回器件中心（`basis: center`），连坐标都没有退回「同一条轨」（`by: rail`），理由里写明是哪一种 | `tests.test_batch.TestDecouplingPadBasis.test_same_layout_by_center_is_not_called_near`<br>`tests.test_batch.TestDecouplingRadius.test_without_pcb_coordinates_it_says_rail_not_distance` |
 | **上拉电流** | 信号网上有按键到地时，按「按下才有电流」估，没算占空比 | 措辞写「按下时」，不写「静态功耗」 | `tests.test_edit.TestPullupCurrentWording.test_button_to_ground_makes_it_a_pressed_only_load` |
 
 **这一档的共同点**：结论方向大概率对，但有一个变量在工程文件外面（数据手册、你的电路意图、铜皮）。
@@ -78,12 +78,15 @@
 python -m unittest tests.test_coverage -v
 ```
 
-`tests/test_coverage.py` 做三件事：
+`tests/test_coverage.py` 做五件事：
 
 1. 绿档每一行必须至少有一个 `tests.xxx.TestYyy.test_zzz` —— 光写「有依据」不算数；
 2. 表里出现的每一个测试 ID 都要能 import 到、能取到方法 —— 改名/删除立刻红；
-3. 同一条测试不能被两行重复认领 —— 一条测试只许钉一个判据，否则删了它没人发现。
+3. 同一条测试不能被两行重复认领 —— 一条测试只许钉一个判据，否则删了它没人发现；
+4. 黄档同样要钉测试（「只能粗判」也是要被证伪的说法），红档一律不许挂测试（挂了就是在装）；
+5. 表里写的 `src/...py` 必须还在盘上，界面里那张表必须和本文同条目数、同测试 ——
+   两份手抄的表只改一份，用户看到的就是另一份。
 
 要说清的地方：**这就是「表不能比代码乐观」的全部机制。**
-它证明不了判据是对的，只能证明「判据还没被悄悄改软、测试还在」。
+它证明不了判据是对的，只能证明「判据还没被悄悄改软、测试还在、说的文件还在」。
 判据本身对不对，靠的是上表第二、三列和 `docs/known-limits.md` 里的边界说明。

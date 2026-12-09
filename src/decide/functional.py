@@ -200,8 +200,64 @@ def _placements(project) -> dict[str, tuple[float, float]] | None:
 
 
 _PLACE_CACHE: dict[str, dict[str, tuple[float, float]] | None] = {}
+_PAD_CACHE: dict[str, dict[str, list[dict]] | None] = {}
 MIL_PER_MM = 39.3701
 NEAR_MM = 8.0                        # 「就近」半径：再远就基本靠电源平面了
+
+
+def _pads(project) -> dict[str, list[dict]] | None:
+    """每个器件的焊盘（mil，带 w/h/net）。读不到就返回 None。
+
+    器件中心到电源脚的距离会骗人：LQFP-48 半宽就有 6 mm，
+    贴在第 1 脚边上的 0402，中心到芯片中心可能已经 7~8 mm 了 —— 明明就在门口，
+    按中心算却「不算谁的」。所以真实工程里按**焊盘外接矩形的最近边**算。
+    """
+    if not project:
+        return None
+    try:
+        p = Path(project)
+    except TypeError:
+        return None
+    key = str(p)
+    if key in _PAD_CACHE:
+        return _PAD_CACHE[key]
+    out = None
+    try:
+        from src.ingest import epcb
+        base = p if p.is_dir() else p.parent
+        pcb_dir = base / "pcb"
+        files = sorted(pcb_dir.glob("*.epcb2")) if pcb_dir.is_dir() else []
+        if files:
+            board = epcb.parse_board(files[0])
+            acc: dict[str, list[dict]] = {}
+            for pad in (board.get("pins") or {}).values():
+                des = pad.get("designator") or ""
+                if not des or pad.get("x") is None or pad.get("y") is None:
+                    continue
+                acc.setdefault(des, []).append({
+                    "num": str(pad.get("pinNumber") or pad.get("number") or ""),
+                    "x": float(pad["x"]), "y": float(pad["y"]),
+                    "w": float(pad.get("w") or 0), "h": float(pad.get("h") or 0),
+                    "net": pad.get("net") or "",
+                })
+            out = acc or None
+    except Exception:
+        out = None                   # 读不出来就退回器件中心，不假装算过焊盘距离
+    _PAD_CACHE[key] = out
+    return out
+
+
+def _rect_gap(a: dict, b: dict) -> float:
+    """两个焊盘（外接矩形）最近边的距离，mil。"""
+    dx = max(0.0, abs(a["x"] - b["x"]) - (a.get("w") or 0) / 2 - (b.get("w") or 0) / 2)
+    dy = max(0.0, abs(a["y"] - b["y"]) - (a.get("h") or 0) / 2 - (b.get("h") or 0) / 2)
+    return math.hypot(dx, dy)
+
+
+def _mm(mil: float) -> str:
+    """接近 0 的距离要留一位小数 —— 焊盘到焊盘 0.9 mm 写成「1 mm」会让人以为量错了。"""
+    v = mil / MIL_PER_MM
+    return f"{v:.1f}" if v < 10 else f"{v:.0f}"
 
 
 def _ic_pins_on(graph: dict, rail: str) -> list[dict]:
@@ -221,7 +277,8 @@ def _ic_pins_on(graph: dict, rail: str) -> list[dict]:
 
 def decoupling_loss(graph: dict, des: str, project=None,
                     placements: dict[str, tuple[float, float]] | None = None,
-                    exclude: set[str] | None = None) -> dict | None:
+                    exclude: set[str] | None = None,
+                    pads: dict[str, list[dict]] | None = None) -> dict | None:
     """删掉一颗去耦电容：哪颗 IC 的电源脚附近少了高频去耦。
 
     以前只查「这条轨上还有没有 ≥100nF」，22uF 大电容会把高频去耦的缺失完全掩盖 ——
@@ -231,6 +288,11 @@ def decoupling_loss(graph: dict, des: str, project=None,
 
     exclude 是这一批里**同时要删掉**的其它位号：它们不能算成「还剩」
     —— 否则两颗互相当作对方的余量，都说「还有一颗」。
+
+    距离口径：真实工程里按**焊盘外接矩形最近边**算（`basis: pad`）——
+    器件中心会骗人，LQFP-48 半宽就 6 mm，贴在 1 脚旁的 0402 按中心算可能已经「不算谁的」。
+    没有焊盘（只有中心坐标 / 没有 PCB）时退回中心距离（`basis: center`），
+    连坐标都没有就退回「同一条轨」（`by: rail`）—— 三级都写在结果里，不混着说。
     """
     pins = [p for p in (graph.get("pins") or {}).values() if p.get("designator") == des]
     rails = [p.get("net") for p in pins if p.get("net") and is_rail(p.get("net"))]
@@ -263,6 +325,8 @@ def decoupling_loss(graph: dict, des: str, project=None,
         if 0 < si2 <= 1e-6:
             left.append(d2)
 
+    # 几何口径三级：焊盘 > 器件中心 > 同一条轨。哪一级用上了都写进结果。
+    pmap = pads if pads is not None else (None if placements is not None else _pads(project))
     pos_at = (placements if placements is not None else _placements(project)) or {}
     # 同批删多颗时，「还剩 0 颗」要说是「这批删完」之后 —— 否则读者会以为
     # 另外两颗不算数（它们也在这一批里，确实都要删）
@@ -282,58 +346,85 @@ def decoupling_loss(graph: dict, des: str, project=None,
                      "可能只剩储能电容，纹波和瞬态响应会变差"),
     }
 
-    # ---- 有坐标时按真实距离说，不再只说「这条轨上还剩几颗」
-    me = pos_at.get(des)
-    if not me:
-        out["by"] = "rail"
+    use_pads = bool(pmap and pmap.get(des))
+
+    def _cap_pads(d: str) -> list[dict]:
+        """这颗电容在**电源侧**的焊盘（回流是从这一侧进电容的）。"""
+        ps = pmap.get(d) or [] if pmap else []
+        on = [p for p in ps if p.get("net") == rail]
+        return on or ps
+
+    def _pin_pad(ic: str, num: str) -> dict | None:
+        ps = (pmap.get(ic) or []) if pmap else []
+        for p in ps:
+            if p.get("num") == str(num):
+                return p
+        for p in ps:                     # 脚号写法不一（01 / 1）时退一步按轨找
+            if p.get("num", "").lstrip("0") == str(num).lstrip("0"):
+                return p
+        on = [p for p in ps if p.get("net") == rail]
+        return on[0] if on else None
+
+    def _pin_gap(ic: str, num: str) -> float | None:
+        """这颗电容到这个 IC 电源脚的距离；量不出来返回 None（不拿别的口径凑数）。"""
+        if use_pads:
+            a, b = _cap_pads(des), _pin_pad(ic, num)
+            return min(_rect_gap(x, b) for x in a) if a and b else None
+        m, q = pos_at.get(des), pos_at.get(ic)
+        return math.hypot(m[0] - q[0], m[1] - q[1]) if m and q else None
+
+    def _other_gap(ic: str, num: str, other: str) -> float | None:
+        """另一颗电容到同一个电源脚的距离。"""
+        if use_pads:
+            a, b = _cap_pads(other), _pin_pad(ic, num)
+            return min(_rect_gap(x, b) for x in a) if a and b else None
+        q, q2 = pos_at.get(ic), pos_at.get(other)
+        return math.hypot(q[0] - q2[0], q[1] - q2[1]) if q and q2 else None
+
+    pins_on_rail = _ic_pins_on(graph, rail)
+    # 焊盘对不上脚号时，别把「量不出来」当成「离得远」——退回中心口径，并写明
+    if use_pads and pos_at.get(des) and not any(
+            _pin_gap(ip["designator"], ip["number"]) is not None for ip in pins_on_rail):
+        use_pads = False
+
+    gaps = [(ip, d) for ip in pins_on_rail
+            if (d := _pin_gap(ip["designator"], ip["number"])) is not None]
+    if not gaps:
+        out["by"] = "rail"               # 一个距离都量不出来，就老实按轨说
+        out["basis"] = "rail"
         return out
+
     radius = NEAR_MM * MIL_PER_MM
-
-    def _d(d2: str) -> float | None:
-        q = pos_at.get(d2)
-        return math.hypot(me[0] - q[0], me[1] - q[1]) if q else None
-
-    ic_near = []
-    for ip in _ic_pins_on(graph, rail):
-        q = pos_at.get(ip["designator"])
-        if not q:
-            continue
-        d = math.hypot(me[0] - q[0], me[1] - q[1])
-        if d <= radius:
-            ic_near.append((ip, d))
-
     out["by"] = "distance"
+    out["basis"] = "pad" if use_pads else "center"
     out["nearMm"] = NEAR_MM
+    ic_near = [(ip, d) for ip, d in gaps if d <= radius]
+    scope = ("这颗芯片电源脚" if use_pads else "这颗芯片")
+    edge = "焊盘到焊盘" if use_pads else "器件到器件"
+
     if not ic_near:
         # 这颗本来就不在谁家门口：硬按「就近去耦」说会误导，得如实说它离得远
-        allpins = [(d, ip) for ip in _ic_pins_on(graph, rail)
-                   if (q := pos_at.get(ip["designator"]))
-                   and (d := math.hypot(me[0] - q[0], me[1] - q[1]))]
-        if allpins:
-            d, ip = min(allpins, key=lambda t: t[0])
-            # 不能说「就近去耦没了」——它本来就不在谁门口，这么说等于夸大
-            out["reason"] = (f"{des}（{comp.get('value') or '?'}）挂在 {rail} 上，"
-                             f"但离最近的芯片电源脚（{ip['designator']}.{ip['number']}"
-                             + (f"，{ip['pinName']}"
-                                if ip.get("pinName") and ip["pinName"] != ip["number"] else "")
-                             + f"）也有 {d / MIL_PER_MM:.0f} mm，"
-                               f"不算哪颗芯片的「就近」去耦。删它影响的是 {rail} 的容值总量："
-                             + (f"这条轨上还剩 {len(left)} 颗高频去耦{names_left}"
-                                if left else
-                                f"{after}这条轨上就没有高频去耦了，只剩储能电容"))
+        ip, d = min(gaps, key=lambda t: t[1])
+        # 不能说「就近去耦没了」——它本来就不在谁门口，这么说等于夸大
+        out["reason"] = (f"{des}（{comp.get('value') or '?'}）挂在 {rail} 上，"
+                         f"但离最近的芯片电源脚（{ip['designator']}.{ip['number']}"
+                         + (f"，{ip['pinName']}"
+                            if ip.get("pinName") and ip["pinName"] != ip["number"] else "")
+                         + f"）也有 {_mm(d)} mm（{edge}），"
+                           f"不算哪颗芯片的「就近」去耦。删它影响的是 {rail} 的容值总量："
+                         + (f"这条轨上还剩 {len(left)} 颗高频去耦{names_left}"
+                            if left else
+                            f"{after}这条轨上就没有高频去耦了，只剩储能电容"))
         return out
 
     # 每颗受影响的电源脚：删掉这颗之后，8mm 内还剩几颗高频去耦
     worst = []
     for ip, _d0 in ic_near:
-        q = pos_at.get(ip["designator"])
         keep = []
         for d2 in left:
-            q2 = pos_at.get(d2)
-            if q2:
-                dd = math.hypot(q[0] - q2[0], q[1] - q2[1])
-                if dd <= radius:
-                    keep.append((d2, dd))
+            dd = _other_gap(ip["designator"], ip["number"], d2)
+            if dd is not None and dd <= radius:
+                keep.append((d2, dd))
         worst.append((ip, sorted(keep, key=lambda t: t[1])))
 
     short = [ip for ip, keep in worst if not keep]
@@ -345,14 +436,13 @@ def decoupling_loss(graph: dict, des: str, project=None,
         # 这几颗脚现在 8mm 内的余量：留下来的同类电容里最近的那颗有多远
         far = []
         for ip in short:
-            q = pos_at.get(ip["designator"])
-            cand = [math.hypot(q[0] - pos_at[d2][0], q[1] - pos_at[d2][1])
-                    for d2 in left if d2 in pos_at]
+            cand = [dd for d2 in left
+                    if (dd := _other_gap(ip["designator"], ip["number"], d2)) is not None]
             if cand:
                 far.append(min(cand))
         out["reason"] = (f"{des}（{comp.get('value') or '?'}）是 {names}的「就近」高频去耦。"
-                         f"删掉后，这颗芯片 {NEAR_MM:.0f} mm 内一颗高频去耦都不剩"
-                         + (f"（最近的同类电容在 {min(far) / MIL_PER_MM:.0f} mm 外）" if far else "")
+                         f"删掉后，{scope} {NEAR_MM:.0f} mm 内一颗高频去耦都不剩"
+                         + (f"（最近的同类电容在 {_mm(min(far))} mm 外）" if far else "")
                          + (f"。这条轨上还有 {len(left)} 颗高频去耦，但都不在它门口 —— "
                             "储能电容补不了高频，纹波和瞬态响应会直接变差"
                             if left else
@@ -362,7 +452,7 @@ def decoupling_loss(graph: dict, des: str, project=None,
         ip, keep = worst[0]
         out["reason"] = (f"{des}（{comp.get('value') or '?'}）是 {ip['designator']} 附近的"
                          f"就近高频去耦。删掉后 {NEAR_MM:.0f} mm 内还剩 "
-                         f"{len(keep)} 颗（最近 {keep[0][1] / MIL_PER_MM:.1f} mm），"
+                         f"{len(keep)} 颗（最近 {_mm(keep[0][1])} mm），"
                          f"这条轨总共还剩 {len(left)} 颗 —— 够用但你得知道少的是哪一颗")
         out["leftNear"] = [d for d, _ in keep]
     return out

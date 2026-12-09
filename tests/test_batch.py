@@ -697,6 +697,63 @@ class TestDecouplingRadius(unittest.TestCase):
                       "同批要删的 C2 被当成余量了 —— 两颗互相当备份")
 
 
+class TestDecouplingPadBasis(unittest.TestCase):
+    """距离要按**焊盘最近边**算，不能按器件中心。
+
+    LQFP-48 半宽就有 6 mm：贴在第 1 脚旁的 0402，中心到芯片中心已经 8~9 mm。
+    按中心算会说「它本来就不在谁门口」，其实是这颗芯片唯一的就近去耦 ——
+    这一条差的就是「删了没事」和「删了会抖」。
+    """
+
+    MIL = 39.3701
+
+    def _g(self):
+        comps = {"U1": ("MCU", 2, "LQFP-48", ""),
+                 "C1": ("C", 2, "C0402", "100nF"),
+                 "C2": ("C", 2, "C0402", "100nF")}
+        nets = {"3V3": [("U1", "1"), ("C1", "1"), ("C2", "1")],
+                "GND": [("U1", "2"), ("C1", "2"), ("C2", "2")]}
+        return mk(comps, nets)
+
+    def _pads(self):
+        # U1 的 1 脚焊盘在原点、封装 500 mil 宽（≈12.7 mm）；
+        # C1 的电源焊盘贴在它右边 2.3 mm 处 —— 中心距离却是 8.9 mm
+        return {
+            "U1": [{"num": "1", "x": 0.0, "y": 0.0, "w": 500.0, "h": 500.0, "net": "3V3"},
+                   {"num": "2", "x": 0.0, "y": 600.0, "w": 500.0, "h": 500.0, "net": "GND"}],
+            "C1": [{"num": "1", "x": 350.0, "y": 0.0, "w": 20.0, "h": 20.0, "net": "3V3"},
+                   {"num": "2", "x": 350.0, "y": 50.0, "w": 20.0, "h": 20.0, "net": "GND"}],
+            "C2": [{"num": "1", "x": 600.0, "y": 0.0, "w": 20.0, "h": 20.0, "net": "3V3"},
+                   {"num": "2", "x": 600.0, "y": 50.0, "w": 20.0, "h": 20.0, "net": "GND"}],
+        }
+
+    def test_cap_at_pin_one_of_a_big_package_is_near(self):
+        from src.decide import functional as fn
+        r = fn.decoupling_loss(self._g(), "C1", pads=self._pads())
+        self.assertEqual(r["basis"], "pad", "有焊盘时不该退回器件中心")
+        self.assertIn("U1", r.get("lostFor") or [],
+                      "贴在 1 脚旁 2.3 mm 的电容被当成「不在门口」—— 又按中心算了")
+        self.assertIn("8.6 mm", r["reason"], "最近的同类电容 8.6 mm，要如实报出来")
+
+    def test_same_layout_by_center_is_not_called_near(self):
+        from src.decide import functional as fn
+        # 同一套坐标、只给器件中心：中心 8.9 mm > 8 mm，只能说「不算谁的」
+        pos = {"U1": (0.0, 0.0), "C1": (350.0, 0.0), "C2": (600.0, 0.0)}
+        r = fn.decoupling_loss(self._g(), "C1", placements=pos)
+        self.assertEqual(r["basis"], "center", "没有焊盘要写清是按中心算的")
+        self.assertIn("不算哪颗芯片的「就近」去耦", r["reason"])
+        self.assertIn("器件到器件", r["reason"], "按中心算就得说清是器件中心到中心")
+
+    def test_pads_missing_for_the_part_falls_back_to_center(self):
+        from src.decide import functional as fn
+        pads = self._pads()
+        pads.pop("C1")                      # 这颗焊盘没解析出来
+        pos = {"U1": (0.0, 0.0), "C1": (1 * self.MIL, 0.0), "C2": (2 * self.MIL, 0.0)}
+        r = fn.decoupling_loss(self._g(), "C1", pads=pads, placements=pos)
+        self.assertEqual(r["basis"], "center", "焊盘缺一颗时不能拿别的口径冒充")
+        self.assertEqual(r["by"], "distance")
+
+
 class TestOddFootprint(unittest.TestCase):
     """异形封装只能按「贴片 / 插件」粗判 —— 但粗判本身不能判错。
 

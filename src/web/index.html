@@ -1151,7 +1151,7 @@ const COVER = {
     ["板框 / 开孔 / 接口贴边", "USB 口到板边距离、要不要开孔", "TestBoardReport.test_outline_and_interfaces_are_read"],
     ["Type-C CC 下拉", "5.1k±10% 是规格值，改超窗口或删除一律拦下", "TestFunctionalGuards.test_cc_pulldown_batch_blocked"],
     ["复位 / BOOT / SWD / OSC", "功能本体丢失 → HOLD，明说丢了哪个功能", "TestFunctionalGuards.test_reset_button_function_loss"],
-    ["去耦就近", "按 PCB 坐标算 8mm 内还剩几颗高频去耦（大电容不算）", "TestDecouplingCounts.test_bulk_cap_does_not_count_as_hf"],
+    ["去耦就近", "按 PCB 焊盘最近边算 8mm 内还剩几颗高频去耦（大电容不算）", "TestDecouplingCounts.test_bulk_cap_does_not_count_as_hf"],
     ["批量漏斗", "每层筛几颗、剩几颗全报，筛空说「上一步还剩谁」", "TestBatchExpression.test_count_mismatch_asks_instead_of_picking"],
   ],
   yellow: [
@@ -1161,7 +1161,7 @@ const COVER = {
     ["内核差异", "按型号前缀推断，不是读手册 → 只提醒，整机判定降 HOLD"],
     ["粗筛范围", "只说「所有电容」时范围没法核对 → 判 HOLD，说清混进了什么"],
     ["异形封装", "USB-C 这类只按「贴片 / 插件」粗判"],
-    ["去耦「就近」", "8 mm 内数颗数，没有铜皮 / 平面信息"],
+    ["去耦「就近」", "按焊盘最近边数颗数，没有铜皮 / 平面 / 过孔信息"],
     ["上拉电流", "有按键到地时按「按下才有电流」估，写「按下时」不写「静态功耗」"],
   ],
   red: [
