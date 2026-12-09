@@ -127,6 +127,11 @@
   tr:last-child td{border-bottom:0}
   td.n{font-family:var(--mono);color:var(--dim);width:26px}
   .tight{overflow-x:auto}
+  .guard{table-layout:fixed;width:100%}
+  .guard td{white-space:normal}          /* 说明列是长句，必须换行 */
+  .guard th:nth-child(1),.guard td:nth-child(1){width:19%}
+  .guard th:nth-child(2),.guard td:nth-child(2){width:9%}
+  .guard th:nth-child(3),.guard td:nth-child(3){width:17%}
   .tight td,.tight th{white-space:nowrap}
   .scroll{overflow-x:auto}
   .scroll td:nth-child(-n+2),.scroll th:nth-child(-n+2){white-space:nowrap}
@@ -515,7 +520,7 @@ async function loadEditViz(d, op){
   const root = $("#viz");
   const e = d.edit || {};
   const proj = d.project || "";
-  const tbl = (head, rows) => `<table style="margin-top:10px"><thead><tr>`
+  const tbl = (head, rows, cls="") => `<table style="margin-top:10px"${cls?` class="${cls}"`:""}><thead><tr>`
     + head.map(h=>`<th>${esc(h)}</th>`).join("") + `</tr></thead><tbody>${rows}</tbody></table>`;
   const kv = (k,v) => `<div class="kv">${esc(k)}　${esc(v||"—")}</div>`;
   let html = "", des = "", label = "", hint = "";
@@ -545,15 +550,19 @@ async function loadEditViz(d, op){
     // 这一层不是「网络判据」，是「电路判据」——必须单独摆出来。
     const gs = e.guards||[];
     if(gs.length){
+      // 内部种类名（decoupling_removed）对用户没有意义，换成他看得懂的说法
+      const GNAME = {decoupling_removed:"去耦缺失", cc_value:"CC 下拉超规格",
+                     cc_delete:"CC 下拉被删", function_loss:"功能丢失",
+                     function_net_part:"功能外围变动", load_cap:"晶振负载电容"};
       const grows = gs.map(g=>`<tr>
-        <td class="detail">${esc(g.tag||g.kind||"")}</td>
+        <td class="detail">${esc(GNAME[g.kind]||g.tag||g.kind||"")}</td>
         <td class="detail">${esc(g.net||"")}</td>
         <td class="detail" style="${g.level==="HOLD"?"color:var(--refuse);font-weight:600":"color:var(--hold)"}">${
           g.level==="HOLD"?"必须停下来想":"提示"}</td>
         <td class="detail">${esc(g.reason||"")}</td></tr>`).join("");
       html += `<div class="card" style="margin-top:14px;border-left:4px solid var(--hold)">
         <h2 style="color:var(--hold)">功能 / 规格约束 <span class="sub">网络层面看不出，但电路会受影响</span></h2>
-        <div class="tight">${tbl(["功能","网络","级别","说明"], grows)}</div>
+        ${tbl(["功能","网络","级别","说明"], grows, "guard")}
       </div>`;
     }
     des = e.designator || ""; label = `${des} 要删`;
@@ -691,7 +700,10 @@ async function loadEditViz(d, op){
       if(gs.length){
         const grows = gs.map(g=>`<tr>
           <td class="detail">${esc(g.designator||"")}</td>
-          <td class="detail">${esc(g.tag||g.kind||"")}</td>
+          <td class="detail">${esc(({decoupling_removed:"去耦缺失", cc_value:"CC 下拉超规格",
+                     cc_delete:"CC 下拉被删", function_loss:"功能丢失",
+                     function_net_part:"功能外围变动", load_cap:"晶振负载电容"})[g.kind]
+                     ||g.tag||g.kind||"")}</td>
           <td class="detail">${esc(g.net||"")}</td>
           <td class="detail" style="${g.level==="HOLD"?"color:var(--refuse);font-weight:600":"color:var(--hold)"}">${
             g.level==="HOLD"?"必须停下来想":"提示"}</td>
@@ -1140,7 +1152,7 @@ const COVER = {
     ["板框 / 开孔 / 接口贴边", "USB 口到板边距离、要不要开孔", "TestBoardReport.test_outline_and_interfaces_are_read"],
     ["Type-C CC 下拉", "5.1k±10% 是规格值，改超窗口或删除一律拦下", "TestFunctionalGuards.test_cc_pulldown_batch_blocked"],
     ["复位 / BOOT / SWD / OSC", "功能本体丢失 → HOLD，明说丢了哪个功能", "TestFunctionalGuards.test_reset_button_function_loss"],
-    ["去耦就近", "按焊盘坐标算这条轨上还剩几颗高频去耦", "TestDecouplingCounts.test_bulk_cap_does_not_count_as_hf"],
+    ["去耦就近", "按 PCB 坐标算 8mm 内还剩几颗高频去耦（大电容不算）", "TestDecouplingCounts.test_bulk_cap_does_not_count_as_hf"],
     ["批量漏斗", "每层筛几颗、剩几颗全报，筛空说「上一步还剩谁」", "TestBatchExpression.test_count_mismatch_asks_instead_of_picking"],
   ],
   yellow: [
