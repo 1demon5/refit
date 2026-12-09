@@ -33,6 +33,15 @@ def _brief(run) -> str:
     lines = [f"{run.verdict}　{(run.verdict_why or [''])[0]}"]
     for w in (run.verdict_why or [])[1:4]:
         lines.append("　· " + w)
+    sv = getattr(run, "system_verdict", "") or run.verdict
+    if sv != run.verdict:
+        # 硬件 GO、整机 HOLD：只有一句「GO」会让人误以为能直接打样出货
+        lines = [f"硬件 {run.verdict}　整机 {sv}",
+                 "　· " + (run.verdict_why or [""])[0]]
+        for w in (run.verdict_why or [])[1:3]:
+            lines.append("　· " + w)
+        for w in (getattr(run, "system_why", []) or [])[:1]:
+            lines.append("　· " + w)
     car = run.ctx.get("carried") or {}
     if car.get("targets"):
         how = {"add": "并入新点的", "drop": "剔除点名的"}.get(car.get("mode"), "沿用")
@@ -75,7 +84,7 @@ def _chat(a, first: str = "") -> int:
                            assume_same=a.assume_same_pinout, lcsc=a.lcsc, live=a.live,
                            session=sess)
         print(_brief(run))
-        rc = RC.get(run.verdict, 4)
+        rc = RC.get(getattr(run, "system_verdict", "") or run.verdict, 4)
         if not a.no_write:
             d = report_mod.write_artifacts(run, Path(a.out))
             print(f"　产物 {d}")
@@ -125,7 +134,10 @@ def main(argv=None) -> int:
 
     if a.json:
         print(json.dumps({
-            "text": run.text, "verdict": run.verdict, "why": run.verdict_why,
+            "text": run.text, "verdict": run.verdict,
+            "systemVerdict": getattr(run, "system_verdict", "") or run.verdict,
+            "systemWhy": list(getattr(run, "system_why", []) or []),
+            "why": run.verdict_why,
             "steps": run.steps,
         }, ensure_ascii=False, indent=1))
     else:
@@ -136,7 +148,9 @@ def main(argv=None) -> int:
         if not a.json:
             print(f"\n产物　{d}")
 
-    return RC.get(run.verdict, 4)
+    # 退出码取**整机**判定：脚本拿它决定「能不能继续往下走」，
+    # 硬件 GO 但固件要重写时，返回 0 会让流水线以为已经可以打样了。
+    return RC.get(getattr(run, "system_verdict", "") or run.verdict, 4)
 
 
 if __name__ == "__main__":

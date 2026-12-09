@@ -206,6 +206,32 @@ class TestPipeline(unittest.TestCase):
         self.assertEqual(r.verdict, "GO")
 
 
+class TestDualVerdict(unittest.TestCase):
+    """硬件 GO ≠ 整机 GO：换到另一颗内核时，固件必须重写，不能直接拿去打样。
+
+    以前只有一个徽章，判 GO 但 manual 里写「固件必须重写」—— 用户看哪个都像错的。
+    """
+
+    def test_core_change_makes_system_hold(self):
+        r = pipeline.run("把 U1 换成 GD32E230C8T6", str(GRAPH_C))
+        self.assertEqual(r.verdict, "GO")          # 引脚接法是对的
+        self.assertEqual(r.system_verdict, "HOLD")  # 但整机过不了固件这关
+        self.assertTrue(any("固件" in w for w in r.system_why))
+
+    def test_same_core_keeps_single_verdict(self):
+        # 不涉及换芯的动作不挂第二个徽章：改值 / 删除没有固件这回事
+        r = pipeline.run("删除 C2", str(GRAPH_C))
+        self.assertEqual(r.system_verdict, r.verdict)
+        self.assertEqual(r.system_why, [])
+
+    def test_reported_in_dict(self):
+        from src.agent.report import to_dict
+        d = to_dict(pipeline.run("把 U1 换成 GD32E230C8T6", str(GRAPH_C)))
+        self.assertEqual(d["verdict"], "GO")
+        self.assertEqual(d["systemVerdict"], "HOLD")
+        self.assertTrue(d["systemWhy"])
+
+
 class TestFuncRole(unittest.TestCase):
     """晶振/复位这类「名字各异、用途固定」的脚，要能按功能对上。"""
 
@@ -541,6 +567,14 @@ class TestBoardview(unittest.TestCase):
         svg = self.bv.svg_layout(v, highlight="U1")
         self.assertLess(svg.count("<text"), 120, "标签数量应该远少于器件数")
         self.assertGreater(svg.count("<title>"), 200, "每个器件都要有 hover 提示")
+
+    def test_batch_highlight_labels_every_target(self):
+        """批量圈了 9 颗时，图上 9 个框都要带位号 —— 只有框的话和清单对不上。"""
+        v = self.bv.view(self.four, with_tracks=False)
+        des = ["C2", "C4", "C5", "C9", "C10"]
+        svg = self.bv.svg_layout(v, highlight=",".join(des))
+        for d in des:
+            self.assertIn(f'>{d}</text>', svg, f"{d} 的位号签没画出来")
 
     def test_pin_panels_mark_changed_pin(self):
         r = pipeline.run("把 U1 换成 GD32E230C8T6", str(self.four))

@@ -128,8 +128,15 @@ def render_terminal(run) -> str:
     out.append(_rule())
 
     v = run.verdict
-    out.append(f"判定　{v}　{VERDICT_TEXT.get(v, '')}")
+    sysv = getattr(run, "system_verdict", "") or v
+    if sysv != v:
+        out.append(f"硬件判定　{v}　{VERDICT_TEXT.get(v, '')}")
+        out.append(f"整机判定　{sysv}　整机还要过固件这关，硬件对了≠能直接出货")
+    else:
+        out.append(f"判定　{v}　{VERDICT_TEXT.get(v, '')}")
     for why in run.verdict_why:
+        out.append(f"　　　· {why}")
+    for why in (getattr(run, "system_why", []) or []):
         out.append(f"　　　· {why}")
     out.append("")
 
@@ -201,9 +208,17 @@ def render_md(run, art_dir: Path | None = None) -> str:
     if art_dir:
         L.append(f"> **产物目录**：`{art_dir}`")
     L.append("")
-    L.append(f"**判定 {run.verdict}** —— {VERDICT_TEXT.get(run.verdict, '')}")
+    sysv = getattr(run, "system_verdict", "") or run.verdict
+    if sysv != run.verdict:
+        L.append(f"**硬件判定 {run.verdict}** —— {VERDICT_TEXT.get(run.verdict, '')}")
+        L.append("")
+        L.append(f"**整机判定 {sysv}** —— 硬件接线成立，但整机还要过固件这一关，不能直接拿去打样")
+    else:
+        L.append(f"**判定 {run.verdict}** —— {VERDICT_TEXT.get(run.verdict, '')}")
     L.append("")
     for why in run.verdict_why:
+        L.append(f"- {why}")
+    for why in (getattr(run, "system_why", []) or []):
         L.append(f"- {why}")
     L.append("")
 
@@ -353,6 +368,8 @@ def to_dict(run) -> dict:
         "project": str(run.project),
         "verdict": run.verdict,
         "verdictText": VERDICT_TEXT.get(run.verdict, ""),
+        "systemVerdict": getattr(run, "system_verdict", "") or run.verdict,
+        "systemWhy": list(getattr(run, "system_why", []) or []),
         "why": list(run.verdict_why or []),
         "steps": [dict(s) for s in run.steps],
         "manual": [{"title": t, "detail": d} for t, d in (run.manual or [])],
@@ -397,6 +414,8 @@ def write_artifacts(run, out_root: Path) -> Path:
     dump("ledger.json", run.ctx.get("ledger") or {})
     dump("report.json", {
         "text": run.text, "project": str(run.project), "verdict": run.verdict,
+        "systemVerdict": getattr(run, "system_verdict", "") or run.verdict,
+        "systemWhy": list(getattr(run, "system_why", []) or []),
         "why": run.verdict_why, "steps": run.steps,
     })
     if run.ctx.get("after"):

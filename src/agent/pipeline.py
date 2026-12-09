@@ -82,6 +82,11 @@ class Run:
         self.ctx: dict = {}
         self.verdict = "ERROR"
         self.verdict_why: list[str] = []
+        # 「硬件能改」和「整机能出货」不是一件事：换芯时引脚重映射可以全对（硬件 GO），
+        # 但内核不同 → 固件必须重写，整机不能直接拿去打样出货。
+        # 一个徽章同时表达两件事，只能二选一，怎么选都是错的。
+        self.system_verdict = ""
+        self.system_why: list[str] = []
         self.manual: list[tuple[str, str]] = []
 
     # ---- 目标型号解析：内置库 → 现场缓存 → 用户引脚表 → 用户断言同脚位 ----
@@ -1357,8 +1362,37 @@ def pin_rows(before_graph: dict, after_graph: dict, mcu: str) -> list[dict]:
 def run(text: str, project: str, db_path: str | None = None, **kw) -> Run:
     session = kw.get("session")
     r = Run(text, project, db_path, **kw).execute()
+    settle_system(r)
     if session is not None:
         # 记的是**这一轮改成了什么**，不是「他说了什么」。承接时摆出来的
         # 必须是板上真实动过的那批，否则下一句会接着一个没发生的假前提往下推。
         session.remember(r)
     return r
+
+
+# 内核不同时「整机」那句要说的：硬件能改，但这时候拿去打样是错的。
+SYSTEM_CORE_NOTE = {
+    "different": "按「已换型」直接下单打样是错的：固件是另一套指令集与外设，要重写移植并重新验证。"
+                 "硬件对了只代表引脚接法没问题。",
+    "same-vendor": "按「已换型」直接下单打样有风险：启动文件 / 时钟树 / 外设寄存器地址要逐项核对，"
+                   "固件不能直接烧。",
+    "unknown": "整机这块没结论：型号系列不在识别表里，固件能否直接跑要查数据手册；"
+               "硬件 GO 只代表引脚接法没问题。",
+}
+
+
+def settle_system(r: "Run") -> None:
+    """把「硬件能不能改」和「整机能不能出货」分开。
+
+    硬件判定看的是引脚接法 / 网络 / 约束（这是工具算得出来的部分）。
+    整机还要看固件：换芯换到另一颗内核，硬件全对也不能拿去打样 ——
+    此前只给一个 GO，manual 里却写「固件必须重写」，两个结论摆在一起就是打架。
+    """
+    core = (r.ctx or {}).get("core") or {}
+    st = core.get("status") or "same"
+    r.system_verdict = r.verdict
+    r.system_why = []
+    if r.verdict not in ("GO", "HOLD") or st == "same":
+        return
+    r.system_verdict = "HOLD"
+    r.system_why = [SYSTEM_CORE_NOTE.get(st, SYSTEM_CORE_NOTE["unknown"])]

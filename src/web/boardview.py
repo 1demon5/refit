@@ -214,8 +214,10 @@ def svg_layout(v: dict, highlight: str | None = None, label: str = "",
                      f'<title>{_esc(c["designator"])}　{c["pins"]} 脚</title></rect>')
         # 标签放得下才标：294 个器件（256 颗 LED）全标会糊成一片文字墙。
         # 放不下的只留 title 提示，或等鼠标悬停。
+        # 批量圈多颗时，热区统一挂「位号签」（下面那段），框里就不再重复写一遍。
         tw = len(c["designator"]) * fs * 0.62
-        if hot or (tw <= w * 0.96 and fs * 1.1 <= h * 1.4) or c["pins"] >= 8:
+        if (hot and len(hot_set) == 1) or (not hot and (
+                (tw <= w * 0.96 and fs * 1.1 <= h * 1.4) or c["pins"] >= 8)):
             size = fs if tw <= w else max(fs * 0.55, w / max(len(c["designator"]) * 0.62, 1))
             if size < fs * 0.45 and not hot:
                 continue
@@ -244,6 +246,36 @@ def svg_layout(v: dict, highlight: str | None = None, label: str = "",
                              f'fill="{HOT}"/>')
                 parts.append(f'<text x="{_num(x1 - m + fs * 0.4)}" y="{_num(ty - fs * 0.15)}" '
                              f'font-size="{_num(fs * 0.95)}" fill="#fff">{_esc(label)}</text>')
+        else:
+            # 多颗：每颗都要能对上清单。框本身不带字（板上框太多），
+            # 所以在框的角上挂一枚位号签，压住了就往上/往右让，
+            # 每个签用白描边，压着走线也读得出来。
+            placed: list[tuple[float, float, float, float]] = []
+            for c in sorted((x for x in v["components"] if x["designator"] in hot_set),
+                            key=lambda z: (f.y(z["y2"]), f.x(z["x1"]))):
+                x1 = f.x(c["x1"])
+                y1 = f.y(c["y2"])
+                t = c["designator"]
+                size = fs * 0.82
+                tw = len(t) * size * 0.66 + size * 0.5
+                th = size * 1.45
+                tx, ty = min(x1, W - tw - 2), y1 - th * 0.35
+                for _ in range(6):
+                    tx = max(2, min(tx, W - tw - 2))
+                    ty = max(2, ty)
+                    box = (tx, ty, tw, th)
+                    if not any(box[0] < p[0] + p[2] and p[0] < box[0] + box[2]
+                               and box[1] < p[1] + p[3] and p[1] < box[1] + box[3]
+                               for p in placed):
+                        break
+                    ty -= th * 1.05
+                placed.append((tx, ty, tw, th))
+                parts.append(f'<rect x="{_num(tx)}" y="{_num(ty)}" width="{_num(tw)}" '
+                             f'height="{_num(th)}" rx="{_num(size * 0.25)}" fill="#fff" '
+                             f'fill-opacity="0.9" stroke="{HOT}" stroke-width="{_num(max(1, W / 1200))}"/>')
+                parts.append(f'<text x="{_num(tx + tw / 2)}" y="{_num(ty + th * 0.74)}" '
+                             f'font-size="{_num(size)}" fill="{HOT}" text-anchor="middle" '
+                             f'font-weight="600">{_esc(t)}</text>')
 
     # 比例尺：换算成 mm 写出来，避免"看着差不多"的错觉
     mm = f"{v['size']['mmW']} × {v['size']['mmH']} mm"

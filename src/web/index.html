@@ -110,6 +110,9 @@
     display:flex;gap:16px;align-items:flex-start}
   .vbadge{font-family:var(--mono);font-weight:700;font-size:22px;letter-spacing:1px;
     padding:4px 0;min-width:86px}
+  .vbadges{display:flex;gap:18px;align-items:flex-start}
+  .vbadge .lb{display:block;font-family:var(--sans);font-weight:500;font-size:10.5px;
+    letter-spacing:0;color:var(--dim);margin-bottom:-2px}
   .vtext{font-size:15px;font-weight:600}
   .vwhy{margin:6px 0 0;padding-left:18px;color:var(--mid);font-size:13px}
   .vwhy li{margin:2px 0}
@@ -165,6 +168,17 @@
   .tab.on{background:var(--accent);color:#fff;border-color:var(--accent)}
   .vnote{font-size:11.5px;color:var(--dim);margin-top:9px;line-height:1.7}
   .vload{color:var(--dim);font-size:12px;padding:18px;text-align:center}
+  /* 判据覆盖地图：绿=算得出来的，黄=要人看一眼，红=不做 */
+  .cover{margin-top:12px;border:1px solid var(--line);border-radius:10px;
+    padding:4px 13px 10px;background:#fbfcfd}
+  .cover .row{display:flex;gap:8px;align-items:flex-start;padding:6px 0;
+    border-bottom:1px solid #f0f2f5;font-size:12px;line-height:1.6}
+  .cover .row:last-child{border-bottom:0}
+  .cover .dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;margin-top:5px}
+  .cover .cn{color:var(--ink);font-weight:600;display:block;margin-bottom:1px}
+  .cover .dd{color:var(--mid);display:block}
+  .cover h3{font-size:11px;letter-spacing:.6px;text-transform:uppercase;
+    color:var(--dim);margin:12px 0 2px;font-weight:600}
 </style>
 </head>
 <body>
@@ -232,6 +246,9 @@
 
     <button id="run">开始推演</button>
     <button class="ghost" id="expert">展开原始 JSON</button>
+    <button class="ghost" id="coverbtn">判据覆盖地图</button>
+
+    <div id="coverbox" style="display:none" class="cover"></div>
 
     <div class="hint">
       <b>它做判断，不改工程。</b><br>
@@ -337,6 +354,8 @@ async function loadProjects(){
     // 必须排在「自动跑第一个快捷句」前面：两个都跑会互相覆盖，先发的请求
     // 后回来，屏幕上留下的是旧结果 —— 这个 bug 只在带 q 参数时出现。
     const qp = new URLSearchParams(location.search);
+    // ?cover=1 直接把覆盖地图摊开（发链接给同事看「哪些能信」用）
+    if(qp.get("cover")) toggleCover(true);
     const chain = [qp.get("q"), qp.get("q2"), qp.get("q3")].filter(x=>x);
     if(chain.length && !window.REFIT_STATIC){
       const pj = qp.get("project");
@@ -845,6 +864,25 @@ function render(d){
     <div class="kv">源型号　${esc(d.source.name)}　${esc(d.source.footprint||"")}
     ${d.source.lcsc?("　"+esc(d.source.lcsc)):""}</div>` : "";
 
+  // 硬件能改 ≠ 整机能出货。换芯换到另一颗内核时，两个结论必须分开标，
+  // 否则「GO」和「固件必须重写」摆在一起就是自相矛盾。
+  const sv = d.systemVerdict || v;
+  const dual = sv !== v;
+  const sysWhy = (d.systemWhy||[]).map(x=>`<li>${esc(x)}</li>`).join("");
+  const verdictBlock = `
+    <div class="verdict" style="border-left:4px solid ${VC[sv]||"#999"}">
+      <div class="vbadges">
+        <div class="vbadge" style="color:${VC[v]||"#999"}">${dual?"<span class=\"lb\">硬件</span>":""}${esc(v)}</div>
+        ${dual?`<div class="vbadge" style="color:${VC[sv]||"#999"}"><span class="lb">整机</span>${esc(sv)}</div>`:""}
+      </div>
+      <div>
+        <div class="vtext">${esc(d.verdictText||"")}${dual?"　（这是硬件判定；整机还要过固件这关）":""}</div>
+        ${why?`<ul class="vwhy">${why}</ul>`:""}
+        ${sysWhy?`<ul class="vwhy" style="color:${VC[sv]||"#999"}">${sysWhy}</ul>`:""}
+        ${src}${tgt}${conn}
+      </div>
+    </div>`;
+
   const html = `
     ${(()=>{
       // 承接说明必须摆在判定牌**上面**：他要知道「这一句改的 9 颗，是上一句那 9 颗」，
@@ -863,14 +901,7 @@ function render(d){
         ${notin}
       </div>`;
     })()}
-    <div class="verdict" style="border-left:4px solid ${VC[v]||"#999"}">
-      <div class="vbadge" style="color:${VC[v]||"#999"}">${esc(v)}</div>
-      <div>
-        <div class="vtext">${esc(d.verdictText||"")}</div>
-        ${why?`<ul class="vwhy">${why}</ul>`:""}
-        ${src}${tgt}${conn}
-      </div>
-    </div>
+    ${verdictBlock}
 
     ${coreWarn}
     <div id="viz"></div>
@@ -1090,6 +1121,70 @@ $("#expert").onclick = ()=>{
   c.style.display = hidden ? "block" : "none";
   $("#expert").textContent = hidden ? "收起源始 JSON" : "展开原始 JSON";
 };
+
+/* 判据覆盖地图：工具说 GO，只覆盖它算得出来的那部分。
+   把「算得出来 / 只能粗判 / 不做」摊开，比再多给一个功能更能建立信任。 */
+const COVER = {
+  green: [
+    ["封装闸", "封装名不同直接拒绝，不给计划"],
+    ["引脚重映射", "按信号名逐脚对应，电源脚按脚名重分配"],
+    ["越界检查", "除被换器件外，网络成员一格都不许动"],
+    ["约束账本", "电源 / 地 / 关键网络逐条对照"],
+    ["电气体检", "上拉 / 下拉 / 单成员网，改前改后差分"],
+    ["铜连通", "按走线几何算网络是否真连上（网表对 ≠ 铜连上）"],
+    ["引脚末端重合", "两个脚端点重合 = 静默短路，网表查不出"],
+    ["板框 / 开孔 / 接口贴边", "USB 口到板边距离、要不要开孔"],
+    ["Type-C CC 下拉", "5.1k±10% 是规格值，改超窗口或删除一律拦下"],
+    ["复位 / BOOT / SWD / OSC", "功能本体丢失 → HOLD，明说丢了哪个功能"],
+    ["去耦就近", "按焊盘坐标算这条轨上还剩几颗高频去耦"],
+    ["批量漏斗", "每层筛几颗、剩几颗全报，筛空说「上一步还剩谁」"],
+  ],
+  yellow: [
+    ["晶振 / 复位功能脚", "脚名不同但用途对上，外围取值（负载电容 / RC）算不出来 → 判 HOLD"],
+    ["库外型号", "你断言脚位一致，工具不核验 → 判 HOLD"],
+    ["引脚表来源不明", "本机扫描 / CSV 来的，可能和实物有出入 → 判 HOLD"],
+    ["内核差异", "按型号前缀推断，不是读手册 → 只提醒，整机判定降 HOLD"],
+    ["粗筛范围", "只说「所有电容」时范围没法核对 → 判 HOLD，说清混进了什么"],
+    ["异形封装", "USB-C 这类只按「贴片 / 插件」粗判"],
+    ["去耦「就近」", "8 mm 内数颗数，没有铜皮 / 平面信息"],
+    ["上拉电流", "有按键到地时按「按下才有电流」估，写「按下时」不写「静态功耗」"],
+  ],
+  red: [
+    ["自动改工程", "EDA 写接口实测不可靠，写错在板上看不出来"],
+    ["批量换型号", "每颗映射都要单独确认，错了看不出是哪颗"],
+    ["一次 > 40 颗", "表超过 40 行就不看了，不看就点确认等于没确认"],
+    ["PCB 侧写操作", "只读可查，写一律交给人"],
+    ["跨器件比较", "「比 R1 大的」要全板排序，目前只支持和常数比"],
+    ["多阶指代", "承接只认上一句，三句连着说会接错"],
+    ["SI / PI / 时序 / 热仿真", "需要叠层参数与器件模型，不在工程文件里"],
+    ["固件兼容性", "只提醒内核差异；外设够不够、时钟能不能配，要人看手册"],
+  ],
+};
+$("#coverbtn").onclick = ()=>toggleCover();
+function toggleCover(force){
+  const box = $("#coverbox");
+  const open = force === undefined ? box.style.display === "none" : force;
+  if(!open){
+    box.style.display = "none";
+    $("#coverbtn").textContent = "判据覆盖地图";
+    return;
+  }
+  const sec = (title, color, items)=>`
+    <h3 style="color:${color}">${title}</h3>
+    ${items.map(([n,d])=>`<div class="row">
+      <span class="dot" style="background:${color}"></span>
+      <span><span class="cn">${esc(n)}</span><span class="dd">${esc(d)}</span></span></div>`).join("")}`;
+  box.innerHTML = `
+    <div style="font-size:12px;color:var(--mid);line-height:1.7;padding:4px 0 2px">
+      <b>GO 只覆盖它算得出来的那部分。</b>看结论时对着这张表：
+      绿档它是算过的；黄档它给了方向但要你过一眼；红档它不做，也不会装作做了。
+    </div>
+    ${sec("绿 · 能信（有明确依据，可复算）","var(--go)",COVER.green)}
+    ${sec("黄 · 粗判（要你看一眼）","var(--hold)",COVER.yellow)}
+    ${sec("红 · 不做（明说）","var(--refuse)",COVER.red)}`;
+  box.style.display = "block";
+  $("#coverbtn").textContent = "收起覆盖地图";
+}
 
 /* 型号库：库越大，能换的型号越多。本机工程里用过的器件可以直接扫进来。 */
 async function loadLibrary(){
