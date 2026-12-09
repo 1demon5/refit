@@ -106,7 +106,9 @@ class TestChainBreaks(unittest.TestCase):
         s = Session()
         _run("把 100nF 的电容都改成 1uF", s)
         gone = _run("这几颗都删了", s)
-        self.assertEqual(gone.verdict, "GO")
+        # 删一批去耦电容本身可能判 HOLD（就近去耦没了）—— 这一步要钉的是
+        # **链条断得干净**：删掉的这批不能再被下一句「这几颗」接走。
+        self.assertNotEqual(gone.verdict, "REFUSE", "删除不该被判成「改法不成立」")
         r = _run("这几颗都改成 1uF", s)
         self.assertEqual(r.verdict, "NEED_INFO")
         self.assertIn("已经没有它们", " ".join(r.verdict_why))

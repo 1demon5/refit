@@ -472,7 +472,7 @@ CRITICAL_PREFIX = {"U": "IC", "Y": "晶振", "J": "连接器", "F": "保险丝",
 
 
 def delete_plan(graph: dict, des: str, tracks_by_net: dict | None = None,
-                near: dict | None = None) -> dict:
+                near: dict | None = None, project=None) -> dict:
     """删一颗器件：算清每条受影响网络删完还剩几个成员。
 
     判定不在这里下，只把事实和「必须处置的项」列清楚，由编排队定 GO / HOLD / REFUSE。
@@ -561,7 +561,7 @@ def delete_plan(graph: dict, des: str, tracks_by_net: dict | None = None,
     if cc:
         guards.append(cc)
     guards += fn.function_loss(graph, des, "remove")
-    decap = fn.decoupling_loss(graph, des)
+    decap = fn.decoupling_loss(graph, des, project)
     if decap:
         guards.append(decap)
     guard_note = "；".join(g["reason"] for g in guards[:3]) if guards else ""
@@ -1081,7 +1081,7 @@ def apply_delete_many(graph: dict, dess: list[str]) -> dict:
 
 
 def batch_delete_plan(graph: dict, dess: list[str], tracks_by_net: dict | None = None,
-                      near: dict | None = None) -> dict:
+                      near: dict | None = None, project=None) -> dict:
     """删一批：**一次性合成后**再逐网络算「还剩几个成员」。
 
     near 必须是 near_tracks_many() 的结果（按走线去重），
@@ -1121,6 +1121,12 @@ def batch_delete_plan(graph: dict, dess: list[str], tracks_by_net: dict | None =
         if cc:
             guards.append(cc)
         guards += fn.function_loss(graph, d, "remove")
+        # 一批里删多颗电容：同批要删的那几颗不能当作「还剩」的余量，
+        # 否则两颗互相当对方的备份，都被告知「还有一颗」。
+        if _prefix_of(d) == "C":
+            dec = fn.decoupling_loss(graph, d, project, exclude=set(found))
+            if dec:
+                guards.append(dec)
 
     if not deletable:
         return {"ok": False, "error": "这一批里有 " + "；".join(b["reason"] for b in blocked[:3]),

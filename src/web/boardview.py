@@ -241,6 +241,12 @@ def svg_layout(v: dict, highlight: str | None = None, label: str = "",
             if label:
                 tw = len(label) * fs * 0.62 + fs
                 ty = max(y1 - m - fs * 0.9, fs * 1.6)
+                # 器件贴着板边时标签被顶到上方，画条引线连回框，别让标签飘着
+                if (y1 - m) - ty > fs * 1.2:
+                    parts.append(f'<path d="M{_num(x1 - m)} {_num(ty)} L{_num(x1 - m)} '
+                                 f'{_num((ty + y1 - m) / 2)} L{_num(x1 - m + fs * 0.2)} {_num(y1 - m)}" '
+                                 f'fill="none" stroke="{HOT}" stroke-width="{_num(max(2, W / 950))}" '
+                                 f'stroke-opacity="0.8"/>')
                 parts.append(f'<rect x="{_num(x1 - m)}" y="{_num(ty - fs * 1.25)}" '
                              f'width="{_num(tw)}" height="{_num(fs * 1.7)}" rx="{_num(fs * 0.3)}" '
                              f'fill="{HOT}"/>')
@@ -251,25 +257,45 @@ def svg_layout(v: dict, highlight: str | None = None, label: str = "",
             # 所以在框的角上挂一枚位号签，压住了就往上/往右让，
             # 每个签用白描边，压着走线也读得出来。
             placed: list[tuple[float, float, float, float]] = []
+
+            def _hit(box, p):
+                return (box[0] < p[0] + p[2] and p[0] < box[0] + box[2]
+                        and box[1] < p[1] + p[3] and p[1] < box[1] + box[3])
+
             for c in sorted((x for x in v["components"] if x["designator"] in hot_set),
                             key=lambda z: (f.y(z["y2"]), f.x(z["x1"]))):
                 x1 = f.x(c["x1"])
-                y1 = f.y(c["y2"])
+                y1 = f.y(c["y2"])          # 框顶
+                y2 = f.y(c["y1"])          # 框底
                 t = c["designator"]
                 size = fs * 0.82
                 tw = len(t) * size * 0.66 + size * 0.5
                 th = size * 1.45
-                tx, ty = min(x1, W - tw - 2), y1 - th * 0.35
+                tx = min(max(2, x1), W - tw - 2)
+                ty = y1 - th * 0.35
+                below = False
                 for _ in range(6):
-                    tx = max(2, min(tx, W - tw - 2))
-                    ty = max(2, ty)
-                    box = (tx, ty, tw, th)
-                    if not any(box[0] < p[0] + p[2] and p[0] < box[0] + box[2]
-                               and box[1] < p[1] + p[3] and p[1] < box[1] + box[3]
-                               for p in placed):
+                    if not any(_hit((tx, ty, tw, th), p) for p in placed):
+                        break
+                    if ty - th * 1.05 < 2:
+                        # 上面顶到板边了：翻到框下面，别让签跑到画布外
+                        ty, below = y2 + th * 0.2, True
                         break
                     ty -= th * 1.05
+                ty = max(2, min(ty, H - th - 2))
                 placed.append((tx, ty, tw, th))
+                # 签离框远了就必须有引线：一排签飘在板上方，用户不知道该圈哪颗。
+                gap = (ty - y2) if below else (y1 - (ty + th))
+                if gap > th * 0.45:
+                    ax = min(max(x1, tx + size * 0.3), tx + tw - size * 0.3)
+                    ay = ty if below else ty + th
+                    parts.append(f'<path d="M{_num(ax)} {_num(ay)} L{_num(ax)} '
+                                 f'{_num((ay + (y2 if below else y1)) / 2)} '
+                                 f'L{_num(x1)} {_num(y2 if below else y1)}" '
+                                 f'fill="none" stroke="{HOT}" stroke-width="{_num(max(1, W / 1400))}" '
+                                 f'stroke-opacity="0.75"/>')
+                    parts.append(f'<circle cx="{_num(x1)}" cy="{_num(y2 if below else y1)}" '
+                                 f'r="{_num(size * 0.2)}" fill="{HOT}"/>')
                 parts.append(f'<rect x="{_num(tx)}" y="{_num(ty)}" width="{_num(tw)}" '
                              f'height="{_num(th)}" rx="{_num(size * 0.25)}" fill="#fff" '
                              f'fill-opacity="0.9" stroke="{HOT}" stroke-width="{_num(max(1, W / 1200))}"/>')

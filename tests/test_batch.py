@@ -617,10 +617,115 @@ class TestDecouplingCounts(unittest.TestCase):
         g = self._g(("C1", "100nF"), ("C2", "22uF"))
         r = fn.decoupling_loss(g, "C1")
         self.assertEqual(r["hf_left"], [])
-        self.assertIn("一颗不剩", r["reason"])
+        self.assertIn("一颗高频去耦都不剩", r["reason"])
 
     def test_removing_bulk_cap_is_not_a_decoupling_loss(self):
         # 删 22µF 是储能问题，不是「高频去耦少了」—— 不套用这条判据
         from src.decide import functional as fn
         g = self._g(("C1", "100nF"), ("C2", "22uF"))
         self.assertIsNone(fn.decoupling_loss(g, "C2"))
+
+
+class TestDecouplingRadius(unittest.TestCase):
+    """「就近」是距离，不是「同一条轨」。
+
+    这一条最容易写成「这条轨上还有没有电容」——那样 22µF 一挂，
+    删掉 IC 脚边唯一一颗 100nF 也判「还有电容，没事」。
+    这里用显式坐标把三种情况钉住：门口一颗不剩 / 门口还有 / 本来就不在谁门口。
+    """
+
+    MIL = 39.3701          # 1 mm
+
+    def _g(self):
+        comps = {"U1": ("MCU", 2, "LQFP-48", ""), "U2": ("MCU", 2, "LQFP-48", ""),
+                 "C1": ("C", 2, "C0402", "100nF"), "C2": ("C", 2, "C0402", "100nF"),
+                 "C3": ("C", 2, "C0402", "22uF")}
+        nets = {"3V3": [("U1", "1"), ("U2", "1"), ("C1", "1"), ("C2", "1"), ("C3", "1")],
+                "GND": [("U1", "2"), ("U2", "2"), ("C1", "2"), ("C2", "2"), ("C3", "2")]}
+        return mk(comps, nets)
+
+    def test_last_cap_at_the_pin_is_reported(self):
+        from src.decide import functional as fn
+        g = self._g()
+        # C1 贴在 U1.1 门口（1mm），C2 离 20mm，C3 是储能电容
+        pos = {"U1": (0.0, 0.0), "U2": (1000.0, 0.0),
+               "C1": (1 * self.MIL, 0.0), "C2": (20 * self.MIL, 0.0),
+               "C3": (2 * self.MIL, 0.0)}
+        r = fn.decoupling_loss(g, "C1", placements=pos)
+        self.assertEqual(r["by"], "distance")
+        self.assertIn("U1", r["lostFor"])
+        self.assertIn("一颗高频去耦都不剩", r["reason"])
+        self.assertIn("20 mm", r["reason"], "要说出最近的同类电容有多远，不能只说「不剩」")
+
+    def test_cap_still_nearby_is_only_a_note(self):
+        from src.decide import functional as fn
+        g = self._g()
+        pos = {"U1": (0.0, 0.0), "U2": (1000.0, 0.0),
+               "C1": (1 * self.MIL, 0.0), "C2": (3 * self.MIL, 0.0),
+               "C3": (2 * self.MIL, 0.0)}
+        r = fn.decoupling_loss(g, "C1", placements=pos)
+        self.assertNotIn("lostFor", r)
+        self.assertEqual(r["leftNear"], ["C2"])
+        self.assertIn("还剩", r["reason"])
+
+    def test_far_away_cap_is_not_called_near_decoupling(self):
+        from src.decide import functional as fn
+        g = self._g()
+        # 三颗都挤在远离两颗芯片的一角（U2 放到 127mm 外）
+        pos = {"U1": (0.0, 0.0), "U2": (5000.0, 0.0),
+               "C1": (30 * self.MIL, 0.0), "C2": (31 * self.MIL, 0.0),
+               "C3": (32 * self.MIL, 0.0)}
+        r = fn.decoupling_loss(g, "C1", placements=pos)
+        self.assertNotIn("lostFor", r)
+        self.assertIn("不算哪颗芯片的「就近」去耦", r["reason"])
+
+    def test_without_pcb_coordinates_it_says_rail_not_distance(self):
+        from src.decide import functional as fn
+        g = self._g()
+        r = fn.decoupling_loss(g, "C1", placements={})
+        self.assertEqual(r["by"], "rail", "没有坐标时必须说清是按轨判的，不能假装算了距离")
+
+    def test_batch_excludes_the_other_caps_being_deleted(self):
+        from src.decide import functional as fn
+        g = self._g()
+        pos = {"U1": (0.0, 0.0), "U2": (1000.0, 0.0),
+               "C1": (1 * self.MIL, 0.0), "C2": (2 * self.MIL, 0.0),
+               "C3": (3 * self.MIL, 0.0)}
+        # 同批删 C1 和 C2：C2 不能算成 C1 的备份
+        r = fn.decoupling_loss(g, "C1", placements=pos, exclude={"C2"})
+        self.assertIn("U1", r.get("lostFor") or [],
+                      "同批要删的 C2 被当成余量了 —— 两颗互相当备份")
+
+
+class TestOddFootprint(unittest.TestCase):
+    """异形封装只能按「贴片 / 插件」粗判 —— 但粗判本身不能判错。
+
+    连接器的封装名五花八门（USB-C-SMD_TYPE-C-16PIN、HDR-TH_4P-P2.54-V），
+    判反了就会出现「说所有贴片电容，圈出一排排针」这种一眼假的结果。
+    """
+
+    def test_usb_c_smd_counts_as_smd(self):
+        from src.decide.selector import _pkg_match
+        self.assertTrue(_pkg_match("USB-C-SMD_TYPE-C-16PIN", {"mount": "SMD"}))
+        self.assertFalse(_pkg_match("USB-C-SMD_TYPE-C-16PIN", {"mount": "TH"}))
+
+    def test_header_th_counts_as_th(self):
+        from src.decide.selector import _pkg_match
+        self.assertTrue(_pkg_match("HDR-TH_4P-P2.54-V", {"mount": "TH"}))
+        self.assertFalse(_pkg_match("HDR-TH_4P-P2.54-V", {"mount": "SMD"}))
+
+    def test_dip_counts_as_through_hole(self):
+        from src.decide.selector import _pkg_match
+        self.assertTrue(_pkg_match("DIP-8_L9.4-W6.4-P2.54", {"mount": "TH"}))
+
+    def test_chip_package_without_smd_letters_is_still_smd(self):
+        # C0402 / LQFP-48 名字里没有 SMD，但都是贴片 —— 反判会导致筛空
+        from src.decide.selector import _pkg_match
+        for fp in ("C0402", "R0603", "LQFP-48_L7.0-W7.0-P0.50-LS9.0-BL"):
+            self.assertTrue(_pkg_match(fp, {"mount": "SMD"}), fp)
+
+    def test_unknown_footprint_is_not_counted_in(self):
+        # 封装名读不出来时按不匹配 —— 宁可少圈，不能把没核过的算进来
+        from src.decide.selector import _pkg_match
+        self.assertFalse(_pkg_match("", {"mount": "SMD"}))
+        self.assertFalse(_pkg_match("UNKNOWN", {"mount": "TH"}))

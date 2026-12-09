@@ -590,6 +590,26 @@ class TestBoardview(unittest.TestCase):
         for d in des:
             self.assertIn(f'>{d}</text>', svg, f"{d} 的位号签没画出来")
 
+    def test_displaced_tag_gets_a_leader_line(self):
+        """位号签被别的签顶开之后，必须画一条引线指回它那个框。
+
+        没有引线时，一排签飘在板上方，用户不知道该圈的是哪两颗 ——
+        签越多越像一堆无关的浮字。
+        """
+        def comp(des, x, ytop, w=40, h=24):
+            # 板坐标：y1 是上边、值更负，整块板都在 y <= 0 一侧
+            return {"designator": des, "x1": x, "x2": x + w,
+                    "y1": ytop, "y2": ytop + h, "pins": 2}
+
+        # 三颗挤在同一点：第二、三颗的签必然被顶上去
+        v = {"board": {"x": 0, "y": 0, "w": 2000, "h": 1200},
+             "components": [comp("C1", 800, -600), comp("C2", 802, -602), comp("C3", 804, -604)],
+             "size": {"mmW": 50.8, "mmH": 30.5}, "layerCount": 2, "pins": {}}
+        svg = self.bv.svg_layout(v, highlight="C1,C2,C3")
+        self.assertGreaterEqual(svg.count('stroke-opacity="0.75"'), 1,
+                                "签被顶开后没画引线，和框对不上")
+        self.assertIn("<circle", svg, "引线末端要有个锚点，不然线不知道连到哪")
+
     def test_pin_panels_mark_changed_pin(self):
         r = pipeline.run("把 U1 换成 GD32E230C8T6", str(self.four))
         rows = r.ctx["mcuPins"]

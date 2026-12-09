@@ -388,7 +388,7 @@ class Run:
         graph = self.ctx["graph"]
         tb = edit_mod.tracks_by_net(self.project) if self.project else {}
         near = edit_mod.near_tracks_many(self.project, targets) if self.project else {}
-        plan = edit_mod.batch_delete_plan(graph, targets, tb, near)
+        plan = edit_mod.batch_delete_plan(graph, targets, tb, near, project=self.project)
         if not plan.get("ok"):
             return self.stop("NEED_INFO", [plan.get("error") or "删不了"],
                              "delete", "批量删除", plan.get("error") or "")
@@ -657,7 +657,7 @@ class Run:
 
         tb = edit_mod.tracks_by_net(self.project) if self.project else {}
         near = edit_mod.near_tracks(self.project, des) if self.project else {}
-        plan = edit_mod.delete_plan(graph, des, tb, near)
+        plan = edit_mod.delete_plan(graph, des, tb, near, project=self.project)
         if not plan.get("ok"):
             return self.stop("NEED_INFO", [plan.get("error") or "删不了"],
                              "delete", "删除器件", plan.get("error") or "")

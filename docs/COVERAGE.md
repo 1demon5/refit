@@ -23,7 +23,7 @@
 | **板框 / 开孔 / 接口贴边** | 板框尺寸、USB 口到板边距离、是否需要开孔（`src/verify/board.py`） | REFITCaseE：板框读得出、接口位置认得出，接口埋在板内如实报 FAIL | `tests.test_agent.TestBoardReport.test_outline_and_interfaces_are_read` |
 | **Type-C CC 下拉规格** | CC1/CC2 + 值 5.1k±10% + 接 Type-C → 规格件，改超窗口/删除一律拦下（`src/decide/functional.py`） | 「把 4.7k 以上的电阻都换成 10k」里的 R1/R2（5.1k CC 下拉）从可改清单剔除；删 R1 时明说「不要标 NC、不要改接别的网络」 | `tests.test_batch.TestFunctionalGuards.test_cc_pulldown_batch_blocked`<br>`tests.test_batch.TestFunctionalGuards.test_cc_delete_says_do_not_reroute` |
 | **复位 / BOOT / SWD / OSC 功能网** | 功能本体（SW/Y/J）丢失 → HOLD，明说丢了哪个功能（同上） | 「删除 SW1、SW2、SW3」不再只报 KEY 悬空，而是报「复位键 / BOOT 选择键丢了」 | `tests.test_batch.TestFunctionalGuards.test_reset_button_function_loss`<br>`tests.test_batch.TestFunctionalGuards.test_boot_button_function_loss` |
-| **去耦就近** | 删电容后，按 PCB 焊盘坐标算这条轨上还剩几颗高频去耦（≤1µF）（同上） | 删 C2（100nF）：轨上还有 22µF，判据不放过 —— 「还剩 2 颗高频去耦，但大电容管不了高频」 | `tests.test_batch.TestDecouplingCounts.test_bulk_cap_does_not_count_as_hf`<br>`tests.test_batch.TestDecouplingCounts.test_last_hf_cap_says_none_left` |
+| **去耦就近** | 删电容后，按 PCB 焊盘坐标算这条轨上**8 mm 内**还剩几颗高频去耦（≤1µF）（同上） | 删 C5（1µF）：U4.1（VIN）/U4.3（CE）8 mm 内一颗高频去耦都不剩，最近的同类电容在 11 mm 外。删 C2 则如实说「离最近的芯片电源脚 10 mm，本来就不算谁的就近去耦」 | `tests.test_batch.TestDecouplingCounts.test_bulk_cap_does_not_count_as_hf`<br>`tests.test_batch.TestDecouplingRadius.test_last_cap_at_the_pin_is_reported` |
 | **批量条件漏斗** | 每层筛了几颗、剩几颗全部报出来；筛空说「上一步还剩谁」（`src/decide/selector.py`） | 「4.7k 以上的三颗」实际圈出 5 颗 → 反问而不是自己挑三颗 | `tests.test_batch.TestBatchExpression.test_count_mismatch_asks_instead_of_picking` |
 
 **这一档的共同点**：输入全在工程文件里（网络、引脚、坐标、封装名），结论可以拿同样的数据复算一遍。
@@ -39,8 +39,8 @@
 | **引脚表来源不明** | 本机扫描 / 用户 CSV 来的引脚表，可能和实物有出入 | 判 HOLD，提示对数据手册 | `tests.test_agent.TestParts.test_assume_same_is_marked_unverified` |
 | **内核差异** | 按型号系列前缀推断（GD32 → Cortex-M23），不是读数据手册 | 只作提醒条，不改硬件判定；整机判定因此降 HOLD | `tests.test_agent.TestDualVerdict.test_core_change_makes_system_hold` |
 | **粗筛范围** | 只说「所有电容」「所有贴片」时，圈出来的范围没法核对 | 判 HOLD，说清混进了什么（比如晶振负载电容） | `tests.test_batch.TestSelector.test_kind_only_is_coarse` |
-| **异形封装** | `USB-C-SMD_TYPE-C-16PIN` 这类只按「贴片 / 插件」粗判 | 不细判，按大类走 | — |
-| **去耦「就近」** | 用的是焊盘坐标 8 mm 内，没有铜皮 / 电源平面信息 | 只数颗数，不判平面阻抗 | — |
+| **异形封装** | `USB-C-SMD_TYPE-C-16PIN` 这类只按「贴片 / 插件」粗判，具体脚型不判 | 不细判，按大类走；封装名读不出来按不匹配（宁可少圈） | `tests.test_batch.TestOddFootprint.test_usb_c_smd_counts_as_smd` |
+| **去耦「就近」** | 用的是**器件中心** 8 mm 内，不是焊盘到电源脚的真实回路；没有铜皮 / 电源平面信息 | 只数颗数，不判平面阻抗；工程不带 PCB 坐标时退回「同一条轨」并写明 `by: rail` | `tests.test_batch.TestDecouplingRadius.test_without_pcb_coordinates_it_says_rail_not_distance` |
 | **上拉电流** | 信号网上有按键到地时，按「按下才有电流」估，没算占空比 | 措辞写「按下时」，不写「静态功耗」 | `tests.test_edit.TestPullupCurrentWording.test_button_to_ground_makes_it_a_pressed_only_load` |
 
 **这一档的共同点**：结论方向大概率对，但有一个变量在工程文件外面（数据手册、你的电路意图、铜皮）。
