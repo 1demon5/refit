@@ -96,6 +96,10 @@ RE_NEAR = re.compile(r"旁边|周边|周围|附近|贴着|靠近|边上")
 # 网络限定：「3V3 上的」「挂在 GND 上的」
 RE_NET_SCOPE = re.compile(r"(?:挂在|接在|连着|位于)\s*([A-Za-z0-9_+./-]{2,24})\s*上"
                           r"|([A-Za-z0-9_+./-]{2,24})\s*上的")
+# 并列两条以上网络：「SCL1、SDA1 上的电阻」。RE_NET_SCOPE 只抓得到紧挨着「上的」那一个，
+# 前一个会被 find_designators 当成位号 —— 所以并列这一形态必须单独认。
+# 分隔符只认顿号/逗号和连词：「C1、C2 都改成」后面不是「上的」，不会误命中。
+RE_NET_LIST = re.compile(r"([A-Za-z0-9_+./-]{2,24}(?:\s*[、,，和及与]\s*[A-Za-z0-9_+./-]{2,24})+)\s*上")
 # 封装限定：「0603 封装的电阻」「所有 0402 的电容」「贴片的」
 # 以前这类词被静默丢掉，一句「0603 封装的电阻都换成 10k」会退化成「按类型」粗筛 ——
 # 虽然还是 HOLD，但用户明明给了条件，界面却说他没给，等于否定了他的输入。
@@ -369,18 +373,36 @@ def parse(text: str) -> dict:
         res["action"] = "revalue"
 
     # ---- 批量：一句话改一批，是这一层最危险的判断，所以判据写死 ----
+    nm = RE_NET_SCOPE.search(raw)
+    net_raw = (nm.group(1) or nm.group(2)) if nm else None
+    # 网络名和位号长得一模一样（SDA1 / SCL1 全像位号），所以顺序很重要：
+    # 先把「…上的」那一段里的名字抓出来定为网络，再把它们从待改位号里剔除。
+    # 不剔的话「把挂在 SDA1 上的电阻改成 3.3k」会被当成「改 SDA1 这颗器件」，
+    # 报「工程里没有位号 SDA1」—— 他说的是网络，不是器件。
+    nl = RE_NET_LIST.search(raw)
+    if nl:
+        net_raws = [t.strip() for t in re.split(r"[、,，和及与]", nl.group(1)) if t.strip()]
+    elif net_raw:
+        net_raws = [net_raw]
+    else:
+        net_raws = []
+    if net_raws:
+        low = {t.casefold() for t in net_raws}
+        kept = [d for d in designators if d.casefold() not in low]
+        if len(kept) != len(designators):
+            designators = kept
+            res["designators"] = list(designators)
+            res["designator"] = designators[0] if designators else None
     n_des = len(designators)
     count = parse_count(raw)
     batch_word = bool(RE_BATCH_WORD.search(raw))
     anaphora = bool(RE_ANAPHORA.search(raw))
     near_m = RE_NEAR.search(raw)
-    nm = RE_NET_SCOPE.search(raw)
-    net_raw = (nm.group(1) or nm.group(2)) if nm else None
     pkg = _parse_pkg(raw)
     # 「类型 + 值」本身就是一条能核对的条件，不必非等一个「都」字。
     # 硬件工程师写「10k 电阻改成 4.7k」是常态，缺个「把」和「都」不代表他没给范围；
     # 这里不认，就会回一句「改哪些没写」，而他明明写得很清楚。
-    cond_without_word = bool(kind_word) and bool(filter_val or pkg or net_raw)
+    cond_without_word = bool(kind_word) and bool(filter_val or pkg or net_raws)
     if res["action"] == "add":
         # 新增的「几颗」只由数量词决定。句子里出现的位号是**接入点**（U1 的 PA0），
         # 不是待改对象，不能拿它当批量信号。
@@ -427,8 +449,9 @@ def parse(text: str) -> dict:
         res["designator"] = None
     if is_batch and kind_word and not designators:
         scope["kind"] = kind_word
-    if net_raw:
-        scope["netRaw"] = net_raw
+    if net_raws:
+        scope["netRaw"] = net_raws[0]
+        scope["netRawAll"] = net_raws
     # 只报了型号没报位号：型号在板上常有多颗（4 颗 4.7k 都是同一个料号），
     # 所以这天然是「按型号圈一批」，圈出来几颗由 selector 数，不由我们猜。
     if not designators and not rng and len(parts) == 1 \

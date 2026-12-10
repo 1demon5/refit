@@ -1135,7 +1135,7 @@ def batch_delete_plan(graph: dict, dess: list[str], tracks_by_net: dict | None =
         cc = fn.cc_guard(graph, d)
         if cc:
             guards.append(cc)
-        guards += fn.function_loss(graph, d, "remove")
+        guards += fn.function_loss(graph, d, "remove", also_removing=set(found) - {d})
         # 一批里删多颗电容：同批要删的那几颗不能当作「还剩」的余量，
         # 否则两颗互相当对方的备份，都被告知「还有一颗」。
         if _prefix_of(d) == "C":
@@ -1241,6 +1241,18 @@ def batch_delete_plan(graph: dict, dess: list[str], tracks_by_net: dict | None =
     if gone:
         notes.append(f"{len(gone)} 条网络整条消失（{'、'.join(a['net'] for a in gone[:5])}）—— "
                      "这是正常的，别在当前里找它们")
+    # 「C7、C8 一起删」时两颗会各报一句「这一批把晶振负载电容都删了」，措辞几乎一样。
+    # 同一件事只说一遍 —— 重复列出来只是噪音，还会让人以为是两个问题。
+    _merged: list[dict] = []
+    _seen_crystal = False
+    for g in guards:
+        if g.get("kind") == "crystal_load_cap":
+            if _seen_crystal:
+                continue
+            _seen_crystal = True
+        _merged.append(g)
+    guards = _merged
+
     notes += critical
     if guards:
         notes.append("；".join(g["reason"] for g in guards[:3]))
@@ -1259,11 +1271,13 @@ def batch_delete_plan(graph: dict, dess: list[str], tracks_by_net: dict | None =
                      "是一头电源一头地的去耦/储能电容：删完网络都还成立，不会判悬空，"
                      "但滤波作用随之消失 —— 网络成立不等于可以删")
 
+    # 「C7、C8 一起删」时两颗会各报一句「这一批把晶振负载电容都删了」，措辞几乎一样。
+    # 同一件事只说一遍 —— 重复列出来只是噪音，还会让人以为是两个问题。
     return {
         "ok": True,
         "designators": deletable,
         "blocked": blocked,
-        "guards": guards,               # 功能约束明细：CC / 复位 / BOOT
+        "guards": guards,               # 功能约束明细：CC / 复位 / BOOT / 晶振负载电容
         "missing": missing,
         "affected": affected,
         "eco": eco,

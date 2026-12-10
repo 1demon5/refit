@@ -43,6 +43,7 @@
 | **去耦「就近」** | 距离按**焊盘最近边**算，但没有铜皮 / 电源平面 / 过孔信息：8 mm 之外的低感回路、平面割裂、回流路径全都算不出来 | 只数颗数，不判平面阻抗；焊盘解析不出来时退回器件中心（`basis: center`），连坐标都没有退回「同一条轨」（`by: rail`），理由里写明是哪一种 | `tests.test_batch.TestDecouplingPadBasis.test_same_layout_by_center_is_not_called_near`<br>`tests.test_batch.TestDecouplingRadius.test_without_pcb_coordinates_it_says_rail_not_distance` |
 | **上拉电流** | 信号网上有按键到地时，按「按下才有电流」估，没算占空比 | 措辞写「按下时」，不写「静态功耗」 | `tests.test_edit.TestPullupCurrentWording.test_button_to_ground_makes_it_a_pressed_only_load` |
 | **意图由模型补** | 正则认不出动作时，会问模型这句话想干什么；模型判错动词（把「删掉」当「查一下」）是可能的，它只是比你多认几种说法 | 默认关闭（`REFIT_LLM_INTENT=1` 才开）；只在 `action == unknown` 时问一次；输出必须过 schema（多写一个 `verdict` 就算不合格）；给的位号不在工程里 → **整句不采信**，回 NEED_INFO；判定字段压根不在 schema 里 | `tests.test_llm.TestAugment.test_a_designator_the_project_does_not_have_is_not_believed`<br>`tests.test_llm.TestTransportGuards.test_disabled_by_default` |
+| **通用功能名词（I2C / SPI / UART / CAN）** | 工具认位号、网络名、型号，**不认协议名**。「把 I2C 上拉改了」里的 `I2C` 会被当成型号去查 → 筛 0 颗；板上真叫 `SDA1`/`SCL1` 的那组它看不见 | 筛 0 颗就直说「条件『I2C』筛出 0 颗」，**认不出时绝不退回按类型粗筛**（那会把全板电阻圈进来，一份 9 颗的清单点的却不是他说的 2 颗）；要改就按网络名说「把挂在 SDA1 上的电阻改成 3.3k」 | `tests.test_batch.TestSelector.test_a_protocol_name_finds_nothing_rather_than_everything` |
 
 **这一档的共同点**：结论方向大概率对，但有一个变量在工程文件外面（数据手册、你的电路意图、铜皮）。
 

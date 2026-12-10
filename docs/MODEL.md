@@ -17,7 +17,7 @@
 意图解析是 `src/agent/intent.py` 里 30 条正则，判定是 `src/decide/` 下的规则。
 `src/agent/llm.py` 只有在你显式设了 `REFIT_LLM_INTENT=1` 且配了 key 时才会被问到，
 而且**只在正则认不出动作时**问一次。
-这意味着**没有 API key 也能跑完全部 48 判项与 294 条单测**。
+这意味着**没有 API key 也能跑完全部 48 判项与 308 条单测**。
 
 ---
 

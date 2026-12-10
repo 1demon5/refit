@@ -337,6 +337,28 @@ class TestFourLayer(unittest.TestCase):
         self.assertEqual(r.verdict, "HOLD")
         self.assertTrue(any("功能角色" in w for w in r.verdict_why))
 
+    def test_net_scope_picks_the_parts_on_that_net(self):
+        # 板上 SDA1 只挂 R3（上拉到 5V）与 U1 —— 按网络圈 + 按类型筛，落点唯一，
+        # 所以走「收窄为单颗」那条路（不是批量）。
+        r = pipeline.run("把挂在 SDA1 上的电阻改成 3.3k", str(FOUR_LAYER))
+        self.assertEqual(r.verdict, "GO")
+        e = r.ctx.get("edit") or {}
+        self.assertEqual(e.get("designator"), "R3", e)
+        self.assertEqual(e.get("from"), "4.7kΩ")
+        self.assertEqual(e.get("to"), "3.3kΩ")
+
+    def test_two_nets_in_one_sentence_are_unioned(self):
+        r = pipeline.run("把 SCL1、SDA1 上的电阻都改成 2.2k", str(FOUR_LAYER))
+        rows = (r.ctx.get("edit") or {}).get("rows") or []
+        got = sorted(x.get("designator") for x in rows)
+        self.assertEqual(got, ["R3", "R4"], f"两条网络的并集应是 R3/R4，实际 {got}")
+
+    def test_a_missing_net_is_named_not_silently_dropped(self):
+        # 并列里写错一条：不能拿剩下那条去圈（圈出来会比他以为的少），要点名说哪条没找到。
+        r = pipeline.run("把 SCL1、NOPE 上的电阻都改成 2.2k", str(FOUR_LAYER))
+        self.assertEqual(r.verdict, "NEED_INFO")
+        self.assertTrue(any("NOPE" in w for w in r.verdict_why), r.verdict_why)
+
 
 SIX_LAYER = ROOT / "samples" / "synthetic-6layer"
 

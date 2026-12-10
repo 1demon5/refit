@@ -140,10 +140,18 @@ def _pkg_match(fp: str, pkg: dict) -> bool:
     return False
 
 
-def _has_pin_on(graph: dict, des: str, net: str) -> bool:
-    for m in (graph.get("nets") or {}).get(net) or []:
-        if m.get("designator") == des:
-            return True
+def _has_pin_on(graph: dict, des: str, net) -> bool:
+    """这颗器件有没有脚挂在这条（或这几条）网络上。
+
+    net 可以是字符串，也可以是列表 —— 「SCL1、SDA1 上的电阻」是并集语义：
+    挂在任意一条上就算圈进来。并集不是猜，是他明确说了两条。
+    """
+    nets = (graph.get("nets") or {})
+    names = [net] if isinstance(net, str) else list(net or [])
+    for name in names:
+        for m in nets.get(name) or []:
+            if m.get("designator") == des:
+                return True
     return False
 
 
@@ -237,13 +245,16 @@ def select(graph: dict, scope: dict, project=None) -> dict:
                or (c.get("supplierPart") or "").upper() == p.upper(),
                "part", p)
 
-    # 5) 按网络筛
+    # 5) 按网络筛（一条或多条并列，并集）
     if scope.get("net"):
         n = scope["net"]
-        if n in (graph.get("nets") or {}):
-            narrow(lambda c, d: _has_pin_on(graph, d, n), "net", f"挂在 {n} 上")
+        names = [n] if isinstance(n, str) else list(n)
+        exists = [x for x in names if x in (graph.get("nets") or {})]
+        if len(exists) == len(names):
+            narrow(lambda c, d: _has_pin_on(graph, d, n), "net",
+                   "挂在 " + " / ".join(names) + " 上")
         else:
-            vague.append(f"网络 {n} 在板上不存在")
+            vague.append("网络 " + "、".join(x for x in names if x not in exists) + " 在板上不存在")
 
     # 7) 按邻近筛（要 PCB 坐标，读不到就说读不到）
     if scope.get("near"):

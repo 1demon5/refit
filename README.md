@@ -101,6 +101,9 @@ refit/
 
 模型在这套系统里干什么、不干什么、被什么数据证伪过：[`docs/MODEL.md`](docs/MODEL.md)。
 
+**五类常见改版怎么走完整流程**：[`docs/playbooks/`](docs/playbooks/) —— LDO / MCU 换型 / USB-C / I2C 上拉 / 晶振，每份都带真跑出来的输出与边界。
+真跑过的句子对照表（这句会得到什么结论）：[`docs/CASES.md`](docs/CASES.md)。
+
 ---
 
 ## 验收看板（一页看完）
@@ -548,7 +551,7 @@ python -m src.demo
 #### 想一条命令跑完上面这些 + 单测 + 一个真实推演
 
 ```bash
-bash tools/reproduce.sh          # 判项 → 单测（294 条）→ 删除 C5 的完整推演
+bash tools/reproduce.sh          # 判项 → 单测（308 条）→ 删除 C5 的完整推演
 bash tools/reproduce.sh --fast   # 只跑判项 + 推演，约 10 秒
 ```
 
@@ -559,7 +562,18 @@ bash tools/reproduce.sh --fast   # 只跑判项 + 推演，约 10 秒
 bash tools/fetch-4layer-sample.sh && python tools/make-6layer-variant.py
 ```
 
-取回样本后再跑，就是 294 条全跑。运行环境只用 Python 标准库（`unittest`，不需要 pytest）。
+取回样本后再跑，就是 308 条全跑。运行环境只用 Python 标准库（`unittest`，不需要 pytest）。
+
+#### 想更新线上那个演示站
+
+```bash
+bash tools/publish.sh                     # 导出 → 校验 → 同步到 Pages 工作区
+bash tools/publish.sh --commit "app: 重新导出"   # 顺带提交（不 push）
+```
+
+四步里任何一步不合格就停（判项失败数不为 0、用例数不足、缺 `stats.json`、
+`index.html` 少了体检明细样式）——**不把半份产物推上线**。
+push 故意不放进脚本：本机代理不稳时 push 会连挂，同步与推送是两件事。
 
 ### 第二步 · 环境体检（可选，为现场模式准备）
 

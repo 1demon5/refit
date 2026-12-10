@@ -117,7 +117,8 @@ def cc_guard(graph: dict, des: str, value: dict | None = None) -> dict | None:
     }
 
 
-def function_loss(graph: dict, des: str, action: str = "remove") -> list[dict]:
+def function_loss(graph: dict, des: str, action: str = "remove",
+                  also_removing: set[str] | None = None) -> list[dict]:
     """删 / 改一颗挂在功能网络上的器件，会丢哪块功能。
 
     网络成员数 ≥2 不代表没事 —— 复位按键删了，NRST 还剩 3 个成员，
@@ -126,12 +127,27 @@ def function_loss(graph: dict, des: str, action: str = "remove") -> list[dict]:
     **只对功能本体强制 HOLD**（按键 = SW、晶振 = Y、连接器 = J）：
     挂在 NRST 上的上拉电阻删了确实有影响，但多数 MCU 内部自带上拉，
     和「复位按键丢失」不是一个量级 —— 那一类只提示，不逼停。
+
+    **一个有意的例外：晶振负载电容。** 它和普通上拉不是一回事 —— 负载电容
+    CL = C1·C2/(C1+C2) + C_stray，是按两颗串起来的等效值算的。删掉其中一颗，
+    另一颗就单独承受整个 CL，频率偏、起振余量掉，板上不一定看得出来。
+    所以「删完这条晶振网络上再没有电容」时按 HOLD 处理，而不是只给一句 note。
+    仍然有另一颗在场时，照旧只 note（那是正常改值，不是拆掉一半）。
     """
     out: list[dict] = []
     pre = _prefix_of(des)
     comp = (graph.get("components") or {}).get(des) or {}
     hard = pre in FUNCTION_PART_HINT
+    nets = graph.get("nets") or {}
     pins = [p for p in (graph.get("pins") or {}).values() if p.get("designator") == des]
+    drop = set(also_removing or ())
+    # 同一批里还删了哪些晶振负载电容 —— 「C7、C8 一起删」和「只删 C7」不是一回事，
+    # 措辞必须分开：两颗都删是「晶振没有负载电容了」，只删一颗是「剩下那颗独自承受 CL」。
+    drop_crystal_caps = [x for x in drop
+                         if _prefix_of(x) == "C"
+                         and any(_net_matches(p.get("net") or "", FUNCTION_NETS) == "晶振"
+                                 for p in (graph.get("pins") or {}).values()
+                                 if p.get("designator") == x)]
     for p in pins:
         net = p.get("net") or ""
         if not net or is_gnd(net) or is_rail(net):
@@ -152,19 +168,47 @@ def function_loss(graph: dict, des: str, action: str = "remove") -> list[dict]:
                            f"{'删掉' if action == 'remove' else '改动'}它，"
                            f"{tag}功能就没了 —— 这条网络剩下几个成员都救不回来"),
             })
-        else:
-            out.append({
-                "kind": "function_net_part",
-                "net": net,
-                "tag": tag,
-                "designator": des,
-                "part": comp.get("manufacturerPart") or "",
-                "level": "note",
-                "reason": (f"{des} 挂在 {net}（{tag}通路）上。"
-                           f"{'删掉' if action == 'remove' else '改动'}它，"
-                           f"{tag}外围会跟着变 —— 和「{tag}功能本体丢失」不是一个量级，"
-                           "但要一起复核"),
-            })
+            continue
+        # 晶振负载电容：这条网络上除它以外一颗 C 都不剩 → 提级为 HOLD
+        if pre == "C" and tag == "晶振" and action == "remove":
+            others = [m for m in (nets.get(net) or [])
+                      if m.get("designator") != des
+                      and m.get("designator") not in drop
+                      and _prefix_of(m.get("designator") or "") == "C"]
+            if not others:
+                if drop_crystal_caps:
+                    reason = (f"这一批把晶振的负载电容一起删了（{des} 与 "
+                               f"{'、'.join(sorted(drop_crystal_caps))}）。"
+                               "晶振就没有负载电容了 —— 频率和起振余量都要按手册 CL "
+                               "重新配（或换内置负载电容的型号），不能靠「反正有两颗」推断")
+                else:
+                    reason = (f"{des} 是 {net} 上唯一的负载电容。"
+                              "负载电容是按两颗串联（CL = C1·C2/(C1+C2) + 杂散）折算的，"
+                              "删掉一颗，剩下的那颗单独承受整个 CL —— 频率会偏、起振余量会掉，"
+                              "而板上不一定看得出来。要省器件就两颗一起按新 CL 重算，"
+                              "别只拆一半")
+                out.append({
+                    "kind": "crystal_load_cap",
+                    "net": net,
+                    "tag": tag,
+                    "designator": des,
+                    "part": comp.get("manufacturerPart") or "",
+                    "level": "HOLD",
+                    "reason": reason,
+                })
+                continue
+        out.append({
+            "kind": "function_net_part",
+            "net": net,
+            "tag": tag,
+            "designator": des,
+            "part": comp.get("manufacturerPart") or "",
+            "level": "note",
+            "reason": (f"{des} 挂在 {net}（{tag}通路）上。"
+                       f"{'删掉' if action == 'remove' else '改动'}它，"
+                       f"{tag}外围会跟着变 —— 和「{tag}功能本体丢失」不是一个量级，"
+                       "但要一起复核"),
+        })
     return out
 
 

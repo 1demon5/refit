@@ -133,5 +133,38 @@ class TestCoverageMap(unittest.TestCase):
             self.assertIn(name, self.md, f"覆盖地图少了「{name}」这一档")
 
 
+PLAYBOOKS = ROOT / "docs" / "playbooks"
+
+
+class TestPlaybookPins(unittest.TestCase):
+    """playbook 里写的「钉住它的测试」也必须真的还在。
+
+    为什么单独一条：playbook 是**给用户照着做的**，里面每个 `tests.xxx` 都是
+    「这条规矩有人守」的凭据。测试改名或被删而 playbook 没跟，用户按它做的
+    最后一层保障就是空的 —— 而且看不出来。
+
+    这里只核「存在」，不核「够不够」—— 后者是覆盖地图的事。
+    """
+
+    def test_every_referenced_test_still_exists(self):
+        self.assertTrue(PLAYBOOKS.is_dir(), "playbooks 目录没了，是不是被挪走了")
+        missing = []
+        for md in sorted(PLAYBOOKS.glob("*.md")):
+            for tid in set(RE_TEST_ID.findall(md.read_text(encoding="utf-8"))):
+                parts = tid.split(".")
+                try:
+                    mod = importlib.import_module(".".join(parts[:2]))
+                    getattr(getattr(mod, parts[2]), parts[3])
+                except Exception as exc:                  # noqa: BLE001
+                    missing.append(f"{md.name}: {tid}  ({type(exc).__name__}: {exc})")
+        self.assertEqual(missing, [], "playbook 引用的测试不存在了：\n" + "\n".join(missing))
+
+    def test_every_playbook_has_a_test_section(self):
+        """没有「钉住它的测试」的 playbook 是宣传材料，不是实测记录。"""
+        bare = [p.name for p in sorted(PLAYBOOKS.glob("*.md"))
+                if p.name != "README.md" and not RE_TEST_ID.findall(p.read_text(encoding="utf-8"))]
+        self.assertEqual(bare, [], "这些 playbook 一条测试都没钉：" + "、".join(bare))
+
+
 if __name__ == "__main__":
     unittest.main()

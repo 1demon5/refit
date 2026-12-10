@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from src.agent import intent  # noqa: E402
-from src.decide import edit, selector  # noqa: E402
+from src.decide import edit, selector, functional  # noqa: E402
 
 
 def mk(components: dict, nets: dict) -> dict:
@@ -236,6 +236,31 @@ class TestSelector(unittest.TestCase):
         r = selector.select(self.g, {"kind": "resistor", "net": "V33"})
         self.assertEqual(r["targets"], ["R3"])
 
+    def test_net_list_is_a_union(self):
+        # 「SIG、SIG2 上的电阻」= 挂在任意一条上就算。并集不是猜：两条都是他说的。
+        r = selector.select(self.g, {"kind": "resistor", "net": ["SIG", "SIG2"]})
+        self.assertEqual(r["targets"], ["R1", "R2"])
+        rule = [x for x in r["rules"] if x["type"] == "net"][0]
+        self.assertIn("SIG", rule["text"])
+        self.assertIn("SIG2", rule["text"])
+
+    def test_net_list_names_the_missing_one(self):
+        r = selector.select(self.g, {"kind": "resistor", "net": ["SIG", "NOPE"]})
+        self.assertTrue(any("NOPE" in v for v in r["vague"]),
+                        "并列里有一条不存在，必须点名是哪条，不能拿剩下那条去圈")
+
+    def test_a_protocol_name_finds_nothing_rather_than_everything(self):
+        # 「I2C」是协议名，不是位号、不是网络名、也不是型号。工具认不出它 ——
+        # 关键在于**认不出时绝不能退回按类型粗筛**：那会把全板电阻圈进来，
+        # 用户看着一份 9 颗的清单点确认，改的却不是他说的那两颗。
+        g = mk({"R1": ("X", 2, "R0402", "4.7kΩ"), "R2": ("X", 2, "R0402", "4.7kΩ"),
+                "R3": ("X", 2, "R0402", "10kΩ")},
+               {"SDA1": [("R1", 1)], "SCL1": [("R2", 1)], "V33": [("R3", 1)]})
+        it = intent.parse("把 I2C 的上拉电阻都改成 4.7k")
+        r = selector.select(g, it["scope"])
+        self.assertFalse(r["ok"], "认不出 I2C 就直说圈不到，不能悄悄按类型粗筛")
+        self.assertEqual(r["targets"], [], "不许把全板电阻当成「I2C 上拉」")
+
     def test_empty_result_is_not_ok(self):
         r = selector.select(self.g, {"value": {"label": "47uF"}})
         self.assertFalse(r["ok"])
@@ -305,6 +330,20 @@ class TestBatchIntent(unittest.TestCase):
         for q in ("把 R5 改成 10k", "删除 U1", "查一下 U1"):
             r = intent.parse(q)
             self.assertFalse(r["batch"], q)
+
+    def test_a_net_name_is_not_taken_as_a_designator(self):
+        # SDA1 长得跟位号一模一样。不把它认成网络，就会回「工程里没有位号 SDA1」——
+        # 他说的是「挂在这条网络上的器件」，不是「这颗器件」。
+        r = intent.parse("把挂在 SDA1 上的电阻改成 3.3k")
+        self.assertEqual(r["scope"]["netRaw"], "SDA1")
+        self.assertEqual(r["designators"], [], "网络名不能落在待改位号里")
+
+    def test_two_nets_in_one_sentence_are_both_kept(self):
+        # 并列两条：「SCL1、SDA1 上的」。只留紧挨着「上的」那一个，会少圈一条网络的器件 ——
+        # 少改一颗在板子上看不出来，所以两条都必须留着。
+        r = intent.parse("把 SCL1、SDA1 上的电阻都改成 2.2k")
+        self.assertEqual(r["scope"]["netRawAll"], ["SCL1", "SDA1"])
+        self.assertEqual(r["designators"], [])
 
 
 if __name__ == "__main__":
@@ -629,6 +668,59 @@ class TestFunctionalGuards(unittest.TestCase):
         self.assertTrue(plan["ok"])
         self.assertEqual(plan["designators"], ["C3"])
         self.assertEqual({b["designator"] for b in plan["blocked"]}, {"C1", "C2"})
+
+    # ---- 晶振负载电容 ----
+    def _xtal_graph(self, extra_cap_on_in: bool = False):
+        comps = {"Y1": ("X3225", 4, "XTAL", ""),
+                 "C1": ("X", 2, "C0402", "20pF"),
+                 "C2": ("X", 2, "C0402", "20pF"),
+                 "U1": ("MCU", 8, "QFN")}
+        nets = {"OSC_IN": [("C1", "1"), ("Y1", "1"), ("U1", "1")],
+                "OSC_OUT": [("C2", "1"), ("Y1", "3"), ("U1", "2")],
+                "GND": [("C1", "2"), ("C2", "2"), ("Y1", "2"), ("Y1", "4")]}
+        if extra_cap_on_in:
+            comps["C3"] = ("X", 2, "C0402", "20pF")
+            nets["OSC_IN"].append(("C3", "1"))
+            nets["GND"].append(("C3", "2"))
+        return mk(comps, nets)
+
+    def test_last_load_cap_on_a_crystal_net_is_hold(self):
+        # 负载电容是按两颗串联折算的。删掉 OSC_IN 上唯一那颗，
+        # 剩下的 C2 独自承受整个 CL —— 频率偏、起振余量掉，板上看不出来。
+        # 以前这条判 GO 只附一句提示，等于放行。
+        g = self._xtal_graph()
+        gs = functional.function_loss(g, "C1", "remove")
+        hard = [x for x in gs if x.get("level") == "HOLD"]
+        self.assertEqual(len(hard), 1, gs)
+        self.assertEqual(hard[0]["kind"], "crystal_load_cap")
+        self.assertIn("唯一的负载电容", hard[0]["reason"])
+
+    def test_a_second_cap_on_the_same_net_keeps_it_a_note(self):
+        # 同一条网络上还有另一颗 C：这是正常改值，不是拆掉一半，不应逼停
+        g = self._xtal_graph(extra_cap_on_in=True)
+        gs = functional.function_loss(g, "C1", "remove")
+        self.assertFalse([x for x in gs if x.get("level") == "HOLD"], gs)
+
+    def test_deleting_both_load_caps_says_so_in_one_sentence(self):
+        # 两颗一起删：措辞必须是「晶振没有负载电容了」，不能沿用
+        # 「剩下那颗独自承受 CL」——那句话在此时已经不成立。
+        g = self._xtal_graph()
+        gs = functional.function_loss(g, "C1", "remove", also_removing={"C2"})
+        hard = [x for x in gs if x.get("level") == "HOLD"]
+        self.assertEqual(len(hard), 1, gs)
+        self.assertIn("一起删了", hard[0]["reason"])
+        self.assertNotIn("剩下的那颗", hard[0]["reason"])
+
+    def test_crystal_body_loss_is_hold_on_every_net(self):
+        # 删晶振本体（Y）是「功能没了」，不是「少一颗电容」。它挂在两条网络上，
+        # 两条都要报，不能只报一条 —— 只报一条会让人以为另一条没事。
+        g = self._xtal_graph()
+        gs = functional.function_loss(g, "Y1", "remove")
+        hard = [x for x in gs if x.get("kind") == "function_loss"]
+        self.assertEqual(len(hard), 2, gs)
+        self.assertEqual({x["net"] for x in hard}, {"OSC_IN", "OSC_OUT"})
+        self.assertTrue(all(x["level"] == "HOLD" for x in hard))
+        self.assertIn("晶振功能就没了", hard[0]["reason"])
 
 
 class TestDecouplingCounts(unittest.TestCase):

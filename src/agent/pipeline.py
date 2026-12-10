@@ -233,19 +233,28 @@ class Run:
         graph = self.ctx["graph"]
         scope = dict(it.get("scope") or {})
 
-        # 「3V3 上的」这类网络限定：先核这条网络在不在板上，不在就直说，不退回全板
+        # 「3V3 上的」这类网络限定：先核这条网络在不在板上，不在就直说，不退回全板。
+        # 「SCL1、SDA1 上的」是并列几条，逐个都要核 —— 有一条不存在，就说明白是哪一条，
+        # 而不是拿剩下那条去圈（圈出来的会比他以为的少，少改一颗在板上看不出来）。
         if scope.get("netRaw") and not scope.get("net"):
-            raw_net = scope["netRaw"]
-            hit = next((n for n in graph["nets"] if n.upper() == raw_net.upper()), None)
-            if hit is None:
-                same = sorted(n for n in graph["nets"] if raw_net.upper() in n.upper())
-                return None, self.stop(
-                    "NEED_INFO",
-                    [f"板上没有网络 {raw_net}"
-                     + (f"，相近的有：{'、'.join(same[:8])}" if same else "")
-                     + f"（共 {len(graph['nets'])} 条网络）"],
-                    "scope", "圈定范围", f"网络 {raw_net} 不存在")
-            scope["net"] = hit
+            raws = scope.get("netRawAll") or [scope["netRaw"]]
+            hits: list[str] = []
+            for raw_net in raws:
+                hit = next((n for n in graph["nets"] if n.upper() == raw_net.upper()), None)
+                if hit is None:
+                    same = sorted(n for n in graph["nets"] if raw_net.upper() in n.upper())
+                    if len(raws) == 1:
+                        head = (f"板上没有网络 {raw_net}，相近的有：{'、'.join(same[:8])}，"
+                                if same else f"板上没有网络 {raw_net}，")
+                    else:
+                        head = (f"你写的 {len(raws)} 条网络里，{raw_net} 不在板上，"
+                                + (f"相近的有：{'、'.join(same[:8])}，" if same else ""))
+                    return None, self.stop(
+                        "NEED_INFO",
+                        [head + f"共 {len(graph['nets'])} 条网络"],
+                        "scope", "圈定范围", f"网络 {raw_net} 不存在")
+                hits.append(hit)
+            scope["net"] = hits[0] if len(hits) == 1 else hits
 
         sel = sel_mod.select(graph, scope, self.project)
         self.ctx["scope"] = sel
