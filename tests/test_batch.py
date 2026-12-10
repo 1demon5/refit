@@ -588,6 +588,48 @@ class TestFunctionalGuards(unittest.TestCase):
         joined = " ".join(plan["notes"])
         self.assertNotIn("R1", joined, "共享电源轨/地的 R1 不该被算成 RC 伙伴")
 
+    def test_single_rc_partner_also_excludes_rails(self):
+        # 单颗路径以前没做这个过滤：把 R5 改成 10k 会说「同一网络还挂着 C1、C2、C3、C15」，
+        # 可那几颗是 5V 去耦，根本不在这条信号的 RC 里 —— 26 个预演句之一，明显错话。
+        g = mk({"R5": ("X", 2, "R0402", "4.7kΩ"),
+                "C1": ("X", 2, "C0402", "100nF"),
+                "C2": ("X", 2, "C0402", "22uF")},
+               {"5V": [("R5", "1"), ("C1", "1"), ("C2", "1")],
+                "GND": [("C1", "2"), ("C2", "2"), ("R5", "2")],
+                "SCL2": [("R5", "2")]})
+        p = edit.revalue_plan(g, "R5", edit.parse_value("10k", "resistor"))
+        self.assertTrue(p["ok"])
+        joined = " ".join(p["notes"])
+        self.assertNotIn("同一网络还挂着", joined,
+                         "电源/地上的去耦电容被当成 R5 的 RC 伙伴了")
+
+    # ---- 储能电容 ----
+    def test_bulk_cap_reduced_to_hf_is_blocked(self):
+        # 22µF 换成 1µF：网络全对，但 LDO/DC-DC 的输入输出储能被抽掉了。
+        # 以前这条判 GO，清单照出 —— 「所有电容改 1uF」里最容易被连带改坏的一类。
+        g = mk({"C1": ("X", 2, "C0402", "22uF"), "C2": ("X", 2, "C0402", "100nF"),
+                "U1": ("X", 8, "SOP-8")},
+               {"5V": [("C1", "1"), ("C2", "1"), ("U1", "1")],
+                "GND": [("C1", "2"), ("C2", "2"), ("U1", "2")]})
+        p = edit.revalue_plan(g, "C1", edit.parse_value("1uF", "capacitor"))
+        self.assertFalse(p["ok"])
+        self.assertEqual(p["guard"]["kind"], "bulk_cap")
+        self.assertIn("储能", p["error"])
+        # 100nF 换成 1µF 是正常微调，不能被这条误伤
+        ok = edit.revalue_plan(g, "C2", edit.parse_value("1uF", "capacitor"))
+        self.assertTrue(ok["ok"])
+
+    def test_bulk_cap_in_batch_is_blocked_not_listed(self):
+        g = mk({"C1": ("X", 2, "C0402", "22uF"), "C2": ("X", 2, "C0402", "4.7uF"),
+                "C3": ("X", 2, "C0402", "100nF")},
+               {"5V": [("C1", "1"), ("C2", "1"), ("C3", "1")],
+                "GND": [("C1", "2"), ("C2", "2"), ("C3", "2")]})
+        plan = edit.batch_revalue_plan(g, ["C1", "C2", "C3"],
+                                       edit.parse_value("1uF", "capacitor"))
+        self.assertTrue(plan["ok"])
+        self.assertEqual(plan["designators"], ["C3"])
+        self.assertEqual({b["designator"] for b in plan["blocked"]}, {"C1", "C2"})
+
 
 class TestDecouplingCounts(unittest.TestCase):
     """去耦按「就近还剩几颗高频去耦」判，不是「这条轨上还有没有电容」。

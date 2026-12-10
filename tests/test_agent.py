@@ -685,3 +685,67 @@ class TestHealthBench(unittest.TestCase):
         self.assertEqual(r["hit"], r["total"], f"漏检 {r['total'] - r['hit']} 项")
         self.assertGreaterEqual(r["rate"], r["targets"]["rate_min"])
         self.assertLessEqual(r["false_errors"], r["targets"]["false_positive_max"])
+
+
+class TestHealthFalsePositives(unittest.TestCase):
+    """电气体检在官方四层样本上的三条误报（2026-12-09 核验报告 2.2-A）。
+
+    误报比漏检更伤：评委点开「检查一下这块板」看到 error 5，第一反应是这工具不准。
+    这一组把三条各自钉住：单值规格被当成区间、上拉耐压被当成供电上限、明细被丢掉。
+    """
+
+    def _g(self, supply: str, rail: float = 5.0):
+        return {
+            "components": {"U4": {"designator": "U4", "voltageSupply": supply,
+                                  "value": "", "footprintName": "SOT-23-5"}},
+            "pins": {"U4.1": {"designator": "U4", "pinNumber": "1",
+                              "pinName": "VIN", "net": "5V"},
+                     "U4.2": {"designator": "U4", "pinNumber": "2",
+                              "pinName": "GND", "net": "GND"}},
+            "nets": {"5V": {}, "GND": {}},
+        }
+
+    def test_single_value_supply_is_an_upper_limit_only(self):
+        from src.health import inspect as hi
+        self.assertEqual(hi.parse_supply("6V"), (None, 6.0),
+                         "单值在料库里是最高供电电压，不是「下限 6V」")
+        self.assertEqual(hi.parse_supply("3V~3.6V"), (3.0, 3.6))
+
+    def test_five_volts_on_a_six_volt_part_is_not_an_error(self):
+        from src.health import inspect as hi
+        res = hi.inspect(self._g("6V"), {"5V": 5.0})
+        self.assertEqual(res["summary"]["error"], 0,
+                         "5V 接「6V」器件被判成「低于下限」—— 这就是 U4 那条误报")
+
+    def test_a_real_upper_limit_violation_is_still_caught(self):
+        from src.health import inspect as hi
+        res = hi.inspect(self._g("3V~3.6V"), {"5V": 5.0})
+        self.assertEqual([f["rule"] for f in res["findings"] if f["severity"] == "error"],
+                         ["SUPPLY_OUT_OF_RANGE"])
+
+    def test_pullup_above_supply_is_a_warning_not_an_error(self):
+        # R3 把 SDA1 上拉到 5V，U1 供电上限 3.3V：引脚是否 5V 耐受要查手册，
+        # 按供电上限直接判 error 会把正常设计（I2C 5V 上拉）打成缺陷。
+        from src.health import inspect as hi
+        g = {
+            "components": {
+                "R3": {"designator": "R3", "value": "4.7kΩ", "voltageSupply": ""},
+                "U1": {"designator": "U1", "value": "", "voltageSupply": "3.3V"},
+            },
+            "pins": {"R3.1": {"designator": "R3", "pinNumber": "1", "pinName": "", "net": "5V"},
+                     "R3.2": {"designator": "R3", "pinNumber": "2", "pinName": "", "net": "SDA1"},
+                     "U1.1": {"designator": "U1", "pinNumber": "1", "pinName": "", "net": "SDA1"}},
+            "nets": {"5V": {}, "SDA1": {}},
+        }
+        res = hi.inspect(g, {"5V": 5.0})
+        hit = [f for f in res["findings"] if f["rule"] == "PULLUP_DOMAIN_MISMATCH"]
+        self.assertTrue(hit, "上拉超供电上限仍要提示，只是不能判 error")
+        self.assertEqual(hit[0]["severity"], "warn")
+        self.assertIn("手册", hit[0]["detail"])
+
+    def test_audit_keeps_findings_detail(self):
+        # 只存 summary 的话，界面只剩「error 5」，看不到是哪 5 条 —— 等于让人相信一个数字。
+        from src.agent import pipeline as pl
+        r = pl.run("检查一下这块板", str(GRAPH_C))
+        self.assertIn("findings", r.ctx["health"])
+        self.assertTrue(all("detail" in f for f in r.ctx["health"]["findings"]))

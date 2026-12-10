@@ -478,6 +478,14 @@ class Run:
         value = it.get("value") or {}
         plan = edit_mod.batch_revalue_plan(graph, targets, value)
         if not plan.get("ok"):
+            # 全批被功能约束拦下（储能电容 / 晶振负载 / CC 下拉）= 「这么改会坏」，
+            # 不是「缺信息」。以前一律 NEED_INFO，会把已经知道会坏的事说成没听懂。
+            if plan.get("blocked") and not plan.get("noop"):
+                return self.stop("REFUSE",
+                                 [f"{b['designator']}：{b['reason']}" for b in plan["blocked"][:3]]
+                                 + [f"这一批 {len(targets)} 颗：" + "、".join(targets[:8])],
+                                 "revalue", "批量改值",
+                                 (plan.get("error") or "全批被拦下")[:80])
             # error 里已经带了前几颗的原因，不再逐条重复一遍
             why = [plan.get("error") or "改不了"]
             why.append(f"这一批 {len(targets)} 颗：" + "、".join(targets[:8]))
@@ -1311,7 +1319,10 @@ class Run:
 
         rails = health_mod.infer_rails(list(graph["nets"]))
         hres = health_mod.inspect(graph, rails)
-        self.ctx["health"] = {"before": hres["summary"], "new": [], "gone": []}
+        # 明细必须落进 ctx：只存 summary 的话，界面上就只剩「error 5」，
+        # 评委看不到是哪 5 条，也没法核对 —— 等于让人相信一个数字。
+        self.ctx["health"] = {"before": hres["summary"], "new": [], "gone": [],
+                              "findings": hres["findings"]}
         self.step("health", "电气裕量体检", "PASS" if not hres["summary"]["error"] else "FAIL",
                   f"error {hres['summary']['error']} / warn {hres['summary']['warn']}")
 
@@ -1343,10 +1354,19 @@ class Run:
             self.step("board", "板框与接口", "SKIP", f"跳过：{e}")
 
         bad = [s for s in self.steps if s["status"] == "FAIL"]
+        warns = [f for f in (hres.get("findings") or []) if f.get("severity") == "warn"]
         self.verdict = "GO" if not bad else "HOLD"
         self.verdict_why = ["只体检，未改任何东西"]
         if bad:
             self.verdict_why += [f"{s['title']}：{s['detail']}" for s in bad]
+        if not bad and warns:
+            # 没有 error 级问题，但有要人看一眼的提示 —— 不给 GO。
+            # GO 的文案是「可以改，按清单落地」，体检根本没有清单；
+            # 给 GO 等于替人把 4 条待核验当成没事。
+            self.verdict = "HOLD"
+            self.verdict_why.append(
+                f"{len(warns)} 条提示要你看一眼（不是 error）："
+                + "；".join(f"{w['detail']}" for w in warns[:3]))
         return self
 
 

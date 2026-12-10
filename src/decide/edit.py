@@ -876,6 +876,19 @@ def revalue_plan(graph: dict, des: str, value: dict) -> dict:
                           f"改成 {value.get('label') or '新值'} 会让晶振不起振。"
                           "要改请单独说这颗并确认容值，不要混在批量里")}
 
+    # 储能电容（≥4.7µF）改成小容值：网络全对，但 LDO/DC-DC 的稳定性与瞬态被抽掉了。
+    # 这一条最容易藏在「把 100nF 都改成 1uF」「所有电容改成 1uF」这类批量句里。
+    # 阈值取 4.7µF 而不是 10µF：4.7µF 正是 LDO 输出电容的常见取值，改到 1µF 是 1/5。
+    if prefix == "C":
+        from_si = (parse_value(comp.get("value") or "", "capacitor") or {}).get("si") or 0
+        to_si = value.get("si") or 0
+        if from_si >= 4e-6 and 0 < to_si <= 1e-6:
+            return {"ok": False, "blocked": True,
+                    "guard": {"kind": "bulk_cap", "level": "HOLD"},
+                    "error": (f"{des}（{comp.get('value')}）是储能电容，"
+                              f"改成 {value.get('label') or '小容值'} 等于把输入/输出储能抽掉 —— "
+                              "LDO/DC-DC 的稳定性和瞬态要重新算。要改请单独说这颗，不要混在批量里")}
+
     old = comp.get("value") or ""
     new = value.get("label") or ""
     k = kind_from_designator(des)
@@ -889,14 +902,16 @@ def revalue_plan(graph: dict, des: str, value: dict) -> dict:
     si_old = parse_value(old or "", "resistor" if prefix == "R" else None)
     if si_old and value.get("si") and si_old["si"]:
         ratio = value["si"] / si_old["si"]
-        notes.append(f"值是原来的 {ratio:.3g} 倍（{old} → {new}）"
-                     + ("，同一网络上的 RC 时间常数、分压比会跟着变" if prefix in ("R", "C") else ""))
+        notes.append(f"值是原来的 {ratio:.3g} 倍（{old} → {new}）")
 
-    # 同一网络上的另一颗 RC，会一起影响时间常数 —— 只有两颗都在同一网络时才提
+    # 同一网络上的另一颗 RC，会一起影响时间常数 —— 只有两颗都在**信号网**上才提。
+    # 电源/地不算：R5 是 I2C 上拉，同网络的 C1/C2/C3/C15 是 5V 去耦，
+    # 它们不参与这条信号的 RC（批量路径早就这么过滤了，单颗路径以前漏了）。
     if prefix in ("R", "C") and si_old:
         partner = "C" if prefix == "R" else "R"
         my_nets = {p.get("net") for p in (graph.get("pins") or {}).values()
-                   if p.get("designator") == des and p.get("net")}
+                   if p.get("designator") == des and p.get("net")
+                   and not is_rail(p.get("net")) and not is_gnd(p.get("net"))}
         near = sorted({q["designator"] for q in (graph.get("pins") or {}).values()
                        if q.get("designator", "").startswith(partner)
                        and q.get("net") in my_nets})

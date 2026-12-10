@@ -20,7 +20,7 @@
 
 | 编号 | 验收项 | 通过判据 | 状态 | 证据 |
 |---|---|---|---|---|
-| A10 | **缺陷检出率** | 注入 12 个已知隐患，检出 ≥11（≥90%）；3 个正常工程上误报 ≤1 项/工程 | ✅ 12/12（100%）· 误报 0 error（详见 docs/health.md 对 100% 的限定说明） | `docs/health.md` · `evidence/health/bench.json` |
+| A10 | **缺陷检出率** | 注入 12 个已知隐患，检出 ≥11（≥90%）；3 个正常工程上误报 ≤1 项/工程 | ✅ 12/12（100%）· 3 块评测板 error 0；**另加官方四层样本（294 器件）回归：error 0，4 条「上拉高于器件供电上限」如实报 warn**（引脚 5V 耐受要查手册，不判 error；2026-12-10 修掉 U4 单值规格误报、PM4 上拉误判 error、明细不显示三处） | `docs/health.md` · `evidence/health/bench.json` · `tests/test_agent.py::TestHealthFalsePositives` |
 | A11 | **改版不引入新隐患** | 改版后复检与改版前清单对比，新增隐患数 = 0（计划内除外） | ✅ 五个案例新增均为 0（A/B/C/D/E） | `src/health/delta.py` |
 
 ## 三、兼容性与交付

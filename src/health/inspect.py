@@ -58,6 +58,25 @@ def parse_range(text: str) -> tuple[float, float] | None:
     return (vals[0], vals[-1])
 
 
+def parse_supply(text: str) -> tuple[float | None, float | None] | None:
+    """供电规格：'3V~3.6V' → (3, 3.6)；单值 '6V' → (None, 6)。
+
+    料库里的单值 `Voltage - Supply` 通常是**最高供电电压**，不是一段区间。
+    把它当 (6,6) 会把 5V 判成「低于下限 6V」——官方四层样本的 U4 就是这么被误报的。
+    所以单值只拿来判上限，下限留空、不猜。
+    """
+    if not text:
+        return None
+    s = str(text).replace("～", "~")
+    nums = re.findall(r"(\d+(?:\.\d+)?)\s*(kV|mV|V)", s, re.I)
+    if not nums:
+        return None
+    vals = sorted(float(n) * UNIT[u.lower()] for n, u in nums)
+    if len(vals) == 1:
+        return (None, vals[0])
+    return (vals[0], vals[-1])
+
+
 def parse_capacitance(text: str) -> float | None:
     """'10uF' → 10e-6；'100nF' → 100e-9；'1mF' → 1e-3。返回法拉。"""
     if not text:
@@ -164,13 +183,18 @@ def rule_cap_derating(graph: dict, rails: dict[str, float], factor: float = 1.2)
 
 
 def rule_supply_range(graph: dict, rails: dict[str, float]) -> list[dict]:
-    """R2：器件电源脚所接网络的电压必须在 Voltage - Supply 范围内。"""
+    """R2：器件电源脚所接网络的电压必须在 Voltage - Supply 范围内。
+
+    单值规格当**上限**用（见 `parse_supply`）：料库里写「6V」是最大供电电压，
+    不是「下限 6V」。下限只有写了区间的器件才判。
+    """
     out = []
     for d, c in graph["components"].items():
-        rng = parse_range(c.get("voltageSupply") or "")
+        rng = parse_supply(c.get("voltageSupply") or "")
         if rng is None:
             continue
         vmin, vmax = rng
+        spec = f"{vmin:g}~{vmax:g}V" if vmin is not None else f"上限 {vmax:g}V"
         for pp in pins_on_nets(graph, d):
             net, pin, pname = pp["net"], pp["pinNumber"], pp["pinName"]
             u = rails.get(net)
@@ -178,13 +202,13 @@ def rule_supply_range(graph: dict, rails: dict[str, float]) -> list[dict]:
                 continue
             if not POWER_PIN_RE.match(pname) or BAT_PIN_RE.match(pname):
                 continue        # 电池端子/信号脚不按供电范围判
-            if u > vmax + 1e-9:
+            if vmax is not None and u > vmax + 1e-9:
                 out.append({"rule": "SUPPLY_OUT_OF_RANGE", "severity": "error", "ref": d, "net": net,
-                            "detail": f"{d}.{pin} 接 {net}({u:g}V)，器件供电范围 {vmin:g}~{vmax:g}V，超上限",
+                            "detail": f"{d}.{pin} 接 {net}({u:g}V)，器件供电{spec}，超上限",
                             "suggest": "改接合规电压域，或换宽压器件"})
-            elif u < vmin - 1e-9:
+            elif vmin is not None and u < vmin - 1e-9:
                 out.append({"rule": "SUPPLY_OUT_OF_RANGE", "severity": "error", "ref": d, "net": net,
-                            "detail": f"{d}.{pin} 接 {net}({u:g}V)，器件供电范围 {vmin:g}~{vmax:g}V，低于下限",
+                            "detail": f"{d}.{pin} 接 {net}({u:g}V)，器件供电{spec}，低于下限",
                             "suggest": "提高供电电压或换低压器件"})
     return out
 
@@ -227,7 +251,12 @@ def rule_decoupling(graph: dict, rails: dict[str, float], min_cap: float = 100e-
 
 
 def rule_pullup_domain(graph: dict, rails: dict[str, float]) -> list[dict]:
-    """R4：电阻一端接轨、另一端接信号时，轨电压不得超出信号上器件的供电上限。"""
+    """R4：电阻一端接轨、另一端接信号时，轨电压是否超出该信号上器件的**供电上限**。
+
+    这条只能给 warn，不能给 error：`Voltage - Supply` 是芯片自己的供电上限，
+    不等于它 IO 的输入耐压。5V 上拉 3.3V 器件在 I2C 上很常见（引脚 5V 耐受），
+    按供电上限直接判 error 会把正常设计打成缺陷。
+    """
     out = []
     comps = graph["components"]
     for d, c in comps.items():
@@ -244,16 +273,18 @@ def rule_pullup_domain(graph: dict, rails: dict[str, float]) -> list[dict]:
             for od, oc in comps.items():
                 if od == d:
                     continue
-                rng = parse_range(oc.get("voltageSupply") or "")
+                rng = parse_supply(oc.get("voltageSupply") or "")
                 if rng is None or s not in nets_of(graph, od):
                     continue
-                vmin, vmax = rng
-                if u > vmax + 1e-9:
-                    out.append({"rule": "PULLUP_DOMAIN_MISMATCH", "severity": "error",
+                vmax = rng[1]
+                if vmax is not None and u > vmax + 1e-9:
+                    out.append({"rule": "PULLUP_DOMAIN_MISMATCH", "severity": "warn",
                                 "ref": d, "net": s,
                                 "detail": f"{d} 把 {s} 上拉到 {rail_nets[0]}({u:g}V)，"
-                                          f"但 {od} 供电上限仅 {vmax:g}V",
-                                "suggest": f"改上拉到 ≤{vmax:g}V 的轨，或加电平转换"})
+                                          f"高于 {od} 的供电上限 {vmax:g}V；"
+                                          f"{od} 这个脚是否 5V 耐受要查手册",
+                                "suggest": f"查 {od} 数据手册的引脚耐压；不耐受就改上拉到 ≤{vmax:g}V 的轨，"
+                                           "或加电平转换"})
     return out
 
 

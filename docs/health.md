@@ -80,8 +80,20 @@ python -m src.health.delta --before rep_before.json --after rep_after.json --lab
 | 555 呼吸灯板（37 器件） | 0 | 1（`INPUT_PROTECTION`：VBUS 无保险丝） |
 | Case A 换芯后（37 器件） | 0 | 1（同上） |
 | Case B 换主控后（11 器件） | 0 | 0 |
+| 官方四层样本（294 器件，2026-12-10 加） | 0 | 4（`PULLUP_DOMAIN_MISMATCH`：5V 上拉 3.3V 器件） |
 
 > **那句 warn 是真缺陷，不是误报**——那两块板确实没做输入保护。所以误报数按 "error 级且非已知真实缺失" 计，为 0。
+
+官方四层样本这一行是 2026-12-09 核验报告捅出来的：原来 5 条 error，拆开看是三类问题，
+2026-12-10 全修：
+
+| 原问题 | 原因 | 修法 |
+|---|---|---|
+| U4 接 5V 被判「低于下限 6V」 | 料库单值 `6V` 是**最高供电电压**，被 `parse_range` 当成区间 (6,6) | 新增 `parse_supply`：单值只判上限，下限留空 |
+| R3–R6 的 5V 上拉判 error | 用芯片的**供电上限**当 IO 输入耐压；I2C 5V 上拉是常见设计 | 降为 warn，写明「引脚是否 5V 耐受要查手册」 |
+| 界面上只有「error 5」 | `_audit` 只存 summary，findings 被丢 | ctx 落 `findings`，界面逐条列（规则/器件/网络/依据） |
+
+这三条现在由 `tests.test_agent.TestHealthFalsePositives` 的 5 条测试钉住。
 
 ### ⚠️ 这个 100% 必须这样理解
 
