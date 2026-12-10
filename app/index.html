@@ -1179,7 +1179,7 @@ const COVER = {
     ["越界检查", "除被换器件外，网络成员一格都不许动", "TestSandbox.test_no_out_of_scope_change"],
     ["约束账本", "电源 / 地 / 关键网络逐条对照", "TestLedger.test_crystal_losing_its_cap_is_caught"],
     ["电气体检", "上拉 / 下拉 / 单成员网，改前改后差分", "TestHealthBench.test_injected_defects_are_all_found"],
-    ["铜连通", "按走线几何算网络是否真连上（网表对 ≠ 铜连上）", "TestFourLayer.test_all_nets_connected"],
+    ["铜连通", "按走线几何算网络是否真连上（网表对 ≠ 铜连上）；未布线的板不判", "TestFourLayer.test_all_nets_connected"],
     ["引脚末端重合", "两个脚端点重合 = 静默短路，网表查不出", "TestPinShortJudge.test_unknown_net_is_not_called_safe"],
     ["板框 / 开孔 / 接口贴边", "USB 口到板边距离、要不要开孔", "TestBoardReport.test_outline_and_interfaces_are_read"],
     ["Type-C CC 下拉", "5.1k±10% 是规格值，改超窗口或删除一律拦下", "TestFunctionalGuards.test_cc_pulldown_batch_blocked"],

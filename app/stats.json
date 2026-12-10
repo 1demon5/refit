@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-10 20:44",
+  "generated": "2026-12-10 21:31",
   "criteria": {
     "judged": 48,
     "total": 50,
@@ -8,7 +8,7 @@
     "sections": 15
   },
   "tests": {
-    "count": 308
+    "count": 315
   },
   "cases": {
     "count": 26
@@ -18,8 +18,8 @@
     "total": 13
   },
   "size": {
-    "src_lines": 16464,
-    "test_lines": 3092,
+    "src_lines": 16491,
+    "test_lines": 3267,
     "docs": 34
   }
 }
