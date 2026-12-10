@@ -104,6 +104,8 @@ refit/
 **五类常见改版怎么走完整流程**：[`docs/playbooks/`](docs/playbooks/) —— LDO / MCU 换型 / USB-C / I2C 上拉 / 晶振，每份都带真跑出来的输出与边界。
 真跑过的句子对照表（这句会得到什么结论）：[`docs/CASES.md`](docs/CASES.md)。
 
+**别人画的工程跑成什么样**：[`docs/real-world/`](docs/real-world/) —— 29 个真实工程目录扫一遍，能读 25 个，去重后 15 个不同设计，5 块布过线的板 0 条断路。**但没有一块是自己打样的板子**，文件层面的正确 ≠ 板子能用。
+
 ---
 
 ## 验收看板（一页看完）
@@ -551,7 +553,7 @@ python -m src.demo
 #### 想一条命令跑完上面这些 + 单测 + 一个真实推演
 
 ```bash
-bash tools/reproduce.sh          # 判项 → 单测（308 条）→ 删除 C5 的完整推演
+bash tools/reproduce.sh          # 判项 → 单测（315 条）→ 删除 C5 的完整推演
 bash tools/reproduce.sh --fast   # 只跑判项 + 推演，约 10 秒
 ```
 
@@ -562,7 +564,17 @@ bash tools/reproduce.sh --fast   # 只跑判项 + 推演，约 10 秒
 bash tools/fetch-4layer-sample.sh && python tools/make-6layer-variant.py
 ```
 
-取回样本后再跑，就是 308 条全跑。运行环境只用 Python 标准库（`unittest`，不需要 pytest）。
+取回样本后再跑，就是 315 条全跑。运行环境只用 Python 标准库（`unittest`，不需要 pytest）。
+
+#### 想知道「别人画的工程跑成什么样」
+
+```bash
+python tools/sweep-real.py                    # 扫 samples/ + 本机 LCEDA 工程目录
+python tools/sweep-real.py --md build/rw.md   # 顺带出一张表
+```
+
+只读、不改任何工程。结果与口径见 [`docs/real-world/`](docs/real-world/)。
+本机没有那些工程也不影响：`samples/` 里的官方四层板足够验证整条链路。
 
 #### 想更新线上那个演示站
 

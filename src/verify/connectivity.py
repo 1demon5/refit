@@ -346,8 +346,19 @@ def analyse(eprj: Path) -> dict:
     nets_report = []
     bad = []
     soft = []
+
+    # 一条走线都没有、也没有覆铜 —— 这板子还没布线。
+    # 此时每个焊盘各自成岛，逐网络算会得出「全部断路」，而那是在骂一块空板。
+    # 真工程里这种板子很常见（导入 PCB 后只画了飞线），所以这里直接不判。
+    unrouted = not tracks and not pours
+
     for net, plist in sorted(pad_nodes.items()):
         if len(plist) < MIN_PADS:
+            continue
+        if unrouted:
+            nets_report.append({"net": net, "pads": len(plist),
+                                "status": "判不了（板子未布线）", "unattached": []})
+            soft.append(net)
             continue
         d = dsu_by_net[net]
         roots = {d.find(p["nodes"][0]) for p in plist}
@@ -376,12 +387,17 @@ def analyse(eprj: Path) -> dict:
             nets_report.append({"net": net, "pads": len(plist),
                                 "status": "连通", "unattached": []})
 
+    pads_total = len(b["pins"])
+    pads_with_net = sum(1 for v in b["pins"].values() if v.get("net"))
+
     res = {
         "board": b["source"]["board"],
         "layers": [LAYER_NAMES.get(l, f"L{l}") for l in copper],
         "vias": len(vias),
         "pours": len(pours),
         "track_segments": len(tracks),
+        "pads": pads_total,
+        "padsWithNet": pads_with_net,
         "nets_checked": len(nets_report),
         "nets_broken": len(bad),
         "broken": bad,
@@ -396,7 +412,18 @@ def analyse(eprj: Path) -> dict:
     }
     if res["nets_checked"] == 0:
         res["ok"] = None
-        res["note"] = "没有可判的多焊盘网络（可能需要先布线）"
+        # 「0 个可判网络」有三种完全不同的原因，混成一句就会误导：
+        #   板子是空的 / 焊盘没挂网络 / 挂了但每个网络都只有一颗焊盘
+        if pads_total == 0:
+            res["note"] = "PCB 里没有焊盘（空板，只有板框）"
+        elif pads_with_net == 0:
+            res["note"] = f"{pads_total} 个焊盘都没有网络归属（网表没同步到 PCB？）"
+        else:
+            res["note"] = f"{pads_total} 个焊盘里只有 {pads_with_net} 个挂了网络，没有可判的多焊盘网络"
+    elif unrouted:
+        res["ok"] = None
+        res["note"] = (f"板子还没有走线（0 条走线 / 0 块覆铜），"
+                       f"{len(soft)} 个网络连通性无从判断 —— 这不是断路，是没布")
     elif bad:
         res["ok"] = False
         res["note"] = f"{len(bad)} 个网络铜未连通"

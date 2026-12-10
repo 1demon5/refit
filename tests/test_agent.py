@@ -310,6 +310,62 @@ class TestConnectivityLayers(unittest.TestCase):
         self.assertEqual(r["nets_checked"], 7)
         self.assertEqual(r["nets_broken"], 0)
 
+    def _board_without(self, drop: tuple[str, ...], extra_empty: bool = False) -> Path:
+        """把 Case E 的板子拷一份，删掉某些记录，用来看「少东西时说不说实话」。
+
+        drop 里给记录类型；`LINE` 只删带网络的（等于把走线全抽走，留下图形线）。
+        """
+        import json
+        import shutil
+        import tempfile
+
+        td = tempfile.mkdtemp()
+        dst = Path(td) / "case"
+        shutil.copytree(CASE_E, dst)
+        pcb = dst / "pcb" / "PCB1.epcb2"
+        keep = []
+        for line in pcb.read_text(encoding="utf-8", errors="replace").splitlines():
+            kill = False
+            if "||" in line and '"type"' in line:
+                try:
+                    head = json.loads(line.split("||")[0])
+                    body = json.loads(line.split("||", 1)[1].rstrip("|") or "{}")
+                    t = head.get("type")
+                    if "LINE" in drop and t == "LINE" and isinstance(body, dict) \
+                            and body.get("netName"):
+                        kill = True
+                    elif t in drop and "LINE" not in drop:
+                        kill = True
+                except Exception:                           # noqa: BLE001
+                    kill = False
+            if not kill:
+                keep.append(line)
+        pcb.write_text("\n".join(keep) + "\n", encoding="utf-8")
+        return dst / "REFITCaseE.eprj3"
+
+    def test_unrouted_board_is_not_called_broken(self):
+        """0 条走线 / 0 块覆铜 = 还没布线，不能判成「全部断路」。
+
+        真工程里常见：导入 PCB 后只画了飞线。以前这类板子会报
+        「N 个网络铜未连通」，那是拿「没布」当「布错」。
+        """
+        from src.verify import connectivity
+        eprj = self._board_without(("LINE",))
+        r = connectivity.analyse(eprj)
+        self.assertEqual(r["track_segments"], 0, "走线没删干净")
+        self.assertEqual(r["nets_broken"], 0, "未布线的板不许报断路")
+        self.assertIsNone(r["ok"])
+        self.assertIn("没有走线", r["note"])
+
+    def test_empty_board_says_empty_not_unsolvable(self):
+        """焊盘都没了 → 说「空板」，不说「判不了」（后者听起来像我们不会算）。"""
+        from src.verify import connectivity
+        eprj = self._board_without(("PAD", "PAD_NET"))
+        r = connectivity.analyse(eprj)
+        self.assertEqual(r["pads"], 0)
+        self.assertEqual(r["nets_checked"], 0)
+        self.assertIn("空板", r["note"])
+
 
 FOUR_LAYER = ROOT / "samples" / "official-4layer" / "board" / "rev3-4layer"
 
