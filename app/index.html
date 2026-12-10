@@ -133,6 +133,9 @@
   .guard th:nth-child(2),.guard td:nth-child(2){width:9%}
   .guard th:nth-child(3),.guard td:nth-child(3){width:17%}
   .tight td,.tight th{white-space:nowrap}
+  /* 体检明细：整句要换行，不能被 .tight 的 nowrap 顶到卡片外面去 */
+  .guard.wrap td,.guard.wrap th{white-space:normal}
+  .guard.wrap th:nth-child(4),.guard.wrap td:nth-child(4){width:14%}
   .scroll{overflow-x:auto}
   .scroll td:nth-child(-n+2),.scroll th:nth-child(-n+2){white-space:nowrap}
   td.k{width:auto}
@@ -825,6 +828,33 @@ function render(d){
       <td class="detail">${esc(s.detail)}</td>
     </tr>`).join("");
 
+  // 电气体检明细：只报「error 5」不说是哪 5 条，等于让人相信一个数字。
+  // 有明细就逐条摆出来 —— 评委/工程师要核的是条目，不是计数。
+  const healthBlock = (()=>{
+    const hf = (d.health && d.health.findings) || [];
+    if(!hf.length) return "";
+    const HNAME = {CAP_VOLTAGE_DERATING:"电容耐压不足", SUPPLY_OUT_OF_RANGE:"供电超规格",
+                   MISSING_DECOUPLING:"缺就近去耦", PULLUP_DOMAIN_MISMATCH:"上拉电压域",
+                   INPUT_PROTECTION:"输入无保护"};
+    const errs = hf.filter(f=>f.severity==="error").length;
+    const rows = hf.map(f=>`<tr>
+      <td class="detail">${esc(HNAME[f.rule]||f.rule)}</td>
+      <td class="detail">${esc(f.ref||"")}</td>
+      <td class="detail">${esc(f.net||"")}</td>
+      <td class="detail" style="${f.severity==="error"?"color:var(--refuse);font-weight:600":"color:var(--hold)"}">${
+        f.severity==="error"?"必须处理":"要你看一眼"}</td>
+      <td class="detail"><span style="color:var(--ink)">${esc(f.detail||"")}</span><br><span style="color:var(--dim)">${esc(f.suggest||"")}</span></td></tr>`).join("");
+    return `<div class="card" style="margin-top:14px;border-left:4px solid var(--hold)">
+      <h2 style="color:var(--hold)">电气体检明细 <span class="sub">${errs} 条 error / ${hf.length-errs} 条提示 ·
+        每条都带位号、网络和依据</span></h2>
+      <div class="tight"><table class="guard wrap" style="margin-top:10px">
+        <thead><tr><th>规则</th><th>器件</th><th>网络</th><th>级别</th><th>依据 / 怎么办</th></tr></thead>
+        <tbody>${rows}</tbody></table></div>
+      <div class="vnote">「要你看一眼」不是 error：它只能按工程里的数据推到这个程度
+        （比如上拉电压高于器件供电上限，但引脚是否 5V 耐受要看手册）。</div>
+    </div>`;
+  })();
+
   const ecoLbl = (d.ecoSummary || {}).labels || {};
   const eco = (d.eco||[]).map(e=>{
     const f = Array.isArray(e.from)?e.from.join(", "):e.from;
@@ -927,6 +957,8 @@ function render(d){
       <table><thead><tr><th></th><th>阶段</th><th>结论</th><th>说明</th></tr></thead>
       <tbody>${steps}</tbody></table>
     </div>
+
+    ${healthBlock}
 
     ${eco?`<div class="card" style="margin-top:14px">
       <h2>${ecoTitle}</h2>
