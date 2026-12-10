@@ -138,6 +138,8 @@ h1 .line2{display:block; font-size:.62em; color:var(--txt2); font-weight:500; ma
 .stat .num.cyan{color:var(--cyan); text-shadow:var(--glow-c)}
 .stat .num.green{color:var(--green)}
 .stat .lbl{font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--txt3); margin-top:4px}
+.stats-src{grid-column:1 / -1; background:var(--panel); padding:7px 12px;
+  text-align:right; font-size:10.5px; color:var(--txt3); letter-spacing:.04em}
 
 /* 板图 */
 .hero-board{
@@ -405,10 +407,11 @@ footer a:hover{color:var(--orange)}
         <a class="btn btn-ghost" href="https://github.com/1demon5/refit" target="_blank">源码 · 测试案例</a>
       </div>
       <div class="stats">
-        <div class="stat"><div class="num">46+2</div><div class="lbl">判项全绿</div></div>
-        <div class="stat"><div class="num cyan">25/25</div><div class="lbl">网络铜连通</div></div>
-        <div class="stat"><div class="num green">13/13</div><div class="lbl">验收项通过</div></div>
+        <div class="stat"><div class="num" data-stat="criteria">—</div><div class="lbl">判项全绿</div></div>
+        <div class="stat"><div class="num cyan" data-stat="tests">—</div><div class="lbl">条单测全过</div></div>
+        <div class="stat"><div class="num green" data-stat="acceptance">—</div><div class="lbl">验收项通过</div></div>
         <div class="stat"><div class="num">0</div><div class="lbl">未声明改动</div></div>
+        <div class="stats-src" id="statsWhen">数字现场取自仓库（stats.json）</div>
       </div>
     </div>
     <div class="hero-board">
@@ -671,6 +674,22 @@ document.querySelectorAll('.demo-tab').forEach(tab=>{
     document.getElementById('tab-'+tab.dataset.tab).classList.add('active');
   });
 });
+
+// 这几个数字不许写死：加两条判项、改两条验收，写死的数字就会落后。
+// 取不到就显示「—」并说明，不显示一个可能是错的数。
+(function(){
+  const put = (k, v) => document.querySelectorAll('[data-stat="'+k+'"]').forEach(e => e.textContent = v);
+  const when = document.getElementById('statsWhen');
+  fetch('stats.json?ts=' + Date.now(), {cache: 'no-store'})
+    .then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
+    .then(s => {
+      put('criteria', s.criteria.judged + '+' + s.criteria.unjudged);
+      put('tests', s.tests.count);
+      put('acceptance', s.acceptance.pass + '/' + s.acceptance.total);
+      if (when) when.textContent = '判项 / 单测 / 验收数字取自 ' + s.generated + ' 的实跑结果';
+    })
+    .catch(() => { if (when) when.textContent = '统计未取到 —— 数字以仓库实跑为准，不在此页写死'; });
+})();
 </script>
 </body>
 </html>

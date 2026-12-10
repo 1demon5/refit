@@ -16,6 +16,7 @@ import argparse
 import json
 import os
 import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -268,6 +269,13 @@ def main(argv=None) -> int:
                         '<span class="tag ro">静态演示 · 结果已预演</span>')
     html = html.replace("</head>", '<script src="static.js"></script>\n</head>')
     (out / "index.html").write_text(html, encoding="utf-8")
+
+    # 展示页上那几个数字也现场算：写死的数字会落后，落后就从「证据」变成「装修」。
+    try:
+        subprocess.run([sys.executable, str(ROOT / "tools" / "make-stats.py"),
+                        "-o", str(out / "stats.json")], cwd=str(ROOT), check=True)
+    except Exception as e:                       # noqa: BLE001
+        print(f"　（stats.json 没生成：{e}）")     # 数字缺失比数字错误好
 
     total = sum(f.stat().st_size for f in out.rglob("*") if f.is_file())
     print(f"\n输出 {out}　{len(runs_index)} 个用例　{total/1024/1024:.1f} MB")
