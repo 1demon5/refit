@@ -12,6 +12,8 @@
 >
 > **想先验它一遍？** 看 **[`docs/TRY-IT.md`](docs/TRY-IT.md)** —— 8 句该跑出什么、哪 5 种情况算它错了。5 分钟能下判断。
 >
+> **参赛与目标对照？** 看 **[`docs/COMPETITION.md`](docs/COMPETITION.md)** —— 挑战目标七条逐条对照、完成度、九周排期；以及新的 `tools/draft-route.py`（局部重布草稿）。
+>
 > **想知道哪些结论能信？** 看 **[`docs/COVERAGE.md`](docs/COVERAGE.md)** —— 绿（算得出来）/ 黄（要人看一眼）/ 红（不做）三档，逐条写依据。
 
 ---
