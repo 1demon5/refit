@@ -1023,6 +1023,9 @@ class Run:
 
         # 1. 意图
         it = intent_mod.parse(self.text)
+        # 正则认不出动作时才让模型补一次；补完仍要过工程校验。
+        # 默认关闭（REFIT_LLM_INTENT=1 才开），所以离线判定永远确定。
+        it = intent_mod.augment(it, self.text, graph=graph)
 
         # 「这几颗」「刚才那批」：先把上一轮的批次接上，再判完整性。
         # 顺序反了就会先回一句「请直接报位号」——而那几个位号他上一句刚说过。
@@ -1069,7 +1072,9 @@ class Run:
                              "intent", "解析意图", "；".join(it["missing"]))
         self.step("intent", "解析意图", "PASS",
                   f"{it['action']}　{it['designator'] or it['role'] or ''}"
-                  f"{' → ' + it['target'] if it['target'] else ''}".strip())
+                  f"{' → ' + it['target'] if it['target'] else ''}".strip()
+                  # 模型补的意图要标出来：用户有权知道这一步不是规则认的。
+                  + (f"　（模型补：{it.get('llmNote', '')}）" if it.get("from") == "llm" else ""))
 
         if it["action"] == "audit":
             return self._audit()

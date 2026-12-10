@@ -11,11 +11,13 @@
 |---|---|---|
 | `src/compat/matrix.py`（A9 矩阵） | 把同一道重映射题发给多家厂商，用同一评分器 G1–G4 打分 | ❌ 只被评测，不参与本工具的判定 |
 | `src/compat/grade.py` | 评分器本身：规则实现，不含模型 | — 规则 |
-| 规划中：`src/agent/llm.py` | 意图解析（把口语翻成 `op / 位号 / 值`） | ⬜ **未实现**，见第五节 |
+| `src/agent/llm.py` | 意图解析（把口语翻成 `action / 位号 / 值`） | ❌ 只补意图，**不参与判定**；默认关闭，见第五节 |
 
 主路径（`python -m src.agent "删除 C5"`）**一次模型都不调用**：
-意图解析是 `src/agent/intent.py` 里 30 条正则（563 行），判定是 `src/decide/` 下的规则。
-这意味着**没有 API key 也能跑完全部 48 判项与 260 条单测**。
+意图解析是 `src/agent/intent.py` 里 30 条正则，判定是 `src/decide/` 下的规则。
+`src/agent/llm.py` 只有在你显式设了 `REFIT_LLM_INTENT=1` 且配了 key 时才会被问到，
+而且**只在正则认不出动作时**问一次。
+这意味着**没有 API key 也能跑完全部 48 判项与 289 条单测**。
 
 ---
 
@@ -82,16 +84,36 @@ python -m src.compat.grade --graph evidence/health/graph_caseb_before.json \
 
 ---
 
-## 五、规划中的 hybrid 路线（未实现，先写清楚边界）
+## 五、hybrid 路线：模型只补意图（已实现，默认关闭）
 
-目标：让「一句话」能听懂更多说法，但**不让模型碰电气事实**。
+目标：让「一句话」多听懂一些说法，但**不让模型碰电气事实**。
 
-- 模型只做两件事：意图解析（`op` / 位号 / 目标值）、把结论翻成人话
-- 模型输出必须过 JSON Schema；**校验失败一律回退到正则**，不回退到「猜」
-- 模型给的位号、网络名必须在工程里真实存在，否则整句退回 `NEED_INFO`
-- 任何判定字段（`verdict` / `violations` / `blocked`）**模型无权写入**
+开启方式（不设就是纯正则，一次都不联网）：
 
-现状：`src/agent/llm.py` 尚未创建。这一段是路线，不是已完成的能力。
+```bash
+REFIT_LLM_INTENT=1 \
+REFIT_LLM_BASE=<OpenAI 兼容 endpoint> \
+REFIT_LLM_KEY=<密钥> \
+REFIT_LLM_MODEL=<模型名> \
+python -m src.agent "右边那颗小电容别要了" -p <工程> --no-write
+```
+
+### 三道闸
+
+| 闸 | 规矩 | 守它的测试 |
+|---|---|---|
+| 只在空白处上手 | 正则 `action != "unknown"` 时**根本不问模型**，一个字都不改 | `test_regex_result_is_never_touched_when_it_already_understood` |
+| 输出必须过 schema | 手写校验（type / required / enum / pattern / items / additionalProperties）；**多写一个 `verdict` 字段都算不合格** | `test_an_extra_field_is_rejected` |
+| 位号必须在工程里 | 模型给的位号有一个不在工程里 → **整句不采信**，回 `NEED_INFO`，不猜 | `test_a_designator_the_project_does_not_have_is_not_believed` |
+
+任何异常（超时、回包不是 JSON、验不过）→ 返回 `None`，调用方原样保留正则结果。
+判定字段（`verdict` / `violations` / `blocked`）**不在这条链路上**，schema 里也没有这些字段。
+
+### 没做到的
+
+- **把结论翻成人话**：还没接。现在的「人话」是模板（`pipeline.VERDICT_TEXT` + 逐条理由），
+  好处是同一结论永远同一句话，不会今天这么说、明天那么说。
+- **多轮指代的模型兜底**：仍只认上一句（见 `docs/COVERAGE.md` 红档「多阶指代」）。
 
 ---
 

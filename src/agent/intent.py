@@ -525,6 +525,73 @@ def parse(text: str) -> dict:
     return res
 
 
+def augment(res: dict, text: str, graph: dict | None = None) -> dict:
+    """正则认不出动作时，让模型补一次意图 —— 补完仍要过工程校验。
+
+    为什么只在 `action == "unknown"` 时补：正则认得出的时候，模型的每一次改写
+    都是纯粹的回归风险。它只在正则的**空白处**上手。
+
+    三道闸（缺一不可）：
+      1. 默认关闭：`REFIT_LLM_INTENT != 1` 时直接返回，不联网；
+      2. 模型给的位号必须在工程里真实存在 —— 有一个对不上就整句不采信；
+      3. 采信时只写 intent 的字段（action / designators / target / value），
+         判定字段（verdict / violations / blocked）根本不在这条链路上。
+
+    无论采信与否，都在 `res["llmNote"]` 里留下这次尝试的结果，给界面和日志看。
+    """
+    if res.get("action") != "unknown":
+        return res
+    try:
+        from src.agent import llm
+    except Exception:                                   # noqa: BLE001
+        return res
+    got, note = llm.parse_intent(text)
+    res["llmNote"] = note
+    if not got:
+        return res
+
+    comps = set((graph or {}).get("components") or {})
+    designators = list(got.get("designators") or [])
+    if comps:
+        unknown = [d for d in designators if d not in comps]
+        if unknown:
+            # 模型编了一个工程里没有的位号：整句不采信，让下面回 NEED_INFO。
+            res["llmNote"] = f"位号不在工程里：{'、'.join(unknown)}（不采信）"
+            return res
+
+    action = got.get("action")
+    if action in ("unknown", None):
+        res["llmNote"] = note + "（模型也只认出 unknown）"
+        return res
+
+    res["action"] = action
+    res["from"] = "llm"
+    if designators:
+        res["designators"] = designators
+        res["designator"] = designators[0]
+    if got.get("target"):
+        res["target"] = str(got["target"]).strip()
+    if got.get("value"):
+        vals = _all_values(str(got["value"]))
+        if vals:
+            v = vals[0]
+            v["label"] = str(got["value"]).strip()
+            res["value"] = v
+            res["valueLabel"] = v["label"]
+    if got.get("kind"):
+        res["kind"] = str(got["kind"]).strip()
+        res["kindFrom"] = "llm"
+
+    # 补完之后重算一遍完整性：模型补的字段同样要过「缺什么」这一关。
+    # 「没看懂要做什么」这条已经被 model 解决的，就从 missing 里拿掉；
+    # 剩下的（比如缺目标值）照样拦，不许因为模型说了句话就放行。
+    res["missing"] = [m for m in (res.get("missing") or []) if "没看懂要做什么" not in m]
+    if action in ("remove", "swap", "revalue") and not res["designator"]:
+        res["missing"] = [f"模型判成 {action}，但没指出是哪颗器件"]
+    res["ok"] = not res["missing"]
+    return res
+
+
 def resolve_locks(locks: list[str], nets: list[str]) -> list[str]:
     """把「调试口」这类说法落到工程里真实存在的网络名上。"""
     picked: list[str] = []

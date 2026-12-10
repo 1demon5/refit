@@ -548,7 +548,7 @@ python -m src.demo
 #### 想一条命令跑完上面这些 + 单测 + 一个真实推演
 
 ```bash
-bash tools/reproduce.sh          # 判项 → 单测（273 条）→ 删除 C5 的完整推演
+bash tools/reproduce.sh          # 判项 → 单测（289 条）→ 删除 C5 的完整推演
 bash tools/reproduce.sh --fast   # 只跑判项 + 推演，约 10 秒
 ```
 
@@ -559,7 +559,7 @@ bash tools/reproduce.sh --fast   # 只跑判项 + 推演，约 10 秒
 bash tools/fetch-4layer-sample.sh && python tools/make-6layer-variant.py
 ```
 
-取回样本后再跑，就是 273 条全跑。运行环境只用 Python 标准库（`unittest`，不需要 pytest）。
+取回样本后再跑，就是 289 条全跑。运行环境只用 Python 标准库（`unittest`，不需要 pytest）。
 
 ### 第二步 · 环境体检（可选，为现场模式准备）
 
