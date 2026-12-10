@@ -166,5 +166,38 @@ class TestPlaybookPins(unittest.TestCase):
         self.assertEqual(bare, [], "这些 playbook 一条测试都没钉：" + "、".join(bare))
 
 
+TRY_IT = ROOT / "docs" / "TRY-IT.md"
+EXPORT = ROOT / "tools" / "export-static.py"
+RE_CASE_LINK = re.compile(r"\?case=([A-Za-z0-9_-]+)")
+RE_STATIC_ID = re.compile(r'"id":\s*"([A-Za-z0-9_-]+)"')
+
+
+class TestTryItPins(unittest.TestCase):
+    """「拿去试」这一页指向的每个用例，线上必须真的打得开。
+
+    为什么单独一条：线上那页只认预演好的那些用例，链接里的 id 错一个字符，
+    用户点进去看到的是第一个用例或空白 —— 他不会怀疑链接，只会觉得「这东西没货」。
+    交付前被人按着试的那一页，链接写错等于把最贵的一次机会浪费在 404 上。
+    """
+
+    def test_every_case_link_points_at_a_real_case(self):
+        self.assertTrue(TRY_IT.is_file(), "TRY-IT.md 没了，是不是被挪走了")
+        ids = set(RE_STATIC_ID.findall(EXPORT.read_text(encoding="utf-8")))
+        want = set(RE_CASE_LINK.findall(TRY_IT.read_text(encoding="utf-8")))
+        self.assertTrue(want, "TRY-IT.md 里一个直达链接都没有，那它还怎么让人试")
+        self.assertEqual(sorted(want - ids), [], "TRY-IT 指向了线上没有的用例")
+
+    def test_try_it_is_reachable_from_readme(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("TRY-IT.md", readme, "README 里找不到「先验它一遍」的入口")
+
+    def test_try_it_states_what_counts_as_wrong(self):
+        """只写「试什么」不写「什么算错」，看完还是没法下判断。"""
+        md = TRY_IT.read_text(encoding="utf-8")
+        self.assertIn("什么算它错了", md)
+        for v in ("GO", "HOLD", "REFUSE", "NEED_INFO"):
+            self.assertIn(v, md, f"TRY-IT.md 没提 {v}，四种结论没教全")
+
+
 if __name__ == "__main__":
     unittest.main()
