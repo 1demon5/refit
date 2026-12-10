@@ -74,7 +74,7 @@ Refit 全量自检（离线）
 #### 一条命令版
 
 ```bash
-bash tools/reproduce.sh          # 48 判项 → 单测 260 条 → 删除 C5 的完整推演
+bash tools/reproduce.sh          # 48 判项 → 单测 273 条 → 删除 C5 的完整推演
 bash tools/reproduce.sh --fast   # 只跑判项 + 推演，约 10 秒
 ```
 

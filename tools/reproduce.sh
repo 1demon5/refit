@@ -23,7 +23,7 @@ say "判据矩阵（48 判项，不需要样本）"
 "$PY" -m src.demo | tail -5 || FAIL=1
 
 if [ "$FAST" = "0" ]; then
-  say "单元测试（260 条）"
+  say "单元测试（273 条）"
   if [ ! -d samples/official-4layer/board/rev3-4layer ]; then
     echo "· 跳过：没有官方四层样本。先取样本："
     echo "    bash tools/fetch-4layer-sample.sh && $PY tools/make-6layer-variant.py"

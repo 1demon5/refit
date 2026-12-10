@@ -548,7 +548,7 @@ python -m src.demo
 #### 想一条命令跑完上面这些 + 单测 + 一个真实推演
 
 ```bash
-bash tools/reproduce.sh          # 判项 → 单测（260 条）→ 删除 C5 的完整推演
+bash tools/reproduce.sh          # 判项 → 单测（273 条）→ 删除 C5 的完整推演
 bash tools/reproduce.sh --fast   # 只跑判项 + 推演，约 10 秒
 ```
 
@@ -559,7 +559,7 @@ bash tools/reproduce.sh --fast   # 只跑判项 + 推演，约 10 秒
 bash tools/fetch-4layer-sample.sh && python tools/make-6layer-variant.py
 ```
 
-取回样本后再跑，就是 260 条全跑。运行环境只用 Python 标准库（`unittest`，不需要 pytest）。
+取回样本后再跑，就是 273 条全跑。运行环境只用 Python 标准库（`unittest`，不需要 pytest）。
 
 ### 第二步 · 环境体检（可选，为现场模式准备）
 
@@ -591,6 +591,18 @@ python -m src.demo --live
 ```
 
 实测环境：`lceda-pro 4.1.126` / Windows / 半离线模式（`HALF_OFFLINE`）／耗时 20 秒。
+
+### 挂进别的 Agent（MCP，只读）
+
+```bash
+python -m src.mcp           # stdio，一行一个 JSON-RPC，零依赖
+```
+
+宿主配置里写 `{"command": "python", "args": ["-m", "src.mcp"], "cwd": "<仓库根目录>"}` 即可。
+6 个工具：`refit_run`（跑推演）/ `refit_health`（只体检）/ `refit_query`（查器件或网络）/
+`refit_capabilities`（能信到什么程度）/ `refit_list_cases`（预演用例）/ `refit_explain`（判定含义）。
+**一个写操作都没有** —— `tests/test_mcp.py` 里有一条真去比工程目录每个文件的字节数与 mtime，跑完必须一模一样。
+详见 [`docs/mcp.md`](docs/mcp.md)。
 
 ### 离线直读（不启动客户端）
 
