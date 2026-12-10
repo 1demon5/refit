@@ -31,7 +31,7 @@
 
 | 样本 | 来源 | 真实性 |
 |---|---|---|
-| 四层参考板 | 官方教程仓库 `board/rev3-4layer`（`tools/fetch-4layer-sample.sh` 拉取） | **真实板**，AI 生成、DRC 清零、可下单 |
+| 四层参考板 | 公开示例工程 `board/rev3-4layer`（`tools/fetch-4layer-sample.sh` 拉取） | **真实板**，AI 生成、DRC 清零、可下单 |
 | 六层样本 | `tools/make-6layer-variant.py` 在四层板基础上改叠层 | **合成**，只验证代码不假设层数 |
 
 四层样本不进仓库（那工程没有 LICENSE，vendoring 许可不清），只在 `samples/`（已 gitignore），
