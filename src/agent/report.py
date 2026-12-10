@@ -195,7 +195,7 @@ def render_terminal(run) -> str:
         out.append("")
 
     out.append(_rule("="))
-    out.append("本工具不改工程：沙盘在内存里推演，落地由人执行。")
+    out.append("本工具不改原工程：沙盘在内存里推演；要落地加 --emit-copy（只写副本，原工程只读）。")
     return "\n".join(out)
 
 

@@ -258,6 +258,16 @@ class TestRevalue(unittest.TestCase):
         self.assertEqual(p["to"], "10kΩ")
         self.assertEqual(p["eco"][0]["action"], "revalue")
 
+    def test_same_value_is_a_noop_not_a_go(self):
+        # 「把 C4 改成 1uF」而它本来就是 1uF：判定对、清单空 = 人照着做发现无事可做。
+        # 这不是"改"，得当成空操作说清楚，而且写回时不许产出任何文件。
+        g = mk({"C4": ("X", 2, "C0402")}, {})
+        g["components"]["C4"]["value"] = "1uF"
+        p = edit.revalue_plan(g, "C4", edit.parse_value("1uF", "capacitor"))
+        self.assertFalse(p["ok"])
+        self.assertTrue(p.get("noop"), p)
+        self.assertIn("不用改", p["error"])
+
     def test_ic_refused(self):
         g = mk({"U1": ("CH32", 48, "LQFP48")}, {})
         p = edit.revalue_plan(g, "U1", edit.parse_value("10k", "resistor"))

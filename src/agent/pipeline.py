@@ -1006,6 +1006,9 @@ class Run:
         plan = edit_mod.revalue_plan(graph, des, it.get("value") or {})
         self.ctx["edit"] = {"op": "revalue", **plan}
         if not plan.get("ok"):
+            if plan.get("noop"):
+                # 「已经是这个值」不是缺信息、也不是危险：说清"不用改"就完事。
+                return self.stop("GO", [plan["error"]], "revalue", "改值", plan["error"])
             if plan.get("blocked"):
                 return self.stop("REFUSE", [plan["error"]], "revalue", "改值", plan["error"])
             return self.stop("NEED_INFO", [plan.get("error") or "改不了"],

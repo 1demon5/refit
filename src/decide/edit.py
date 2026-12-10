@@ -921,6 +921,15 @@ def revalue_plan(graph: dict, des: str, value: dict) -> dict:
     k = kind_from_designator(des)
     if new and k in ("resistor", "capacitor", "inductor"):
         new = _label(new, "", "", k)   # 「22k」补成「22kΩ」，和前面对齐
+
+    # 说「把 C4 改成 1uF」而它现在就是 1uF：这不是"改"，是"已经是了"。
+    # 不拦的话会产出 GO「C4 从 1uF 改成 1uF」——判定对、清单空，人照着做发现无事可做。
+    si_from = (parse_value(old or "", None) or {}).get("si")
+    si_to = value.get("si")
+    if si_from and si_to and si_from == si_to:
+        return {"ok": False, "noop": True,
+                "error": f"{des} 现在就是 {new or old}，不用改",
+                "designator": des, "from": old, "to": new}
     eco = [{"net": "", "action": "revalue", "from": f"{des} {old}",
             "to": f"{des} {new}",
             "note": f"只改值，封装 {comp.get('footprintName') or '—'} 与全部网络不动；"
@@ -1517,7 +1526,7 @@ def batch_revalue_plan(graph: dict, dess: list[str], value: dict) -> dict:
     for d in found:
         p = revalue_plan(graph, d, value)
         c = comps[d]
-        if p.get("ok") and val_equal(p.get("from") or "", p.get("to") or ""):
+        if p.get("noop") or (p.get("ok") and val_equal(p.get("from") or "", p.get("to") or "")):
             # 本来就是这个值。带比较符的筛法（「4.7k 以上」改成 10k）一定会撞上这种：
             # 10k 的那几颗也在候选里，但它们改前改后完全一样，改它是空动作。
             # 算进清单里，界面会显示「10kΩ → 10kΩ 可改」，BOM 还会被要求换 9 项料号。

@@ -52,6 +52,33 @@ def _brief(run) -> str:
     return "\n".join(lines)
 
 
+def _emit_brief(wb: dict) -> str:
+    """写回结果的短回执：落到哪、改了什么、四层核对结果、卡在哪。"""
+    if not wb.get("dest"):
+        return "没写副本：" + "；".join(wb.get("issues") or ["—"])
+    head = f"副本工程　{wb['dest']}" + ("　回读核对通过" if wb.get("ok")
+                                       else "　**核对未通过**（见下）")
+    out = [head]
+    for v in (wb.get("values") or [])[:6]:
+        out.append(f"　改值 {v['designator']}：{v['from'] or '（空）'} → {v['to']}（料号待选）")
+    for r in (wb.get("removals") or [])[:6]:
+        out.append(f"　删除 {r['designator']}：原理图 {r['schLines'] or 0} 行 / "
+                   f"PCB {r['pcbLines'] or 0} 行")
+    c = wb.get("checks") or {}
+    ln = (c.get("lines") or {})
+    sem = (c.get("semantic") or {})
+    pcb = (c.get("pcb") or {})
+    out.append(f"　核对：原工程未动 {c.get('sourceUntouched')}　"
+               f"文件级 {ln.get('ok')}　语义 {sem.get('ok')}　PCB {pcb.get('ok')}")
+    ct = wb.get("counts") or {}
+    out.append(f"　文件级：改 {ct.get('changed')} 行、删 {ct.get('removed')} 行、"
+               f"增 {ct.get('added')} 行")
+    for i in (wb.get("issues") or [])[:5]:
+        out.append("　! " + str(i))
+    out.append(f"　变更单 {Path(wb['dest']) / 'REFIT-CHANGES.md'}")
+    return "\n".join(out)
+
+
 def _chat(a, first: str = "") -> int:
     from src.agent.session import Session
 
@@ -112,11 +139,20 @@ def main(argv=None) -> int:
     ap.add_argument("--out", default=str(ROOT / "runs"), help="产物目录")
     ap.add_argument("--json", action="store_true", help="只输出 JSON")
     ap.add_argument("--no-write", action="store_true", help="不写产物，只看结论")
+    ap.add_argument("--emit-copy", default=None, metavar="DIR",
+                    help="把这次改动落到**副本工程** DIR（原工程只读）；改值/删除已支持")
+    ap.add_argument("--emit-hold", action="store_true",
+                    help="判定为 HOLD 时也写副本（等于你签字确认「我看过了，改吧」）")
+    ap.add_argument("--emit-force", action="store_true",
+                    help="DIR 已存在且是本工具生成的副本时覆盖它")
     ap.add_argument("--chat", action="store_true",
                     help="会话模式：一句接一句地说，可以承接「这几颗」「刚才那批」")
     a = ap.parse_args(argv)
 
     text = " ".join(a.text).strip()
+
+    if a.chat and a.emit_copy:
+        ap.error("--chat 是一句看一句，不写副本；要落地用单句 + --emit-copy")
 
     if a.chat:
         return _chat(a, text)
@@ -132,16 +168,27 @@ def main(argv=None) -> int:
                        pins_file=a.pins_file, assume_same=a.assume_same_pinout,
                        lcsc=a.lcsc, live=a.live)
 
+    wb = None
+    if a.emit_copy:
+        from src.emit import writeback as wb_mod
+        wb = wb_mod.write_copy(run, a.emit_copy, allow_hold=a.emit_hold,
+                              force=a.emit_force)
+
     if a.json:
-        print(json.dumps({
+        payload = {
             "text": run.text, "verdict": run.verdict,
             "systemVerdict": getattr(run, "system_verdict", "") or run.verdict,
             "systemWhy": list(getattr(run, "system_why", []) or []),
             "why": run.verdict_why,
             "steps": run.steps,
-        }, ensure_ascii=False, indent=1))
+        }
+        if wb is not None:
+            payload["writeback"] = wb
+        print(json.dumps(payload, ensure_ascii=False, indent=1))
     else:
         print(report_mod.render_terminal(run))
+        if wb is not None:
+            print("\n" + _emit_brief(wb))
 
     if not a.no_write:
         d = report_mod.write_artifacts(run, Path(a.out))

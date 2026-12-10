@@ -29,6 +29,7 @@
 | **I2C 上拉** | SCL / SDA 上的电阻：唯一一条上拉被删 → HOLD；上拉**变大** → HOLD（t_r≈0.847·R·Cb，上升沿变慢）；变小只给 note（时序安全那侧，但灌电流变大）（同上） | 四层板删 R3（`SDA1` 唯一上拉）→ HOLD；把 R5 改 10k → HOLD；改 3.3k → 只提示，不抬判定 | `tests.test_batch.TestSemanticGuards.test_deleting_the_only_i2c_pullup_is_hold` |
 | **LED 矩阵点** | LED / D 前缀且网名含 `ROW`/`COL`/`SEG`/`COM` → 删改判 HOLD，明说扫描表与固件坐标映射要一起改（同上） | 四层板「删除 LED5」本来判 GO；现在认出它挂在 `COL4`/`LROW0` 上 —— 行/列网络都成立，但显示少一个像素 | `tests.test_batch.TestSemanticGuards.test_deleting_a_matrix_pixel_is_hold` |
 | **同型号换型 = 空操作** | 源型号 == 目标型号 → 立刻停，判 HOLD「本来就是这颗」，不跑重映射（`src/agent/pipeline.py`） | 「把 U4 换成 ME6211C33M5G-N」以前会跑完 22 条网络重映射再报「换成了」，看着像做成了；现在 4 步内停住 | `tests.test_agent.TestFourLayer.test_swapping_to_the_same_part_is_a_noop` |
+| **写回副本** | 只写**副本**：复制工程 → 在原始行上定点改 `.esch2`（改值要复制器件定义并改指针；删除要连 PCB 记录一起删）→ 回读比对（`src/emit/`） | 四层样本「把 C13 改成 1uF」：改 2 行 / 删 2 行 / 增 4 行，**共用同一器件定义的另 8 颗 100nF 一动不动**；「删除 R7」：原理图 29 行 + PCB 4 行，引线与铜一行没动；两次原工程哈希都没变 | `tests.test_emit.TestWritebackOnRealProject.test_revalue_touches_one_component_and_proves_it` |
 | **频率 ≠ 型号** | 换型目标写成频率（`16MHz` / `8MHz`）→ 按「换时钟」判 HOLD，说清 PLL 分频 / 波特率 / 定时器时基 / 负载电容都要重算（同上） | 「把 Y1 换成 16MHz」以前回 NEED_INFO「换成哪个型号没写」—— 用户明明说清了规格，是我们的解析器只认型号 | `tests.test_agent.TestFourLayer.test_frequency_target_is_understood_as_frequency` |
 
 **这一档的共同点**：输入全在工程文件里（网络、引脚、坐标、封装名），结论可以拿同样的数据复算一遍。
@@ -58,10 +59,11 @@
 
 | 不做 | 为什么 |
 |---|---|
-| **自动改工程** | 嘉立创 EDA 的写接口实测不可靠（`importChanges` 返回 true 却零变更），写错了在板上看不出来 |
+| **原地改原工程** | 写操作只发生在副本里。原工程改前改后哈希必须相同——这是"这次改动随时可以整份删掉"的唯一保证 |
+| **换型号写回** | 换型要目标器件的符号定义与器件定义；猜一份定义会让工程在编辑器里打不开。现在能写回的只有改值与删器件 |
 | **批量换型号** | 一批里每颗的引脚映射都要单独确认，错了看不出是哪一颗错的 |
 | **一次动超过 40 颗** | 认知限制不是性能限制：表超过 40 行就不看了，不看就点确认等于没确认 |
-| **PCB 侧写操作** | 只读可查（网表比对、铜连通、板框、坐标），写一律交给人 |
+| **PCB 布线 / 移动器件** | 副本上只删器件记录（COMPONENT / ATTR / PAD_NET），铜一格不动；重布只出草稿（`tools/draft-route.py`），落盘由人做 |
 | **跨器件比较** | 「比 R1 大的」要全板值排序，目前只支持和常数比 |
 | **多阶指代** | 承接只认上一句；三句连着说「这几颗」会接错 |
 | **信号完整性 / 电源完整性 / 时序 / 热仿真** | 需要叠层参数、器件模型、实际负载，不在工程文件里 |

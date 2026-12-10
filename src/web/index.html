@@ -1224,6 +1224,7 @@ const COVER = {
     ["LED 矩阵点", "LED + 行/列网 → HOLD：显示少一个像素，固件映射要改", "TestSemanticGuards.test_deleting_a_matrix_pixel_is_hold"],
     ["同型号换型", "源 == 目标 → 立刻说「本来就是」，不跑重映射", "TestFourLayer.test_swapping_to_the_same_part_is_a_noop"],
     ["频率 ≠ 型号", "目标写 16MHz → 按换时钟判 HOLD，PLL/波特率/负载电容重算", "TestFourLayer.test_frequency_target_is_understood_as_frequency"],
+    ["写回副本", "只写副本：定点改行 + 复制器件定义 + 改指针；原工程哈希不变，回读与沙盘一致", "TestWritebackOnRealProject.test_revalue_touches_one_component_and_proves_it"],
   ],
   yellow: [
     ["晶振 / 复位功能脚", "脚名不同但用途对上，外围取值（负载电容 / RC）算不出来 → 判 HOLD"],
@@ -1238,10 +1239,11 @@ const COVER = {
     ["通用功能名（I2C/SPI）", "不认协议名，只认网络名与位号（但知道 SDA/SCL 上的电阻是上拉）；认不出就明说筛 0 颗，绝不退回按类型粗筛"],
   ],
   red: [
-    ["自动改工程", "EDA 写接口实测不可靠，写错在板上看不出来"],
+    ["原地改原工程", "只写副本；原工程改前改后哈希必须相同"],
     ["批量换型号", "每颗映射都要单独确认，错了看不出是哪颗"],
     ["一次 > 40 颗", "表超过 40 行就不看了，不看就点确认等于没确认"],
-    ["PCB 侧写操作", "只读可查，写一律交给人"],
+    ["换型号写回", "要目标器件的符号与器件定义，猜一份会让工程打不开"],
+    ["PCB 布线 / 移动器件", "副本上只删器件记录，铜不动；重布只出草稿"],
     ["跨器件比较", "「比 R1 大的」要全板排序，目前只支持和常数比"],
     ["多阶指代", "承接只认上一句，三句连着说会接错"],
     ["SI / PI / 时序 / 热仿真", "需要叠层参数与器件模型，不在工程文件里"],
