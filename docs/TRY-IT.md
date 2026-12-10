@@ -15,7 +15,7 @@ https://1demon5.github.io/refit/app/
 只能点左边 26 个预演用例，输入框不认别的句子（写了它会直说「去本地跑」）。
 四个直达链接，省得找：
 
-- `?case=4l-del` —— `删除 LED5`，看**干净 GO** 长什么样
+- `?case=4l-batch-val` —— `把 100nF 的电容都改成 1uF`，看**干净 GO** 长什么样（清单 + 合计）
 - `?case=4l-port-nc` —— `删除 C2`，看它怎么认出这是哪一路的**就近去耦**
 - `?case=4l-batch-all` —— `所有电容都改成 1uF`，看**粗筛**与剔到「拦下」区
 - `?case=4l-del-mcu` —— `删除 U1`，看它怎么**拦**
@@ -26,7 +26,7 @@ https://1demon5.github.io/refit/app/
 
 ```bash
 cd D:/refit
-python -m src.web --open          # 浏览器自动开 http://127.0.0.1:8000
+python -m src.web --open          # 浏览器自动开 http://127.0.0.1:8899
 ```
 
 工程选择框里已经带了两块样本（四层 / 六层）和本机 `LCEDA-Pro/projects` 下的工程。

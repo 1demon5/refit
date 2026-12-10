@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 import threading
@@ -49,6 +50,12 @@ def session_for(project: str) -> Session:
         return SESSIONS[key]
 
 
+def _project_id(path: str) -> str:
+    """工程的稳定 id：路径摘要。界面用 path 不受影响，但 API 消费者要一个
+    不随顺序变、不随显示名变的键 —— 以前这个字段是 None，调用方只能自己拼路径。"""
+    return hashlib.sha1(path.replace("\\", "/").lower().encode("utf-8")).hexdigest()[:10]
+
+
 def list_projects() -> list[dict]:
     """列出可选的工程：本机 LCEDA 工程 + 仓库里的多层样本。
 
@@ -63,7 +70,8 @@ def list_projects() -> list[dict]:
     if base and Path(base).exists():
         for p in sorted(Path(base).iterdir()):
             if p.is_dir() and any(p.glob("*.eprj3")):
-                out.append({"name": p.name, "path": str(p), "valid": True, "kind": "local"})
+                out.append({"id": _project_id(str(p)), "name": p.name,
+                            "path": str(p), "valid": True, "kind": "local"})
 
     samples = ROOT / "samples"
     if samples.exists():
@@ -73,8 +81,8 @@ def list_projects() -> list[dict]:
                 continue
             label = "四层样本" if "4layer" in str(d).lower() and "synthetic" not in str(d).lower() \
                 else ("六层样本（合成）" if "6layer" in str(d).lower() else d.name)
-            out.append({"name": f"[{label}] {d.name}", "path": str(d),
-                        "valid": True, "kind": "sample"})
+            out.append({"id": _project_id(str(d)), "name": f"[{label}] {d.name}",
+                        "path": str(d), "valid": True, "kind": "sample"})
     # 样本排前面（它们是拿来看效果的），四层板第一 —— 它是官方真实板，
     # 六层是合成变体，顺序反了会让人先看到一个"假"板。
     def _rank(x: dict):
@@ -199,6 +207,10 @@ class Handler(BaseHTTPRequestHandler):
                 "components": len(v["components"]),
                 "tracks": len(v["tracks"]),
                 "pcb": v["pcb"],
+                # 板上到底有没有这颗：没有就别在 tab 上写「U1 放大」——
+                # 点进去是一张整板图，"放大"两个字会让人以为读错了板。
+                "hasDes": (any((c.get("designator") or "") == des
+                               for c in (v.get("components") or [])) if des else None),
                 "note": ("按 .epcb2 真实坐标绘制；不含丝印、铜皮填充与 3D 外观" ),
             })
         except boardview.NoPcb as e:

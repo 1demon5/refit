@@ -723,6 +723,131 @@ class TestFunctionalGuards(unittest.TestCase):
         self.assertIn("晶振功能就没了", hard[0]["reason"])
 
 
+class TestSemanticGuards(unittest.TestCase):
+    """三件「网络全都成立、电路已经不成立」的事（2026-12-10 实测报告补进判据）。
+
+    共同点：拓扑判据一律说「没事」，因为它们看的是成员数和悬空。
+    这三条分别管 **RC 支路拆一半 / I2C 没人拉高 / 矩阵少一个像素**。
+    """
+
+    def setUp(self):
+        self.g = mk(
+            {"U1": ("STM32F103C8T6", 8, "LQFP-8"),
+             "C1": ("CL21A106KAYNNNE", 2, "C0805", "10uF"),
+             "R2": ("0402WGF4701TCE", 2, "R0402", "4.7kΩ"),
+             "C2": ("CL05B104KO5NNNC", 2, "C0402", "100nF"),
+             "R5": ("0402WGF4701TCE", 2, "R0402", "4.7kΩ"),
+             "R6": ("0402WGF4701TCE", 2, "R0402", "4.7kΩ"),
+             "LED1": ("NCD0402R1", 2, "LED0402"),
+             "LED2": ("NCD0402R1", 2, "LED0402"),
+             "LED9": ("NCD0402R1", 2, "LED0402"),
+             "C9": ("CL05A105KA5NQNC", 2, "C0402", "1uF")},
+            {"N_TIM": [("C1", "1"), ("R2", "1"), ("U1", "2")],
+             "GND": [("C1", "2"), ("C2", "2"), ("LED9", "2")],
+             "3V3": [("C2", "1"), ("R2", "2"), ("R5", "2"), ("R6", "2"), ("U1", "1")],
+             "SDA1": [("R5", "1"), ("U1", "3")],
+             "SCL1": [("R6", "1"), ("U1", "4")],
+             "LROW0": [("LED1", "1"), ("LED2", "1")],
+             "COL0": [("LED1", "2")],
+             "COL1": [("LED2", "2")],
+             "LED_A": [("LED9", "1")],
+             "N_BULK": [("C9", "1"), ("U1", "5")]})
+
+    # ---- RC 支路的两半 ----
+    def test_deleting_half_of_an_rc_branch_is_hold(self):
+        # 555 板上最硬的一次误判：删 C1（10µF）判 GO，可 N_TIM 的定时没了。
+        rc = functional.rc_partner_loss(self.g, "C1", "remove")
+        self.assertIsNotNone(rc, "删 RC 支路的一半必须命中断电")
+        self.assertEqual(rc["level"], "HOLD")
+        self.assertEqual(rc["net"], "N_TIM")
+        self.assertIn("R2", rc["reason"])
+        self.assertIn("RC 支路", rc["reason"])
+
+    def test_rc_guard_works_from_the_resistor_side_too(self):
+        # 拆另一半（删电阻）是同一件事，不能只从电容那侧判
+        rc = functional.rc_partner_loss(self.g, "R2", "remove")
+        self.assertIsNotNone(rc)
+        self.assertEqual(rc["level"], "HOLD")
+        self.assertIn("C1", rc["reason"])
+
+    def test_power_rail_caps_are_not_rc_partners(self):
+        # 电源/地上的电容不是「RC 支路」：整板电容都下地，按共享网络算会把
+        # 每一颗电容配上一堆不相干的电阻，真正的 RC 反而被淹掉。
+        self.assertIsNone(functional.rc_partner_loss(self.g, "C2", "remove"))
+
+    def test_deleting_the_whole_branch_says_both_names(self):
+        rc = functional.rc_partner_loss(self.g, "C1", "remove", also_removing={"R2"})
+        self.assertIsNotNone(rc)
+        self.assertIn("R2", rc["reason"])
+        self.assertIn("整条 RC 支路消失", rc["reason"])
+
+    # ---- I2C 上拉 ----
+    def test_deleting_the_only_i2c_pullup_is_hold(self):
+        g = functional.i2c_guard(self.g, "R5", "remove")
+        self.assertIsNotNone(g)
+        self.assertEqual(g["level"], "HOLD")
+        self.assertIn("唯一", g["reason"])
+        self.assertIn("SDA1", g["reason"])
+
+    def test_i2c_pullup_growing_is_hold_but_shrinking_is_only_a_note(self):
+        # 方向很重要：变大才让上升沿变慢。一律拦会让人以为工具只会喊「别动」。
+        up = functional.i2c_guard(self.g, "R5", "revalue",
+                                 edit.parse_value("10k", "resistor"))
+        down = functional.i2c_guard(self.g, "R5", "revalue",
+                                   edit.parse_value("3.3k", "resistor"))
+        self.assertEqual(up["level"], "HOLD")
+        self.assertIn("上升", up["reason"])
+        self.assertEqual(down["level"], "note", down)
+
+    def test_second_pullup_makes_deletion_only_a_note(self):
+        # 同一对网络上还有别的上拉顶着 —— 删一条只是变慢，不是不通
+        g = mk({"U1": ("STM32F103C8T6", 8, "LQFP-8"),
+                "R5": ("0402WGF4701TCE", 2, "R0402", "4.7kΩ"),
+                "R7": ("0402WGF4701TCE", 2, "R0402", "4.7kΩ")},
+               {"SDA1": [("R5", "1"), ("R7", "1"), ("U1", "3")],
+                "3V3": [("R5", "2"), ("R7", "2")]})
+        got = functional.i2c_guard(g, "R5", "remove")
+        self.assertEqual(got["level"], "note", got)
+        self.assertIn("R7", got["reason"])
+
+    # ---- LED 矩阵 ----
+    def test_deleting_a_matrix_pixel_is_hold(self):
+        g = functional.matrix_guard(self.g, "LED1", "remove")
+        self.assertIsNotNone(g)
+        self.assertEqual(g["level"], "HOLD")
+        self.assertIn("LED 矩阵", g["reason"])
+        self.assertIn("固件", g["reason"])
+
+    def test_plain_indicator_led_is_not_a_matrix_pixel(self):
+        # 单颗指示灯（网名 LED_A）不是矩阵：把它当矩阵拦，等于所有 LED 都不能删
+        self.assertIsNone(functional.matrix_guard(self.g, "LED9", "remove"))
+
+    # ---- 中间档容值：1µF → 100nF ----
+    def test_1uf_down_to_100n_down_an_order_of_magnitude_gets_a_note(self):
+        # 1µF 常是 LDO 输出电容，正好卡在「储能 ≥4.7µF」阈值下面，以前一声不吭
+        plan = edit.batch_revalue_plan(
+            self.g, ["C9"], edit.parse_value("100nF", "capacitor"))
+        self.assertTrue(plan["ok"])
+        self.assertTrue(any("数量级" in n for n in plan["notes"]), plan["notes"])
+
+    # ---- 单颗被拦的形状 ----
+    def test_single_blocked_reason_is_a_list_with_before_and_after(self):
+        # 以前单颗返回 blocked: True（布尔），界面按数组渲染 → 拦下卡片是空的、
+        # 改前改后都是「—」，看着像工具坏了。现在和批量同一个形状。
+        g = mk({"U1": ("STM32F103C8T6", 8, "LQFP-8"),
+                "C1": ("CL21A226MAQNNNE", 2, "C0805", "22uF")},
+               {"3V3": [("C1", "1"), ("U1", "1")], "GND": [("C1", "2")]})
+        plan = edit.revalue_plan(g, "C1", edit.parse_value("1uF", "capacitor"))
+        self.assertFalse(plan["ok"])
+        self.assertIsInstance(plan["blocked"], list, "blocked 必须是数组")
+        b = plan["blocked"][0]
+        self.assertEqual(b["designator"], "C1")
+        self.assertEqual(b["from"], "22uF")
+        self.assertEqual(b["to"], "1uF")
+        self.assertEqual(b["kind"], "bulk_cap")
+        self.assertTrue(b["reason"])
+
+
 class TestDecouplingCounts(unittest.TestCase):
     """去耦按「就近还剩几颗高频去耦」判，不是「这条轨上还有没有电容」。
 

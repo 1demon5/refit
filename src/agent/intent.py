@@ -47,6 +47,9 @@ RE_QUERY = re.compile(r"(?<![检审抽])(?:查一下|查查|查一查|查)"
                       r"|看一下|看下|接哪|连到哪|接到哪|连在|连接关系|"
                       r"哪些器件|什么网络|挂在|挂了|挂到")
 RE_AUDIT = re.compile(r"检查|体检|验收|核对|证明|对比|看看|评估|审一?下|审")
+# 频率：晶振这类器件，「换成 16MHz」说的不是型号，是另一种规格。
+# 只认带明确单位的写法（MHz/kHz/GHz/Hz）—— 光写「M」会和阻值、料号撞。
+RE_FREQ = re.compile(r"(\d+(?:\.\d+)?)\s*(GHz|MHz|kHz|Hz)\b", re.I)
 
 # 「别动调试口」→ 落到具体网络
 LOCK_WORDS = {
@@ -372,6 +375,20 @@ def parse(text: str) -> dict:
     if res["action"] == "swap" and not res["target"] and target_val:
         res["action"] = "revalue"
 
+    # 「把 Y1 换成 16MHz」：目标写的是**频率**，不是型号。
+    # 以前它落到「换成哪个型号没写」—— 用户明明说清了（改成 16MHz），
+    # 是我们的解析器只认型号不认规格，反而显得它没听懂。
+    if res["action"] == "swap" and not res["target"] and swap_verb:
+        fm = RE_FREQ.search(raw[swap_verb.end():])
+        if fm:
+            unit = fm.group(2).lower().replace("hz", "")
+            mult = {"g": 1e9, "m": 1e6, "k": 1e3, "": 1.0}[unit]
+            res["freq"] = {"num": float(fm.group(1)),
+                           "si": float(fm.group(1)) * mult,
+                           "label": fm.group(0).strip(),
+                           "start": fm.start(0) + swap_verb.end(),
+                           "end": fm.end(0) + swap_verb.end()}
+
     # ---- 批量：一句话改一批，是这一层最危险的判断，所以判据写死 ----
     nm = RE_NET_SCOPE.search(raw)
     net_raw = (nm.group(1) or nm.group(2)) if nm else None
@@ -528,7 +545,9 @@ def parse(text: str) -> dict:
         return res
 
     if res["action"] == "swap":
-        if not res["target"]:
+        # 给了频率（16MHz）就不算「型号没写」：那是另一种合法说法，
+        # 由 pipeline 按「换时钟」判 HOLD，而不是在门口把话退回去
+        if not res["target"] and not res.get("freq"):
             res["missing"].append("换成哪个型号没写")
         if not designators and not res["role"] and res["batch"]:
             res["missing"].append("批量换型要逐颗确认引脚映射，请先指明单颗位号")

@@ -25,6 +25,11 @@
 | **复位 / BOOT / SWD / OSC 功能网** | 功能本体（SW/Y/J）丢失 → HOLD，明说丢了哪个功能（同上） | 「删除 SW1、SW2、SW3」不再只报 KEY 悬空，而是报「复位键 / BOOT 选择键丢了」 | `tests.test_batch.TestFunctionalGuards.test_reset_button_function_loss`<br>`tests.test_batch.TestFunctionalGuards.test_boot_button_function_loss` |
 | **去耦就近** | 删电容后，按 PCB **焊盘最近边**算这条轨上 **8 mm 内**还剩几颗高频去耦（≤1µF）（同上） | 删 C5（1µF）：U4.1（VIN）/U4.3（CE）/U3.28（VDD）8 mm 内一颗高频去耦都不剩，最近的同类电容在 9.1 mm 外。删 C2（100nF）：离它 3.7 mm 的 U2.28（VDD）就没有就近去耦了，下一颗在 44 mm 外 | `tests.test_batch.TestDecouplingCounts.test_bulk_cap_does_not_count_as_hf`<br>`tests.test_batch.TestDecouplingRadius.test_last_cap_at_the_pin_is_reported`<br>`tests.test_batch.TestDecouplingPadBasis.test_cap_at_pin_one_of_a_big_package_is_near` |
 | **批量条件漏斗** | 每层筛了几颗、剩几颗全部报出来；筛空说「上一步还剩谁」（`src/decide/selector.py`） | 「4.7k 以上的三颗」实际圈出 5 颗 → 反问而不是自己挑三颗 | `tests.test_batch.TestBatchExpression.test_count_mismatch_asks_instead_of_picking` |
+| **RC 支路的两半** | 删 / 改信号网上的 C 或 R 时，同一条**非电源、非功能网**上还挂着另一半 → 判 HOLD；两边都有值就报时间常数 τ（`src/decide/functional.py`） | 555 板「删除 C1」（10µF）本来判 GO、清单照出；现在认出 `N_TIM` 上 R2 + C1 是定时支路（τ≈2.2 s），判 HOLD —— 网络成员一个不少，555 的定时没了 | `tests.test_batch.TestSemanticGuards.test_deleting_half_of_an_rc_branch_is_hold` |
+| **I2C 上拉** | SCL / SDA 上的电阻：唯一一条上拉被删 → HOLD；上拉**变大** → HOLD（t_r≈0.847·R·Cb，上升沿变慢）；变小只给 note（时序安全那侧，但灌电流变大）（同上） | 四层板删 R3（`SDA1` 唯一上拉）→ HOLD；把 R5 改 10k → HOLD；改 3.3k → 只提示，不抬判定 | `tests.test_batch.TestSemanticGuards.test_deleting_the_only_i2c_pullup_is_hold` |
+| **LED 矩阵点** | LED / D 前缀且网名含 `ROW`/`COL`/`SEG`/`COM` → 删改判 HOLD，明说扫描表与固件坐标映射要一起改（同上） | 四层板「删除 LED5」本来判 GO；现在认出它挂在 `COL4`/`LROW0` 上 —— 行/列网络都成立，但显示少一个像素 | `tests.test_batch.TestSemanticGuards.test_deleting_a_matrix_pixel_is_hold` |
+| **同型号换型 = 空操作** | 源型号 == 目标型号 → 立刻停，判 HOLD「本来就是这颗」，不跑重映射（`src/agent/pipeline.py`） | 「把 U4 换成 ME6211C33M5G-N」以前会跑完 22 条网络重映射再报「换成了」，看着像做成了；现在 4 步内停住 | `tests.test_agent.TestFourLayer.test_swapping_to_the_same_part_is_a_noop` |
+| **频率 ≠ 型号** | 换型目标写成频率（`16MHz` / `8MHz`）→ 按「换时钟」判 HOLD，说清 PLL 分频 / 波特率 / 定时器时基 / 负载电容都要重算（同上） | 「把 Y1 换成 16MHz」以前回 NEED_INFO「换成哪个型号没写」—— 用户明明说清了规格，是我们的解析器只认型号 | `tests.test_agent.TestFourLayer.test_frequency_target_is_understood_as_frequency` |
 
 **这一档的共同点**：输入全在工程文件里（网络、引脚、坐标、封装名），结论可以拿同样的数据复算一遍。
 
@@ -43,7 +48,7 @@
 | **去耦「就近」** | 距离按**焊盘最近边**算，但没有铜皮 / 电源平面 / 过孔信息：8 mm 之外的低感回路、平面割裂、回流路径全都算不出来 | 只数颗数，不判平面阻抗；焊盘解析不出来时退回器件中心（`basis: center`），连坐标都没有退回「同一条轨」（`by: rail`），理由里写明是哪一种 | `tests.test_batch.TestDecouplingPadBasis.test_same_layout_by_center_is_not_called_near`<br>`tests.test_batch.TestDecouplingRadius.test_without_pcb_coordinates_it_says_rail_not_distance` |
 | **上拉电流** | 信号网上有按键到地时，按「按下才有电流」估，没算占空比 | 措辞写「按下时」，不写「静态功耗」 | `tests.test_edit.TestPullupCurrentWording.test_button_to_ground_makes_it_a_pressed_only_load` |
 | **意图由模型补** | 正则认不出动作时，会问模型这句话想干什么；模型判错动词（把「删掉」当「查一下」）是可能的，它只是比你多认几种说法 | 默认关闭（`REFIT_LLM_INTENT=1` 才开）；只在 `action == unknown` 时问一次；输出必须过 schema（多写一个 `verdict` 就算不合格）；给的位号不在工程里 → **整句不采信**，回 NEED_INFO；判定字段压根不在 schema 里 | `tests.test_llm.TestAugment.test_a_designator_the_project_does_not_have_is_not_believed`<br>`tests.test_llm.TestTransportGuards.test_disabled_by_default` |
-| **通用功能名词（I2C / SPI / UART / CAN）** | 工具认位号、网络名、型号，**不认协议名**。「把 I2C 上拉改了」里的 `I2C` 会被当成型号去查 → 筛 0 颗；板上真叫 `SDA1`/`SCL1` 的那组它看不见 | 筛 0 颗就直说「条件『I2C』筛出 0 颗」，**认不出时绝不退回按类型粗筛**（那会把全板电阻圈进来，一份 9 颗的清单点的却不是他说的 2 颗）；要改就按网络名说「把挂在 SDA1 上的电阻改成 3.3k」 | `tests.test_batch.TestSelector.test_a_protocol_name_finds_nothing_rather_than_everything` |
+| **通用功能名词（I2C / SPI / UART / CAN）** | 工具认位号、网络名、型号，**不认协议名**。「把 I2C 上拉改了」里的 `I2C` 会被当成型号去查 → 筛 0 颗；板上真叫 `SDA1`/`SCL1` 的那组它看不见（但**看得见 `SDA1` 上的电阻是上拉**，见绿档「I2C 上拉」） | 筛 0 颗就直说「条件『I2C』筛出 0 颗」，**认不出时绝不退回按类型粗筛**（那会把全板电阻圈进来，一份 9 颗的清单点的却不是他说的 2 颗）；要改就按网络名说「把挂在 SDA1 上的电阻改成 3.3k」 | `tests.test_batch.TestSelector.test_a_protocol_name_finds_nothing_rather_than_everything` |
 
 **这一档的共同点**：结论方向大概率对，但有一个变量在工程文件外面（数据手册、你的电路意图、铜皮）。
 

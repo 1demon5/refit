@@ -561,6 +561,16 @@ def delete_plan(graph: dict, des: str, tracks_by_net: dict | None = None,
     if cc:
         guards.append(cc)
     guards += fn.function_loss(graph, des, "remove")
+    # 信号网上的另一半（RC 支路）：删掉一半，网络照样成立，波形不成立了
+    rc = fn.rc_partner_loss(graph, des, "remove")
+    if rc:
+        guards.append(rc)
+    i2c = fn.i2c_guard(graph, des, "remove")
+    if i2c:
+        guards.append(i2c)
+    mtx = fn.matrix_guard(graph, des, "remove")
+    if mtx:
+        guards.append(mtx)
     decap = fn.decoupling_loss(graph, des, project)
     if decap:
         guards.append(decap)
@@ -857,37 +867,54 @@ def revalue_plan(graph: dict, des: str, value: dict) -> dict:
     if comp is None:
         return {"ok": False, "error": f"工程里没有位号 {des}"}
     prefix = _prefix_of(des)
+    old_val = comp.get("value") or ""
+    to_label = (value or {}).get("label") or ""
+
+    def _blk(kind: str, reason: str, level: str = "REFUSE", guard: dict | None = None) -> dict:
+        """单颗被拦的统一形状 —— 和批量那条路径**一模一样**。
+
+        以前这里给 `blocked: True`（布尔），批量给数组；界面按数组渲染，
+        于是单颗被拦时「拦下 / 待定」是空的、改前改后都是「—」，看上去像坏了。
+        同一种结论给两种形状，就是让前端猜 —— 这里只留一种。
+        """
+        item = {"designator": des, "from": old_val, "to": to_label,
+                "kind": (guard or {}).get("kind") or kind,
+                "level": (guard or {}).get("level") or level, "reason": reason}
+        out = {"ok": False, "blocked": [item], "error": reason}
+        if guard:
+            out["guard"] = guard
+        return out
+
     if prefix not in VALUE_PARTS:
-        return {"ok": False, "blocked": True,
-                "error": f"{des}（{comp.get('manufacturerPart') or '型号未知'}）的电气参数不是 "
-                         f"「值」这一栏能表达的。换它是换型：把 {des} 换成 目标型号"}
+        return _blk("not_value",
+                    f"{des}（{comp.get('manufacturerPart') or '型号未知'}）的电气参数不是 "
+                    f"「值」这一栏能表达的。换它是换型：把 {des} 换成 目标型号")
 
     # ---- 功能约束先过一遍：这一类改完网络全对，但电路会坏 ----
     from . import functional as fn
     guard = fn.cc_guard(graph, des, value)
     if guard:
-        return {"ok": False, "blocked": True, "guard": guard,
-                "error": guard["reason"]}
+        return _blk("cc_value", guard["reason"], guard=guard)
     loads = load_caps(graph)
     if des in loads:
-        return {"ok": False, "blocked": True,
-                "guard": {"kind": "load_cap", "level": "HOLD"},
-                "error": (f"{loads[des]} —— 晶振负载电容，"
-                          f"改成 {value.get('label') or '新值'} 会让晶振不起振。"
-                          "要改请单独说这颗并确认容值，不要混在批量里")}
+        return _blk("load_cap",
+                    (f"{loads[des]} —— 晶振负载电容，"
+                     f"改成 {to_label or '新值'} 会让晶振不起振。"
+                     "要改请单独说这颗并确认容值，不要混在批量里"),
+                    guard={"kind": "load_cap", "level": "HOLD"})
 
     # 储能电容（≥4.7µF）改成小容值：网络全对，但 LDO/DC-DC 的稳定性与瞬态被抽掉了。
     # 这一条最容易藏在「把 100nF 都改成 1uF」「所有电容改成 1uF」这类批量句里。
     # 阈值取 4.7µF 而不是 10µF：4.7µF 正是 LDO 输出电容的常见取值，改到 1µF 是 1/5。
     if prefix == "C":
-        from_si = (parse_value(comp.get("value") or "", "capacitor") or {}).get("si") or 0
+        from_si = (parse_value(old_val, "capacitor") or {}).get("si") or 0
         to_si = value.get("si") or 0
         if from_si >= 4e-6 and 0 < to_si <= 1e-6:
-            return {"ok": False, "blocked": True,
-                    "guard": {"kind": "bulk_cap", "level": "HOLD"},
-                    "error": (f"{des}（{comp.get('value')}）是储能电容，"
-                              f"改成 {value.get('label') or '小容值'} 等于把输入/输出储能抽掉 —— "
-                              "LDO/DC-DC 的稳定性和瞬态要重新算。要改请单独说这颗，不要混在批量里")}
+            return _blk("bulk_cap",
+                        (f"{des}（{old_val}）是储能电容，"
+                         f"改成 {to_label or '小容值'} 等于把输入/输出储能抽掉 —— "
+                         "LDO/DC-DC 的稳定性和瞬态要重新算。要改请单独说这颗，不要混在批量里"),
+                        guard={"kind": "bulk_cap", "level": "HOLD"})
 
     old = comp.get("value") or ""
     new = value.get("label") or ""
@@ -918,8 +945,17 @@ def revalue_plan(graph: dict, des: str, value: dict) -> dict:
         if near:
             notes.append(f"同一网络还挂着 {'、'.join(near[:4])}："
                          f"{'RC' if prefix in 'RC' else '这组'} 的时间常数/分压比要跟着复核")
+
+    # I2C 上拉改值：网络不动、值也"合理"，但上升时间跟着变 —— 与 CC 下拉同一类问题。
+    guards: list[dict] = []
+    i2c = fn.i2c_guard(graph, des, "revalue", value)
+    if i2c:
+        guards.append(i2c)
+        if i2c.get("level") != "HOLD":
+            notes.append(i2c["reason"])
     return {"ok": True, "designator": des, "from": old, "to": new,
-            "footprint": comp.get("footprintName") or "", "eco": eco, "notes": notes}
+            "footprint": comp.get("footprintName") or "", "eco": eco, "notes": notes,
+            "guards": guards}
 
 
 def apply_revalue(graph: dict, des: str, label: str) -> dict:
@@ -1118,6 +1154,7 @@ def batch_delete_plan(graph: dict, dess: list[str], tracks_by_net: dict | None =
     blocked: list[dict] = []
     deletable: list[str] = []
     critical: list[str] = []
+    crit_parts: list[str] = []
     guards: list[dict] = []
     for d in found:
         c = comps[d]
@@ -1128,14 +1165,22 @@ def batch_delete_plan(graph: dict, dess: list[str], tracks_by_net: dict | None =
             continue
         deletable.append(d)
         if _prefix_of(d) in CRITICAL_PREFIX:
-            critical.append(f"{d} 是{CRITICAL_PREFIX[_prefix_of(d)]}"
-                            f"（{c.get('manufacturerPart') or '型号未知'}），网络层面删完可能都还成立，"
-                            "但电路会缺一整块功能")
+            crit_parts.append(d)
         # 功能约束：CC 下拉 / 复位键 / BOOT 键 / 晶振 —— 网络判据看不见
         cc = fn.cc_guard(graph, d)
         if cc:
             guards.append(cc)
         guards += fn.function_loss(graph, d, "remove", also_removing=set(found) - {d})
+        # 信号网上的另一半（RC 支路）/ I2C 上拉 / LED 矩阵点：和单颗删除同一套判据
+        rc = fn.rc_partner_loss(graph, d, "remove", also_removing=set(found) - {d})
+        if rc:
+            guards.append(rc)
+        i2c = fn.i2c_guard(graph, d, "remove", also_removing=set(found) - {d})
+        if i2c:
+            guards.append(i2c)
+        mtx = fn.matrix_guard(graph, d, "remove", also_removing=set(found) - {d})
+        if mtx:
+            guards.append(mtx)
         # 一批里删多颗电容：同批要删的那几颗不能当作「还剩」的余量，
         # 否则两颗互相当对方的备份，都被告知「还有一颗」。
         if _prefix_of(d) == "C":
@@ -1146,6 +1191,30 @@ def batch_delete_plan(graph: dict, dess: list[str], tracks_by_net: dict | None =
     if not deletable:
         return {"ok": False, "error": "这一批里有 " + "；".join(b["reason"] for b in blocked[:3]),
                 "blocked": blocked, "missing": missing}
+
+    # 同一条约束只报一次：一批三颗按键，function_loss 会各说一句（那是它对每颗的结论），
+    # 这里按 (kind, designator, net) 去重，避免同一句在报告里出现两遍。
+    _seen: set[tuple] = set()
+    _uniq: list[dict] = []
+    for g in guards:
+        k = (g.get("kind"), g.get("designator"), g.get("net"))
+        if k in _seen:
+            continue
+        _seen.add(k)
+        _uniq.append(g)
+    guards = _uniq
+
+    # 有具体功能说明（function_loss：哪条网络、哪块功能）就不再补一条泛泛的
+    # 「是按键…电路会缺一整块」—— 同一颗说两遍，读者会以为是两件事。
+    _covered = {g.get("designator") for g in guards
+                if g.get("kind") in ("function_loss", "crystal_load_cap")}
+    for d in crit_parts:
+        if d in _covered:
+            continue
+        c = comps[d]
+        critical.append(f"{d} 是{CRITICAL_PREFIX[_prefix_of(d)]}"
+                        f"（{c.get('manufacturerPart') or '型号未知'}），网络层面删完可能都还成立，"
+                        "但电路会缺一整块功能")
 
     after = apply_delete_many(graph, deletable)
     gone_set = set(deletable)
@@ -1565,6 +1634,26 @@ def batch_revalue_plan(graph: dict, dess: list[str], value: dict) -> dict:
         shown = "、".join(noop[:8]) + (f" 等 {len(noop)} 颗" if len(noop) > 8 else "")
         notes.append(f"另有 {len(noop)} 颗（{shown}）本来就已经是 "
                      f"{value.get('label') or '目标值'}，不用改，也没算进上面的清单与合计")
+
+    # 中间档容值：1µF → 100nF 正好一个数量级，卡在「储能电容（≥4.7µF）」这条线下面，
+    # 以前一声不吭就放行了。可 1µF 常常就是 LDO 的输出电容 —— 降 10 倍，
+    # 环路稳定性和负载瞬态都要按手册重新核，不能当普通容值微调。
+    to_si0 = value.get("si") or 0
+    if kind == "capacitor" and to_si0 > 0:
+        sharp = []
+        for d in ok_list:
+            c = (graph.get("components") or {}).get(d) or {}
+            f_si = (parse_value(c.get("value") or "", "capacitor") or {}).get("si") or 0
+            # 浮点：1e-6 / 1.0000000000000001e-07 = 9.999999999999998，
+            # 卡在 >=10 上会漏掉「正好一个数量级」这种最典型的降幅
+            if f_si >= 1e-6 and f_si / to_si0 >= 9.9:
+                sharp.append(f"{d}（{c.get('value') or '?'}）")
+        if sharp:
+            notes.append(f"注意幅度：{'、'.join(sharp[:4])}"
+                         + (f" 等 {len(sharp)} 颗" if len(sharp) > 4 else "")
+                         + f" 要降到 {value.get('label') or '目标值'}，正好一个数量级。"
+                         "1µF 常是 LDO/DC-DC 的输出电容 —— 降一个数量级后，"
+                         "环路稳定性与负载瞬态要按手册重新核，别当普通容值微调")
 
     if refused:
         notes.append(f"{len(refused)} 颗改不了（" + "、".join(r["designator"] for r in refused[:6])

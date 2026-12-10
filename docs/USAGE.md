@@ -34,7 +34,7 @@ https://1demon5.github.io/refit/app/
 ```bash
 git clone https://github.com/1demon5/refit.git
 cd refit
-python -m src.web            # 浏览器打开 http://127.0.0.1:8000
+python -m src.web            # 浏览器打开 http://127.0.0.1:8899
 ```
 
 把你的嘉立创 EDA 工程目录填进工程选择框，或直接：

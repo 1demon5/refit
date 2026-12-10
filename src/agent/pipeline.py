@@ -343,7 +343,11 @@ class Run:
         ka = {(f["rule"], f.get("ref", ""), f.get("net", "")) for f in ha["findings"]}
         self.ctx["health"] = {"before": hb["summary"], "after": ha["summary"],
                               "new": [list(x) for x in sorted(ka - kb)],
-                              "gone": [list(x) for x in sorted(kb - ka)]}
+                              "gone": [list(x) for x in sorted(kb - ka)],
+                              # 删/改会让告警"自己消失" —— 这句跟着数据走，
+                              # 免得看的人把「error 5→4」当成改善
+                              "goneNote": ("消失的告警不算改善：删掉/改动那颗器件，"
+                                           "挂在上面的检查自然就不报了，功能要单独判")}
         self.step("health", "体检对比", "PASS",
                   f"error {hb['summary']['error']}→{ha['summary']['error']} / "
                   f"warn {hb['summary']['warn']}→{ha['summary']['warn']}")
@@ -476,6 +480,20 @@ class Run:
             ("保存落盘", "界面改动默认不写盘，**必须人工 Ctrl+S**"),
             ("PCB 复验", "python -m src.verify.connectivity，确认断网数与本次删除一致"),
         ]
+        # 功能件的删除不是「少一颗焊盘」：网络会照样成立，功能没了。
+        # 这一步必须出现在「需要你动手」里 —— 用户真正照着做的是这份清单，不是顶部的理由。
+        lost = [g for g in guards if g.get("level") == "HOLD"
+                and g.get("kind") in ("function_loss", "crystal_load_cap",
+                                      "matrix_pixel", "rc_partner")]
+        if lost:
+            bits = []
+            for g in lost[:6]:
+                what = g.get("tag") or {"matrix_pixel": "矩阵上的点",
+                                        "rc_partner": "RC 支路的一半"}.get(g.get("kind"), "")
+                bits.append(f"{g['designator']}" + (f"（{what}）" if what else ""))
+            self.manual.insert(3, ("确认丢的是功能，不只是焊盘",
+                                   "、".join(bits) + "　—— 删完网络可能都还成立，"
+                                   "但这些功能会一起消失；开发/返修板建议保留"))
         return self
 
     # ---- 批量改值 ----
@@ -744,7 +762,11 @@ class Run:
         ka = {(f["rule"], f.get("ref", ""), f.get("net", "")) for f in ha["findings"]}
         self.ctx["health"] = {"before": hb["summary"], "after": ha["summary"],
                               "new": [list(x) for x in sorted(ka - kb)],
-                              "gone": [list(x) for x in sorted(kb - ka)]}
+                              "gone": [list(x) for x in sorted(kb - ka)],
+                              # 删/改会让告警"自己消失" —— 这句跟着数据走，
+                              # 免得看的人把「error 5→4」当成改善
+                              "goneNote": ("消失的告警不算改善：删掉/改动那颗器件，"
+                                           "挂在上面的检查自然就不报了，功能要单独判")}
         self.step("health", "体检对比", "PASS",
                   f"error {hb['summary']['error']}→{ha['summary']['error']} / "
                   f"warn {hb['summary']['warn']}→{ha['summary']['warn']}")
@@ -859,7 +881,11 @@ class Run:
         ka = {(f["rule"], f.get("ref", ""), f.get("net", "")) for f in ha["findings"]}
         self.ctx["health"] = {"before": hb["summary"], "after": ha["summary"],
                               "new": [list(x) for x in sorted(ka - kb)],
-                              "gone": [list(x) for x in sorted(kb - ka)]}
+                              "gone": [list(x) for x in sorted(kb - ka)],
+                              # 删/改会让告警"自己消失" —— 这句跟着数据走，
+                              # 免得看的人把「error 5→4」当成改善
+                              "goneNote": ("消失的告警不算改善：删掉/改动那颗器件，"
+                                           "挂在上面的检查自然就不报了，功能要单独判")}
         self.step("health", "体检对比", "PASS",
                   f"error {hb['summary']['error']}→{ha['summary']['error']} / "
                   f"warn {hb['summary']['warn']}→{ha['summary']['warn']}")
@@ -999,6 +1025,11 @@ class Run:
         self.verdict_why.append(
             f"{des} 从 {plan['from'] or '空'} 改成 {plan['to']}：PCB 不用动，网络不用动，"
             "只有 BOM 要换成对应值的新料号")
+        # 改值也能改坏电路：I2C 上拉决定上升时间，值"合理"不代表总线上还来得及
+        hard_reval = [g for g in (plan.get("guards") or []) if g.get("level") == "HOLD"]
+        if hard_reval:
+            self.verdict = "HOLD"
+            self.verdict_why = [g["reason"] for g in hard_reval[:2]] + self.verdict_why[:1]
         self.verdict_why += plan["notes"][:4]
         self.step("verdict", "判定", "PASS", VERDICT_TEXT[self.verdict])
         self.manual = [
@@ -1128,6 +1159,18 @@ class Run:
             note += f"　（你提到 {hint}，与工程实读不一致，按工程为准）"
         self.step("source", "读源型号", "PASS", note)
 
+        # 3.5 目标写的是频率，不是型号：这是换时钟，不是换型。
+        # 以前会落到「换成哪个型号没写」—— 他把规格说清了，是我们的解析器只认型号。
+        if it.get("freq"):
+            f = it["freq"]
+            return self.stop("HOLD", [
+                f"「{f['label']}」是频率，不是型号 —— {mcu} 要换的是一颗不同频率的晶振",
+                "脚位和封装可以不变，但时钟树要整条重算：PLL 倍频/分频、串口波特率、"
+                "定时器时基、I2C/SPI 的时序余量都跟着变",
+                "负载电容也要按新频率的手册重配（CL = C1·C2/(C1+C2) + 杂散），不能沿用旧的",
+                "如果你要的是「同频率、只换牌号」，把型号直接说出来（例如 换成 XXX-16.000MHz）",
+            ], "freq", "认目标", f"{f['label']} 是频率，不是型号")
+
         # 4. 目标型号：内置库 → 现场缓存 → 用户引脚表 → 用户断言同脚位
         src_graph_pins = [p for p in graph["pins"].values() if p["designator"] == mcu]
         src_pin_list = [{"n": str(p["pinNumber"]), "name": p.get("pinName") or ""}
@@ -1159,6 +1202,17 @@ class Run:
                   f"{tgt['name']}　{tgt['footprint'] or '（封装未给）'}　"
                   f"{tgt['lcsc'] or '—'}　{len(tgt['pins'])} 脚　来源：{how}")
         self.ctx["target"] = tgt
+
+        # 4.5 同型号：源 == 目标。这不是换型，是原地打了个转 ——
+        # 以前会照样跑完引脚踏勘 + 重映射 + 整机 HOLD，看起来"换成了"，
+        # 实际上一步都不用动，白让人紧张一场。
+        if (tgt.get("name") or "").upper() == (source_name or "").upper():
+            self.ctx["noop"] = True
+            return self.stop("HOLD",
+                             [f"{mcu} 本来就是 {source_name} —— 这句没有改动，不用换",
+                              "如果是要换同型号的不同封装 / 不同供应商，请说清是哪一个；"
+                              "如果是要重画这块电路，那属于改版，不是换型"],
+                             "noop", "同型号", f"{source_name} == {tgt.get('name')}")
 
         # 5. 封装闸：换封装等于换板，超出范围，直接拒
         if tgt["footprint"] and source_fp and tgt["footprint"] != source_fp:

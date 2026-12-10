@@ -525,6 +525,13 @@ async function loadEditViz(d, op){
   const tbl = (head, rows, cls="") => `<table style="margin-top:10px"${cls?` class="${cls}"`:""}><thead><tr>`
     + head.map(h=>`<th>${esc(h)}</th>`).join("") + `</tr></thead><tbody>${rows}</tbody></table>`;
   const kv = (k,v) => `<div class="kv">${esc(k)}　${esc(v||"—")}</div>`;
+  // 拦下的类型标签：批量和单颗用同一套说法，别让同一件事有两种叫法
+  const kindText = k => ({decoupling_removed:"去耦缺失", cc_value:"Type-C CC 下拉",
+    cc_delete:"CC 下拉被删", function_loss:"功能丢失", function_net_part:"功能外围变动",
+    load_cap:"晶振负载电容", bulk_cap:"储能电容", crystal_load_cap:"晶振负载电容",
+    rc_partner:"RC 支路拆一半", i2c_pullup:"I2C 上拉", i2c_value:"I2C 上拉改值",
+    i2c_part:"I2C 线上的电阻", matrix_pixel:"LED 矩阵上的点",
+    not_value:"不是「值」能表达的"}[k] || k || "");
   let html = "", des = "", label = "", hint = "";
 
   if(op === "remove"){
@@ -632,6 +639,26 @@ async function loadEditViz(d, op){
   }
 
   if(op === "revalue"){
+    const blk = e.blocked || [];
+    if(blk.length){
+      // 单颗被拦时，以前这页只剩「改前 —、改后 —」，看着像工具坏了。
+      // 被拦下就是这一页的结论：把原因和「改前 / 原本要改成」摆在一起，别让人猜。
+      const b = blk[0];
+      const brows = blk.map(x=>`<tr>
+        <td class="detail">${esc(x.designator||"")}</td>
+        <td class="detail" style="color:var(--dim)">${esc(x.from||"（空）")}</td>
+        <td class="detail" style="color:var(--refuse)">${esc(x.to||"")}</td>
+        <td class="detail">${esc(kindText(x.kind))}</td>
+        <td class="detail" style="color:var(--refuse)">${esc(x.reason||"已知会改坏")}</td></tr>`).join("");
+      html += `<div class="card" style="margin-top:14px;border-left:4px solid var(--refuse)">
+        <h2 style="color:var(--refuse)">拦下 / 待定：${blk.length} 颗 <span class="sub">不在可改清单里，也不在「需要你动手」的步骤里</span></h2>
+        <div class="tight">${tbl(["位号","改前","原本要改成","为什么拦","理由"], brows)}</div>
+        <div class="vnote" style="color:var(--refuse)">按上面那句话改会真的改坏电路，已经拦在这里。
+        要改请单独点名这颗并确认新值 —— 换一条说法再试一次，它会重新判。</div>
+      </div>`;
+      des = b.designator || ""; label = `${des}`;
+      hint = "橙框是被拦下的这颗：图上照常标出来，清单里没有它。";
+    } else {
     html += `<div class="card" style="margin-top:14px">
       <h2>只改值 <span class="sub">${esc(e.designator||"")}　${esc(e.footprint||"")}</span></h2>
       ${kv("改前", e.from || "（空）")}
@@ -641,6 +668,7 @@ async function loadEditViz(d, op){
     </div>`;
     des = e.designator || ""; label = `${des}`;
     hint = "橙框是改值的这颗；位置、封装、走线都不变。";
+    }
   }
 
   // 批量：先给「这一批改哪些」，再给这批的结论。
@@ -744,7 +772,7 @@ async function loadEditViz(d, op){
           <td class="detail">${esc(b.designator)}</td>
           <td class="detail" style="color:var(--dim)">${esc(b.from||"")}</td>
           <td class="detail" style="color:var(--refuse)">${esc(b.to||"")}</td>
-          <td class="detail">${esc(b.kind==="load_cap"?"晶振负载电容":(b.kind==="cc_value"?"Type-C CC 下拉":"功能件"))}</td>
+          <td class="detail">${esc(kindText(b.kind))}</td>
           <td class="detail" style="color:var(--refuse)">${esc(b.reason||"已知会改坏")}</td></tr>`).join("");
         html += `<div class="card" style="margin-top:14px;border-left:4px solid var(--refuse)">
           <h2 style="color:var(--refuse)">拦下 / 待定：${blk.length} 颗 <span class="sub">不在上面的可改清单里，也不在「需要你动手」的步骤里</span></h2>
@@ -836,6 +864,7 @@ function render(d){
                    MISSING_DECOUPLING:"缺就近去耦", PULLUP_DOMAIN_MISMATCH:"上拉电压域",
                    INPUT_PROTECTION:"输入无保护"};
     const errs = hf.filter(f=>f.severity==="error").length;
+    const gn = (d.health && d.health.gone) || [];
     const rows = hf.map(f=>`<tr>
       <td class="detail">${esc(HNAME[f.rule]||f.rule)}</td>
       <td class="detail">${esc(f.ref||"")}</td>
@@ -851,6 +880,8 @@ function render(d){
         <tbody>${rows}</tbody></table></div>
       <div class="vnote">「要你看一眼」不是 error：它只能按工程里的数据推到这个程度
         （比如上拉电压高于器件供电上限，但引脚是否 5V 耐受要看手册）。</div>
+      ${gn.length?`<div class="vnote" style="color:var(--refuse)">另有 ${gn.length} 条告警消失了 ——
+        <b>不等于修好</b>：删掉或改动那颗器件，挂在上面的检查自然就不报了，功能要单独判。</div>`:""}
     </div>`;
   })();
 
@@ -1073,12 +1104,15 @@ async function loadViz(d){
         <div class="tabs" id="vtabs">
           <span class="tab on" data-mode="layout">布局</span>
           <span class="tab" data-mode="tracks">走线</span>
-          ${des0?`<span class="tab" data-mode="part">${esc(des0)} 放大</span>`:""}
+          ${des0 && b.hasDes!==false ? `<span class="tab" data-mode="part">${esc(des0)} 放大</span>`:""}
         </div>
         <div class="boardwrap" id="bsvg">${b.svg}</div>
         <div class="vnote">由 ${esc(b.pcb)} 的真实坐标绘制：器件框 = 该器件焊盘的外接框，
           橙色虚线框与标签就是被换的那颗。这里只标位置，不带换版标注（标注在上面那张）。
           不是 3D 渲染，不含丝印、铜皮填充与阻焊；比例即实际尺寸。</div>
+        ${des0 && b.hasDes===false
+          ? `<div class="vnote" style="color:var(--hold)">板上没有 ${esc(des0)} 这颗 —— 所以没有「${esc(des0)} 放大」那一页，
+             整板图照常可以看。</div>` : ""}
       </div>`;
     }
   }catch(e){}
@@ -1185,6 +1219,11 @@ const COVER = {
     ["复位 / BOOT / SWD / OSC", "功能本体丢失 → HOLD，明说丢了哪个功能", "TestFunctionalGuards.test_reset_button_function_loss"],
     ["去耦就近", "按 PCB 焊盘最近边算 8mm 内还剩几颗高频去耦（大电容不算）", "TestDecouplingCounts.test_bulk_cap_does_not_count_as_hf"],
     ["批量漏斗", "每层筛几颗、剩几颗全报，筛空说「上一步还剩谁」", "TestBatchExpression.test_count_mismatch_asks_instead_of_picking"],
+    ["RC 支路的两半", "信号网上只删 C 或 R 的一半 → HOLD，能算就报时间常数 τ", "TestSemanticGuards.test_deleting_half_of_an_rc_branch_is_hold"],
+    ["I2C 上拉", "唯一上拉被删 / 上拉变大 → HOLD；变小只提示（灌电流变大）", "TestSemanticGuards.test_deleting_the_only_i2c_pullup_is_hold"],
+    ["LED 矩阵点", "LED + 行/列网 → HOLD：显示少一个像素，固件映射要改", "TestSemanticGuards.test_deleting_a_matrix_pixel_is_hold"],
+    ["同型号换型", "源 == 目标 → 立刻说「本来就是」，不跑重映射", "TestFourLayer.test_swapping_to_the_same_part_is_a_noop"],
+    ["频率 ≠ 型号", "目标写 16MHz → 按换时钟判 HOLD，PLL/波特率/负载电容重算", "TestFourLayer.test_frequency_target_is_understood_as_frequency"],
   ],
   yellow: [
     ["晶振 / 复位功能脚", "脚名不同但用途对上，外围取值（负载电容 / RC）算不出来 → 判 HOLD"],
@@ -1196,7 +1235,7 @@ const COVER = {
     ["去耦「就近」", "按焊盘最近边数颗数，没有铜皮 / 平面 / 过孔信息"],
     ["上拉电流", "有按键到地时按「按下才有电流」估，写「按下时」不写「静态功耗」"],
     ["意图由模型补", "正则认不出动作时才问模型；位号不在工程里就整句不采信（默认关闭）"],
-    ["通用功能名（I2C/SPI）", "不认协议名，只认网络名与位号；认不出就明说筛 0 颗，绝不退回按类型粗筛"],
+    ["通用功能名（I2C/SPI）", "不认协议名，只认网络名与位号（但知道 SDA/SCL 上的电阻是上拉）；认不出就明说筛 0 颗，绝不退回按类型粗筛"],
   ],
   red: [
     ["自动改工程", "EDA 写接口实测不可靠，写错在板上看不出来"],

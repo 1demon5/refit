@@ -395,13 +395,44 @@ class TestFourLayer(unittest.TestCase):
 
     def test_net_scope_picks_the_parts_on_that_net(self):
         # 板上 SDA1 只挂 R3（上拉到 5V）与 U1 —— 按网络圈 + 按类型筛，落点唯一，
-        # 所以走「收窄为单颗」那条路（不是批量）。
+        # 所以走「收窄为单颗」那条路（不是批量）。4.7k→3.3k 是上拉**变小**，
+        # 上升沿更快，时序安全的一侧，只给 note 不抬 HOLD。
         r = pipeline.run("把挂在 SDA1 上的电阻改成 3.3k", str(FOUR_LAYER))
         self.assertEqual(r.verdict, "GO")
         e = r.ctx.get("edit") or {}
         self.assertEqual(e.get("designator"), "R3", e)
         self.assertEqual(e.get("from"), "4.7kΩ")
         self.assertEqual(e.get("to"), "3.3kΩ")
+
+    def test_i2c_pullup_revalue_upwards_is_hold(self):
+        # 同一颗、同一个方向词，只是改成变大：上升沿会变慢，这一侧必须停下来。
+        r = pipeline.run("把 R5 改成 10k", str(FOUR_LAYER))
+        self.assertEqual(r.verdict, "HOLD")
+        self.assertTrue(any("I2C" in w and "上升" in w for w in r.verdict_why), r.verdict_why)
+
+    def test_led_matrix_pixel_deletion_is_hold(self):
+        # LED5 挂在 COL4 / LROW0 上：删了行/列网络照样成立，但矩阵少一个像素
+        r = pipeline.run("删除 LED5", str(FOUR_LAYER))
+        self.assertEqual(r.verdict, "HOLD")
+        self.assertTrue(any("矩阵" in w for w in r.verdict_why), r.verdict_why)
+
+    def test_swapping_to_the_same_part_is_a_noop(self):
+        # 源 == 目标：这句没有任何改动。以前会跑完 22 条网络重映射再报「换成了」，
+        # 看起来像做成了，实际一步都不用动。
+        r = pipeline.run("把 U4 换成 ME6211C33M5G-N", str(FOUR_LAYER))
+        self.assertEqual(r.verdict, "HOLD")
+        self.assertTrue(any("本来就是" in w for w in r.verdict_why), r.verdict_why)
+        steps = [s["key"] for s in r.steps]
+        self.assertIn("noop", steps)
+        self.assertNotIn("pinmap", steps, "同型号不该再跑引脚踏勘")
+
+    def test_frequency_target_is_understood_as_frequency(self):
+        # 「换成 16MHz」说的是频率不是型号。以前回 NEED_INFO「型号没写」——
+        # 用户明明说清了，是我们的解析器只认型号。
+        r = pipeline.run("把 Y1 换成 16MHz", str(FOUR_LAYER))
+        self.assertEqual(r.verdict, "HOLD")
+        self.assertTrue(any("频率" in w for w in r.verdict_why), r.verdict_why)
+        self.assertFalse(any("型号没写" in w for w in r.verdict_why), r.verdict_why)
 
     def test_two_nets_in_one_sentence_are_unioned(self):
         r = pipeline.run("把 SCL1、SDA1 上的电阻都改成 2.2k", str(FOUR_LAYER))

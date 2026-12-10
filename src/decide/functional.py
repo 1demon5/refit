@@ -13,9 +13,16 @@
 from __future__ import annotations
 
 import math
+import re
 from pathlib import Path
 
 from .edit import _prefix_of, is_gnd, is_rail, parse_value
+
+
+def _pins_of(graph: dict, des: str) -> list[dict]:
+    """这颗器件的所有脚。写多了会到处 repeat 同一段推导，收一个口子。"""
+    return [p for p in (graph.get("pins") or {}).values()
+            if p.get("designator") == des]
 
 # ---------------------------------------------------------------------------
 # Type-C CC 下拉：USB Type-C 规范 4.5.1.2.3 的 sink Rd
@@ -24,6 +31,9 @@ from .edit import _prefix_of, is_gnd, is_rail, parse_value
 CC_NET_NAMES = {"CC1", "CC2", "CC_1", "CC_2", "CC", "CC1_N", "CC2_N"}
 CC_SI = 5100.0            # 5.1k
 CC_TOL = 0.10             # ±10%
+
+# 信号网上 ≥10µF 的电容：基本只可能是定时 / 耦合 / 储能，不会是旁路
+RC_BIG_CAP = 10e-6
 
 # ---------------------------------------------------------------------------
 # 功能网络账本：挂在这上面的器件，删了 / 改了会丢一整块功能
@@ -210,6 +220,237 @@ def function_loss(graph: dict, des: str, action: str = "remove",
                        "但要一起复核"),
         })
     return out
+
+
+def _tau(sec: float) -> str:
+    """RC 时间常数的人话写法。47 ms 比 0.047 s 好懂，0.9 µs 比 9e-07 好读。"""
+    if sec >= 1:
+        return f"{sec:.2f} s"
+    if sec >= 1e-3:
+        return f"{sec * 1e3:.2f} ms"
+    if sec >= 1e-6:
+        return f"{sec * 1e6:.1f} µs"
+    return f"{sec * 1e9:.0f} ns"
+
+
+def rc_partner_loss(graph: dict, des: str, action: str = "remove",
+                    also_removing: set[str] | None = None) -> dict | None:
+    """删 / 改一颗 RC，而同一条信号网上还挂着它的另一半。
+
+    为什么这一条要判 HOLD，而不是给一句 note：RC 是**一条支路的两半**。
+    拆掉一半之后，每条网络都还成立、每个焊盘都还有归属 —— 拓扑判据会说「没事」，
+    可波形的形状已经换了（定时点、截止频率、去抖时间）。
+    板上看不出来，只有示波器看得出来 —— 这正是「网络成立 ≠ 电路成立」最典型的一刀。
+
+    改值路径早就提过 RC 伙伴（那只是 note），删除路径以前完全不提：
+    同一个结论在两条路上给不同答案，那是 bug，不是取舍。
+    """
+    pre = _prefix_of(des)
+    if pre not in ("C", "R"):
+        return None
+    comp = (graph.get("components") or {}).get(des) or {}
+    kind = "capacitor" if pre == "C" else "resistor"
+    mine = parse_value(comp.get("value") or "", kind)
+    si_mine = (mine or {}).get("si") or 0
+    want = "R" if pre == "C" else "C"
+    drop = set(also_removing or ())
+    nets = graph.get("nets") or {}
+    comps = graph.get("components") or {}
+
+    for p in _pins_of(graph, des):
+        net = p.get("net") or ""
+        if not net or is_gnd(net) or is_rail(net):
+            continue
+        # 复位 / BOOT / 晶振 / 调试口另有专门判据（function_loss），不在这里重复一遍
+        if _net_matches(net, FUNCTION_NETS):
+            continue
+        partners: list[str] = []
+        for m in nets.get(net) or []:
+            d = m.get("designator") or ""
+            if d and d != des and _prefix_of(d) == want and d not in partners:
+                partners.append(d)
+        if not partners:
+            continue
+
+        keep = [d for d in partners if d not in drop]
+        both = [d for d in partners if d in drop]
+
+        # 能算出时间常数就算 —— 算不出来（值缺失）就只说「同一组」，不编数字
+        tau = ""
+        for d in (keep or partners):
+            q = comps.get(d) or {}
+            qv = parse_value(q.get("value") or "", "resistor" if want == "R" else "capacitor")
+            si_q = (qv or {}).get("si") or 0
+            if si_mine and si_q:
+                tau = f"，时间常数 τ≈{_tau(si_mine * si_q)}"
+                break
+
+        if both and not keep:
+            return {
+                "kind": "rc_partner",
+                "net": net,
+                "designator": des,
+                "partners": partners,
+                "level": "HOLD",
+                "reason": (f"这一批把 {net} 上的 {des}（{comp.get('value') or '?'}）和 "
+                           f"{'、'.join(both)} 一起拆了 —— 整条 RC 支路消失{tau}。"
+                           "网络层面看是「少两颗」，实际是把一段定时/滤波整个拿掉："
+                           "下游接什么都得重新定，固件里的时间也得跟着改"),
+            }
+
+        half = "电容" if pre == "C" else "电阻"
+        other = "电阻" if pre == "C" else "电容"
+        big = ""
+        if pre == "C" and si_mine >= RC_BIG_CAP:
+            big = (f"{comp.get('value')} 这么大容值挂在信号网上，不会是随手放的旁路 —— "
+                   "它要么定时间、要么耦合、要么储能，删之前要说清这条支路改成了什么。")
+        return {
+            "kind": "rc_partner",
+            "net": net,
+            "designator": des,
+            "partners": keep or partners,
+            "level": "HOLD",
+            "reason": (f"{des}（{comp.get('value') or '?'}）和 {'、'.join(keep or partners)} "
+                       f"在同一条信号网 {net} 上{tau} —— 这是 RC 支路的两半。"
+                       f"{'删掉' if action == 'remove' else '只改'}这颗{half}，"
+                       f"{net} 上就只剩{other}了：定时点 / 截止频率 / 去抖时间全变，"
+                       "而网络成员一个都不少 —— 拓扑判据会说「没事」。" + big),
+        }
+    return None
+
+
+# ---------------------------------------------------------------------------
+# I2C 上拉：总线能不能拉高，是上拉决定的
+# ---------------------------------------------------------------------------
+I2C_NET_RE = re.compile(r"^(?:[A-Z0-9]+_)*(SCL|SDA)\d*$", re.I)
+
+
+def i2c_guard(graph: dict, des: str, action: str = "remove",
+              value: dict | None = None,
+              also_removing: set[str] | None = None) -> dict | None:
+    """SCL / SDA 上的电阻：删或改，读的是总线还能不能正常拉高。
+
+    和 CC 下拉同一类问题：阻值不是「随便一个 4.7k」，是总线电容和速率算出来的。
+    与 CC 不同的是，I2C 上拉往往不止一条：删一条只是变慢，删光了才彻底不通 ——
+    所以「还剩几条」决定 HOLD 还是 note。
+    """
+    if _prefix_of(des) != "R":
+        return None
+    pins = _pins_of(graph, des)
+    i2c_net = None
+    for p in pins:
+        n = (p.get("net") or "").replace("-", "_")
+        if n and I2C_NET_RE.match(n):
+            i2c_net = p.get("net")
+            break
+    if not i2c_net:
+        return None
+
+    comp = (graph.get("components") or {}).get(des) or {}
+    cur = parse_value(comp.get("value") or "", "resistor")
+    rail_side = [p.get("net") for p in pins
+                 if p.get("net") and p.get("net") != i2c_net and is_rail(p.get("net"))]
+    is_pullup = bool(rail_side)
+    drop = set(also_removing or ())
+
+    # 这条总线上还剩几条上拉（另一端接电源轨的电阻）
+    others: list[str] = []
+    for m in (graph.get("nets") or {}).get(i2c_net) or []:
+        d = m.get("designator") or ""
+        if not d or d == des or d in others or d in drop or _prefix_of(d) != "R":
+            continue
+        if any(is_rail(q.get("net")) for q in _pins_of(graph, d) if q.get("net")):
+            others.append(d)
+
+    if value is not None:
+        tgt = (value or {}).get("label") or "新值"
+        if not is_pullup:
+            return {
+                "kind": "i2c_value", "net": i2c_net, "designator": des, "level": "note",
+                "reason": (f"{des} 串在 {i2c_net} 上（不是上拉）。改成 {tgt} 会改变这条线的"
+                           "串联阻抗，I2C 一般不用串联电阻 —— 确认它不是别的东西"),
+            }
+        # 方向很重要：上拉**变慢**才是危险的那一侧。
+        # 4.7k→3.3k 上升沿更快（代价只是灌电流变大），不该和 4.7k→10k 同等对待 ——
+        # 一律拦会让人以为工具只会喊「别动」，而真正该拦的那一半就被淹了。
+        cur_si = (cur or {}).get("si") or 0
+        new_si = (value or {}).get("si") or 0
+        if cur_si and new_si and new_si < cur_si:
+            return {
+                "kind": "i2c_value", "net": i2c_net, "designator": des, "level": "note",
+                "reason": (f"{des} 是 {i2c_net} 的 I2C 上拉，"
+                           f"{comp.get('value') or '原值'} → {tgt}（变小）：上升沿会更快，"
+                           "时序这一侧是安全的；代价是低电平时灌进从机的电流变大，"
+                           "按 3.3V/(上拉) 核一下灌电流别超器件规格"),
+            }
+        return {
+            "kind": "i2c_value", "net": i2c_net, "designator": des, "level": "HOLD",
+            "reason": (f"{des} 是 {i2c_net} 的 I2C 上拉，"
+                       f"{comp.get('value') or '原值'} → {tgt}。"
+                       "上拉越大上升沿越慢（t_r ≈ 0.847·R·Cb）：400 kHz 快速模式允许的最大"
+                       "上升时间是 300 ns，按总线电容 Cb 反算 R 的上限 —— 改之前先确认 Cb，"
+                       "拿不准就保持原值，或按 2.2k 往下调而不是往上"),
+        }
+
+    if is_pullup and others:
+        return {
+            "kind": "i2c_pullup", "net": i2c_net, "designator": des, "level": "note",
+            "reason": (f"{des} 是 {i2c_net} 的 I2C 上拉之一，这条总线上还有 "
+                       f"{'、'.join(others[:4])} 顶着。删它不会让总线不通，"
+                       "但等效上拉变大、上升沿变慢，高速率下要重新按 Cb 复核"),
+        }
+    if is_pullup:
+        return {
+            "kind": "i2c_pullup", "net": i2c_net, "designator": des, "level": "HOLD",
+            "reason": (f"{des}（{comp.get('value') or '?'}）是 {i2c_net} 上**唯一**的 I2C 上拉。"
+                       "删掉它，这条总线就没人往高拉了 —— 从机可能完全不应答，"
+                       "而网络成员还剩好几个，拓扑判据看不出来。要么保留，要么在同一对"
+                       "网络上补一颗同值上拉"),
+        }
+    return {
+        "kind": "i2c_part", "net": i2c_net, "designator": des, "level": "note",
+        "reason": (f"{des} 挂在 {i2c_net} 上但不是上拉（另一端不接电源轨）。"
+                   "删除/改动会改变这条总线的串联阻抗 —— 确认它不是别的东西"),
+    }
+
+
+# ---------------------------------------------------------------------------
+# LED 矩阵：少一个点不是「少一个焊盘」，是显示和固件都要改
+# ---------------------------------------------------------------------------
+# 只认矩阵的驱动网名。单颗指示灯挂的网名通常是 LED1 / D1，不含 ROW/COL，
+# 所以不会被误判成矩阵 —— 「所有 LED」不该把指示灯也当矩阵。
+MATRIX_NET_RE = re.compile(r"(L?ROW|L?COL|SEG|COM\d|GRID|SCAN|MATRIX|ANODE|CATHODE)", re.I)
+MATRIX_PART_PREFIX = ("LED", "D", "DS", "LD")
+
+
+def matrix_guard(graph: dict, des: str, action: str = "remove",
+                 also_removing: set[str] | None = None) -> dict | None:
+    """删 LED 矩阵里的一个点：电学上「少一个焊盘」，功能上「少一个像素」。
+
+    矩阵的每一颗都同时挂在一条行线和一条列线上，行/列剩下的成员数照样很多，
+    所以删一颗永远是「网络仍成立」。真正变化的是**显示内容与固件映射**：
+    少一个点、扫描表要改、出厂画面要重画。
+    """
+    pre = _prefix_of(des)
+    if pre not in MATRIX_PART_PREFIX:
+        return None
+    hit = [p.get("net") or "" for p in _pins_of(graph, des)
+           if p.get("net") and MATRIX_NET_RE.search(p.get("net") or "")]
+    if not hit:
+        return None
+    comp = (graph.get("components") or {}).get(des) or {}
+    return {
+        "kind": "matrix_pixel",
+        "net": hit[0],
+        "nets": sorted(set(hit)),
+        "designator": des,
+        "level": "HOLD",
+        "reason": (f"{des}（{comp.get('value') or comp.get('manufacturerPart') or 'LED'}）"
+                   f"挂在 {'、'.join(sorted(set(hit))[:3])} 上，是 LED 矩阵的一个点。"
+                   f"{'删掉' if action == 'remove' else '改动'}它，行/列网络照样成立、"
+                   "成员一个不少 —— 但显示上少一个像素，扫描表和固件里的坐标映射要一起改。"
+                   "确实是矩阵缩规格（少一行/少一列）再动手"),
+    }
 
 
 def _placements(project) -> dict[str, tuple[float, float]] | None:
