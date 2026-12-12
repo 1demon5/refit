@@ -309,6 +309,135 @@ def clone_device(lines: list[str], dev_uuid: str, new_value: str,
     return {"uuid": new_uuid, "lines": len(new_lines), "value": new_value}
 
 
+# 换型时**保留**的字段。这批描述的是"位子"（符号、封装、3D、位号规则），
+# 网络接在哪只跟封装脚号有关。其余字段（内核、主频、容量、料号、数据手册、
+# 立创分类）描述的都是**原来那颗料**，原样搬过去就是错的 —— 宁可空着，不留假信息。
+SWAP_KEEP = ("Symbol", "Footprint", "SymbolName", "FootprintName",
+             "Designator", "Add into BOM", "Convert to PCB",
+             "Supplier", "Supplier Footprint", "Name",
+             "3D Model", "3D Model Title", "3D Model Transform")
+
+
+def clone_device_as_part(lines: list[str], dev_uuid: str, new_uuid: str,
+                         part: dict) -> dict:
+    """复制一份器件定义，把料号换成目标料，**结构字段（符号/封装/3D）一动不动**。
+
+    为什么结构字段不换：连线是画在符号脚位上的。换一套符号，脚位坐标全变，
+    而页面上的引线还留在原地 —— 那不是换型，是断线。所以能写回的换型只有一种：
+    **脚位不动、只换料**。这条判断由调用方（writeback）先证，这里只负责落地。
+
+    part: {"name": 型号, "lcsc": 立创编号, "manufacturer": 厂商, "partName": 中文名}
+    返回 {"uuid", "lines", "cleared": 清掉的字段数}。
+    """
+    block = device_block(lines, dev_uuid)
+    if not block:
+        raise KeyError(f"找不到器件定义 {dev_uuid}")
+    name = str(part.get("name") or "")
+    if not name:
+        raise KeyError("换型缺目标型号名")
+    new_lines: list[str] = []
+    cleared = 0
+    for i in block:
+        line = lines[i]
+        recs = list(iter_records([line]))
+        if not recs:
+            new_lines.append(line)
+            continue
+        r = recs[0]
+        if r.type == "DOCHEAD":
+            old = json.dumps(r.body.get("uuid"), ensure_ascii=False)
+            new_lines.append(line.replace(f'"uuid":{old}', f'"uuid":"{new_uuid}"'))
+            continue
+        if r.type != "META":
+            new_lines.append(line)
+            continue
+        j = line.find("||")
+        body_txt = line[j + 2:].rstrip("|\n")
+        body = json.loads(body_txt)
+        attrs = body.get("attributes") or {}
+        for k in list(attrs):
+            if k in SWAP_KEEP or k == "Value":
+                continue
+            if str(attrs.get(k) or "").strip():
+                cleared += 1
+            attrs[k] = ""
+        attrs["Manufacturer Part"] = name
+        if part.get("lcsc"):
+            attrs["Supplier Part"] = str(part["lcsc"])
+        if part.get("manufacturer"):
+            attrs["Manufacturer"] = str(part["manufacturer"])
+        if part.get("partName"):
+            attrs["LCSC Part Name"] = str(part["partName"])
+        if "Value" in attrs:
+            attrs["Value"] = name
+        body["attributes"] = attrs
+        body["title"] = name
+        head = line[:j]
+        tail = line[j + 2 + len(body_txt):]
+        new_lines.append(head + "||" +
+                         json.dumps(body, ensure_ascii=False, separators=(",", ":")) + tail)
+    at = block[-1] + 1
+    lines[at:at] = new_lines
+    return {"uuid": new_uuid, "lines": len(new_lines), "cleared": cleared}
+
+
+def set_attr_value(lines: list[str], comp_id: str, key: str, value: str) -> str:
+    """改一颗器件某个属性的值（原理图侧，属性是独立 ATTR 行）。返回原值。
+
+    换型要改的是 Manufacturer / Manufacturer Part / Supplier Part 这几行 ——
+    它们描述的是料，不跟着 Device 指针自动变（实测：指针换了、这几行还是旧的）。
+    """
+    for r in iter_records(lines):
+        if r.type != "ATTR" or r.body.get("parentId") != comp_id:
+            continue
+        if r.body.get("key") != key:
+            continue
+        old = r.body.get("value")
+        lines[r.index] = _set_field(r.line, r.body_span, "value", value, old_expected=old)
+        return str(old or "")
+    raise KeyError(f"器件 {comp_id} 没有 {key} 属性")
+
+
+def set_pcb_device_ref(lines: list[str], unique_id: str, new_uuid: str,
+                       new_name: str = "") -> str:
+    """PCB 侧换器件定义，**两处都要改**（少一处就成了两块板子）：
+
+        · `ATTR(key=Device)`         —— 与原理图同一个 uuid
+        · `COMPONENT.attrs.DeviceName` —— 内嵌 JSON 字符串 {"name","source","uuid"}
+    实测只改前者，PCB 里器件名还是旧型号；只改后者，器件定义指不到。
+    """
+    pid = find_pcb_component(lines, unique_id)
+    if not pid:
+        raise KeyError(f"PCB 里没有 Unique ID={unique_id} 的器件")
+    old_uuid = ""
+    for r in iter_records(lines):
+        if r.type == "ATTR" and r.body.get("parentId") == pid and r.body.get("key") == "Device":
+            old_uuid = str(r.body.get("value") or "")
+            lines[r.index] = _set_field(r.line, r.body_span, "value", new_uuid,
+                                        old_expected=r.body.get("value"))
+            break
+    if not old_uuid:
+        raise KeyError(f"PCB 器件 {pid} 没有 Device 属性")
+    for r in iter_records(lines):
+        if r.type != "COMPONENT" or str(r.id or "") != pid:
+            continue
+        attrs = r.body.get("attrs") or {}
+        old_dn = attrs.get("DeviceName")
+        if not isinstance(old_dn, str):
+            raise KeyError(f"PCB 器件 {pid} 没有 DeviceName（少改这一处，板上型号还是旧的）")
+        try:
+            dn = json.loads(old_dn)
+        except Exception:  # noqa: BLE001
+            dn = {}
+        dn["name"] = new_name or dn.get("name") or ""
+        dn["uuid"] = new_uuid
+        lines[r.index] = _set_field(r.line, r.body_span, "DeviceName",
+                                    json.dumps(dn, ensure_ascii=False),
+                                    old_expected=old_dn)
+        return old_uuid
+    raise KeyError(f"PCB 里找不到 COMPONENT {pid}")
+
+
 def set_device_ref(lines: list[str], designator: str, new_uuid: str) -> str:
     """把某颗器件的 Device 指针指向新定义。返回原 uuid。"""
     comp_id = find_component(lines, designator)

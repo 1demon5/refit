@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 import tempfile
 import unittest
@@ -137,7 +138,9 @@ class TestGates(unittest.TestCase):
                          "被拦下的改动不许留下任何文件")
 
     def test_unsupported_action_says_so_instead_of_guessing(self):
-        run = _FakeRun("GO", {"op": "swap", "designator": "U1"})
+        # 换型已经实现了（同脚位换料），这里换一个真没做的：加器件。
+        # 加器件要造新符号/新焊盘/新走线，不是"改几个字段"能证明的。
+        run = _FakeRun("GO", {"op": "add", "designator": "R99"})
         res = writeback.write_copy(run, ROOT / "build" / "should-not-exist-2")
         self.assertFalse(res["ok"])
         self.assertIn("还没有写回实现", res["issues"][0])
@@ -228,3 +231,110 @@ class TestWritebackOnRealProject(unittest.TestCase):
         # 网络一根线都没动
         before = run.ctx["graph"]
         self.assertEqual(set(before["nets"]), set(after["nets"]))
+
+
+class TestSwapWriteback(unittest.TestCase):
+    """换型写回：**只做同脚位换料**。
+
+    这条边界不是保守，是物理的：连线画在符号脚位上，脚位一挪，页面上的引线
+    就悬空。离线写回改不了那些线，所以"要动线的换型"必须拒绝 —— 拒绝时连
+    副本目录都不建，不留半成品。
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = Path(tempfile.mkdtemp(prefix="refit-swap-"))
+        cls.before = project.snapshot(FOUR)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+        assert project.diff_snapshot(cls.before, project.snapshot(FOUR))["same"], \
+            "测试跑完把样本工程改了 —— 这是最严重的事故"
+
+    @staticmethod
+    def _nets(design):
+        return {n: sorted(f"{m['designator']}.{m['pinNumber']}" for m in v)
+                for n, v in design["nets"].items()}
+
+    def test_same_pinout_swap_keeps_every_net(self):
+        run = pipeline.run("把 U1 换成 STM32F103C8T6", str(FOUR))
+        self.assertEqual(run.verdict, "GO", run.verdict_why)
+        self.assertEqual(run.ctx["netsMoved"], [],
+                         "这个型号本来不该动线；动了就说明判据算错")
+        # 内核不同 → 系统判定 HOLD，要人签字。这是对的，不是缺陷。
+        self.assertEqual(run.system_verdict, "HOLD")
+        res = writeback.write_copy(run, self.tmp / "u1", allow_hold=True)
+        self.assertTrue(res["ok"], res["issues"])
+        self.assertTrue(res["checks"]["sourceUntouched"])
+
+        after = load_design(self.tmp / "u1")
+        self.assertEqual(after["components"]["U1"]["manufacturerPart"], "STM32F103C8T6")
+        self.assertEqual(after["components"]["U1"]["supplierPart"], "C8734")
+        # 网络成员逐条相同 —— 这是"换料没换线"的硬证据
+        self.assertEqual(self._nets(after), self._nets(run.ctx["graph"]))
+        # 器件数不变
+        self.assertEqual(len(after["components"]), len(run.ctx["graph"]["components"]))
+
+        # 原理图：改 4（型号/料号/厂商/Device 指针）、删 4、增 6（2 行新定义 + 4 行新值）
+        files = {f["file"].replace("\\", "/"): f for f in res["checks"]["lines"]["files"]}
+        sch = files["sch/Schematic1/P1.esch2"]
+        self.assertEqual((sch["changed"], sch["removed"], sch["added"]), (4, 4, 6))
+        pcb = files["pcb/PCB1.epcb2"]
+        self.assertEqual((pcb["changed"], pcb["removed"], pcb["added"]), (2, 2, 4))
+        self.assertGreaterEqual(sch["clones"] + pcb["clones"], 0)
+
+        # PCB 侧两处都要换：Device 属性 + DeviceName，否则板上还是旧型号
+        pcb_lines = records.read_lines(self.tmp / "u1" / "pcb" / "PCB1.epcb2")
+        pid = records.find_pcb_component(pcb_lines, "gge9")
+        new_uuid = records.get_attr(pcb_lines, pid, "Device")["value"]
+        comp = next(r for r in records.iter_records(pcb_lines)
+                    if r.type == "COMPONENT" and str(r.id) == pid)
+        dn = json.loads(comp.body["attrs"]["DeviceName"])
+        self.assertEqual(dn["uuid"], new_uuid)
+        self.assertEqual(dn["name"], "STM32F103C8T6")
+        # 封装 uuid 一动没动（同封装才有这次写回）
+        self.assertEqual(records.get_attr(pcb_lines, pid, "Footprint")["value"],
+                         "f3115d51c8c57bba")
+
+    def test_swap_that_moves_pins_is_refused_and_leaves_nothing(self):
+        run = pipeline.run("把 U1 换成 GD32E230C8T6", str(FOUR))
+        self.assertEqual(sorted(run.ctx["netsMoved"]), ["3V3", "GND"],
+                         "GD32E230 少两个电源脚，这两条网络的成员会变")
+        dest = self.tmp / "u1-gd32"
+        res = writeback.write_copy(run, dest, allow_hold=True)
+        self.assertFalse(res["ok"])
+        why = " ".join(res["issues"])
+        self.assertIn("3V3", why)
+        self.assertIn("GND", why)
+        # 拒绝时连目录都不许建：不留半成品
+        self.assertFalse(dest.exists(), "被拒绝却留下了副本目录")
+
+    def test_clone_as_part_does_not_touch_the_shared_definition(self):
+        lines = records.read_lines(SCH)
+        users = records.device_users(lines)
+        dev = next(u for u, ds in users.items() if len(ds) >= 2)
+        before = records.device_attrs(lines, dev)
+        records.clone_device_as_part(lines, dev, "aaaabbbbccccdddd",
+                                    {"name": "STM32F103C8T6", "lcsc": "C8734"})
+        self.assertEqual(records.device_attrs(lines, dev), before,
+                         "共用定义被改了 —— 换一颗变成换一类")
+        new = records.device_attrs(lines, "aaaabbbbccccdddd")
+        self.assertEqual(new["Manufacturer Part"], "STM32F103C8T6")
+        self.assertEqual(new["Supplier Part"], "C8734")
+        # 结构字段沿用：符号/封装/3D 决定脚位与摆放，绝不能跟着换
+        for k in ("Symbol", "Footprint", "3D Model", "Designator"):
+            if k in before:
+                self.assertEqual(new[k], before[k], f"{k} 不该被换掉")
+        # 描述旧料的规格必须清空（否则属性表里会出现"RISC-V 144MHz 的 STM32"）
+        self.assertEqual(new.get("CPU Core", ""), "")
+        self.assertEqual(new.get("CPU Maximum Speed", ""), "")
+        self.assertEqual(new.get("Program Storage Size", ""), "")
+        self.assertEqual(new.get("Datasheet", ""), "")
+
+    def test_swap_is_a_noop_on_the_same_part(self):
+        run = pipeline.run("把 U1 换成 CH32V203C8T6", str(FOUR))
+        self.assertEqual(run.verdict, "HOLD")
+        res = writeback.write_copy(run, self.tmp / "u1-same", allow_hold=True)
+        self.assertFalse(res["ok"])
+        self.assertIn("不用换", " ".join(res["issues"]) or run.verdict_why)

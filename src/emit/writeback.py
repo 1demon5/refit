@@ -23,13 +23,19 @@ from pathlib import Path
 from . import audit, project, records
 
 # 目前能落地的动作。故意短：每加一类，都要先能证明"除它之外零差异"。
-SUPPORTED = ("revalue", "revalue_batch", "remove", "remove_batch")
+SUPPORTED = ("revalue", "revalue_batch", "remove", "remove_batch", "swap")
 
 
 def plan_of(run) -> dict:
     """从管线的上下文里取出「这次到底要改哪几颗」。"""
     e = run.ctx.get("edit") or {}
     op = str(e.get("op") or "")
+    if not op:
+        # 没有计划 ≠ 计划不懂。同型号换型、空操作这类，管线的判定本来就是
+        # "不用改"，这里必须跟着说"不用改"，而不是报"未知动作没实现"。
+        if (run.ctx or {}).get("noop"):
+            return {"ok": False, "op": "", "why": "这次判定是「不用换」：源型号与目标相同，没有改动可写"}
+        return {"ok": False, "op": "", "why": "这次没有产出可落地的改动计划"}
     if op == "revalue":
         des, to = e.get("designator"), e.get("to")
         if not des or not to:
@@ -58,9 +64,18 @@ def plan_of(run) -> dict:
             return {"ok": False, "op": op, "why": "批量删除计划里没有可删的位号"}
         return {"ok": True, "op": op, "values": [], "removals": ds,
                 "label": f"删除 {len(ds)} 颗"}
+    if op == "swap":
+        des, to = e.get("designator"), e.get("to")
+        if not des or not to:
+            return {"ok": False, "op": op, "why": "换型计划里缺位号或目标型号"}
+        return {"ok": True, "op": op, "values": [], "removals": [],
+                "swap": {"designator": des, "from": str(e.get("from") or ""),
+                         "to": str(to), "lcsc": str(e.get("lcsc") or ""),
+                         "footprint": str(e.get("footprint") or "")},
+                "netsMoved": list(e.get("netsMoved") or []),
+                "label": f"{des} {e.get('from') or '（原型号未知）'} → {to}"}
     return {"ok": False, "op": op,
-            "why": f"「{op or '未知动作'}」还没有写回实现：目前只有改值、删除能落地。"
-                   "换型要换符号与器件定义，那需要目标器件的完整定义，不能靠猜"}
+            "why": f"「{op or '未知动作'}」还没有写回实现：目前只有改值、删除、同脚位换型能落地。"}
 
 
 def _sch_files(root: Path) -> list[Path]:
@@ -113,6 +128,16 @@ def _md(res: dict) -> str:
         L.append("")
         L.append("接在它脚上的**引线与铜没有删**——引线属于页面、铜属于板，不归器件。"
                  "哪些网络因此只剩一个焊盘、哪几段线要一起删，见第 3 节。")
+    if res.get("swaps"):
+        L.append("| 位号 | 原型号 | 新型号 | 封装（未动） | 立创编号 | 共用原定义的其它位号 |")
+        L.append("|---|---|---|---|---|---|")
+        for s in res["swaps"]:
+            L.append(f"| {s['designator']} | {s['from'] or '—'} | {s['to']} | "
+                     f"{s['footprint'] or '—'} | {s['lcsc'] or '待补'} | {s['sharedWith']} 颗 |")
+        L.append("")
+        L.append("**只换料，没换符号**：器件定义是复制一份新的（新 uuid），符号 / 封装 / 3D "
+                 "沿用源料的 —— 所以引脚位置一格未变，网络一条未动。")
+        L.append("")
     L.append("")
     L.append("## 2. 核对（四层，逐层给数字）")
     L.append("")
@@ -151,6 +176,10 @@ def _md(res: dict) -> str:
     if res["removals"]:
         L.append("- 不删引线/走线：器件记录删了，页面上的引线和板上的铜还在，"
                  "要你在编辑器里按第 3 节清掉。")
+    if res.get("swaps"):
+        L.append("- 不换符号、不重画连线：写回只做同脚位换料。脚位要变，得照报告里的"
+                 "重映射计划手工改。")
+        L.append("- 不填目标料的规格（内核/主频/容量/数据手册）：库里没有就不写，宁可空着。")
     L.append("")
     return "\n".join(L)
 
@@ -177,6 +206,20 @@ def write_copy(run, dest: str | Path, allow_hold: bool = False,
         return {"ok": False, "label": plan["label"], "verdict": verdict,
                 "issues": [why], "values": [], "removals": [], "manual": [],
                 "dest": None, "source": str(run.project), "checks": {}, "counts": {}}
+
+    if plan["op"] == "swap" and plan.get("netsMoved"):
+        mv = plan["netsMoved"]
+        return {"ok": False, "label": plan["label"], "verdict": verdict,
+                "issues": [
+                    f"这次换型会让 {len(mv)} 条网络的成员变掉：" + "、".join(mv[:8]),
+                    "连线是画在符号脚位上的，脚位一挪这些线就得重画 —— 那是重新布图，"
+                    "不是换料，离线写回做不了，所以一个字节都不写",
+                    "能落地的是**同脚位换料**：脚号不变、网络一条都不动（例："
+                    "CH32V203C8T6 → STM32F103C8T6）。要真换脚位，请按报告里的重映射"
+                    "计划在客户端手工改，改完用 verify 复跑一遍",
+                ],
+                "values": [], "removals": [], "manual": [], "dest": None,
+                "source": str(run.project), "checks": {}, "counts": {}}
 
     if run.project is None or Path(run.project).suffix.lower() == ".json":
         return {"ok": False, "label": plan["label"], "verdict": verdict,
@@ -218,9 +261,87 @@ def write_copy(run, dest: str | Path, allow_hold: bool = False,
         return touched.setdefault(p, {"values": [], "removals": []})
 
     values_out = []
+    swaps_out: list[dict] = []
     exp_values: dict[Path, dict] = {}
     exp_devices: dict[Path, dict] = {}
     exp_clones: dict[Path, dict] = {}
+    exp_attrs: dict[Path, dict] = {}
+    exp_added: dict[Path, dict] = {}
+    pcb_dev: dict[Path, tuple] = {}
+
+    # ---- 换型：同脚位换料 ----
+    # 只改三样东西：复制一份器件定义并换成目标料、实例的 Device 指针、实例上的
+    # 型号/料号/厂商三个字段。符号、封装、3D、连线一概不动。
+    if plan["op"] == "swap":
+        sw = plan["swap"]
+        des, to = sw["designator"], sw["to"]
+        hit = next((p for p in sch if records.find_component(lines[p], des)), None)
+        if hit is None:
+            issues.append(f"原理图里找不到 {des}：没有换")
+        else:
+            cid = records.find_component(lines[hit], des)
+            dev_old = str((records.get_attr(lines[hit], cid, "Device") or {}).get("value") or "")
+            users = records.device_users(lines[hit]).get(dev_old) or []
+            part = {"name": to, "lcsc": sw["lcsc"]}
+            new_uuid = ""
+            if not dev_old:
+                issues.append(f"{des} 没有 Device 指针，换不到器件定义上")
+            else:
+                new_uuid = hashlib.sha256(
+                    f"swap|{dev_old}|{des}|{to}".encode("utf-8")).hexdigest()[:16]
+                info = records.clone_device_as_part(lines[hit], dev_old, new_uuid, part)
+                for i in records.device_block(lines[hit], new_uuid):
+                    exp_added.setdefault(hit, {})[lines[hit][i]] = 1
+                records.set_device_ref(lines[hit], des, new_uuid)
+                exp_devices.setdefault(hit, {})[des] = (dev_old, new_uuid)
+                # 实例上的料字段：型号、料号改掉；厂商清空（库里没有厂商就不猜，
+                # 留着旧厂会让 BOM 显示"WCH 的 STM32"这种自相矛盾的信息）。
+                for key, val in (("Manufacturer Part", to),
+                                 ("Supplier Part", sw["lcsc"]),
+                                 ("Manufacturer", "")):
+                    try:
+                        old_v = records.set_attr_value(lines[hit], cid, key, val)
+                    except KeyError:
+                        continue
+                    if old_v != val:
+                        exp_attrs.setdefault(hit, {})[(des, key)] = (old_v, val)
+                bucket(hit)["swap"] = des
+                swaps_out.append({
+                    "designator": des, "from": sw["from"], "to": to,
+                    "lcsc": sw["lcsc"], "footprint": sw["footprint"],
+                    "sharedWith": max(0, len(users) - 1),
+                    "cleared": info.get("cleared", 0),
+                })
+
+            # PCB 侧：同一份定义（同 uuid）在 PCB 文件里也复制一份，再把器件指过去。
+            # 焊盘与走线不动 —— 封装没变，脚号没变，网络成员也没变（上面已证）。
+            uid = str((comps.get(des) or {}).get("internalId") or "")
+            if pcb and new_uuid:
+                done = None
+                for p in pcb:
+                    if not records.find_pcb_component(lines[p], uid):
+                        continue
+                    try:
+                        old_u = records.set_pcb_device_ref(lines[p], uid, new_uuid,
+                                                          new_name=to)
+                    except KeyError as ex:
+                        issues.append(f"{des} 的 PCB 器件指针改不动：{ex}")
+                        continue
+                    if old_u and old_u != dev_old:
+                        issues.append(f"{des} 的 PCB 指向 {old_u}，原理图指向 {dev_old} —— "
+                                      "两边本来就不一致，这里不替你决定")
+                        continue
+                    records.clone_device_as_part(lines[p], old_u, new_uuid, part)
+                    for i in records.device_block(lines[p], new_uuid):
+                        exp_added.setdefault(p, {})[lines[p][i]] = 1
+                    pid = records.find_pcb_component(lines[p], uid)
+                    pcb_dev[p] = (pid, new_uuid, to)
+                    bucket(p)["swap"] = des
+                    done = p
+                    break
+                if done is None:
+                    issues.append(f"{des} 在 PCB 里没找到（Unique ID={uid or '—'}）："
+                                  "原理图换了、板上还是旧料 —— 副本会自相矛盾")
 
     for des, old_from, to in plan["values"]:
         hit = next((p for p in sch if records.find_component(lines[p], des)), None)
@@ -310,7 +431,7 @@ def write_copy(run, dest: str | Path, allow_hold: bool = False,
         removals_out.append(row)
 
     for p, b in touched.items():
-        if b["values"] or b["removals"]:
+        if b["values"] or b["removals"] or b.get("swap"):
             records.write_lines(p, lines[p])
 
     # ---- 回读 ----
@@ -337,9 +458,15 @@ def write_copy(run, dest: str | Path, allow_hold: bool = False,
         old_l, new_l = orig[p], lines[p]
         if old_l == new_l:
             continue
-        v = audit.verify_line_changes(old_l, new_l, exp_values.get(p, {}),
-                                      exp_devices.get(p, {}), exp_clones.get(p, {}),
-                                      allowed_ids.get(p))
+        if p in pcb_dev:
+            pid, nu, nm = pcb_dev[p]
+            v = audit.verify_pcb_device_ref(old_l, new_l, pid, nu,
+                                            exp_added.get(p), new_name=nm)
+        else:
+            v = audit.verify_line_changes(old_l, new_l, exp_values.get(p, {}),
+                                          exp_devices.get(p, {}), exp_clones.get(p, {}),
+                                          allowed_ids.get(p),
+                                          exp_attrs.get(p, {}), exp_added.get(p, {}))
         total_changed += v["changed"]
         total_removed += v["removed"]
         total_added += v["added"]
@@ -415,6 +542,17 @@ def write_copy(run, dest: str | Path, allow_hold: bool = False,
             manual.append("板上还留着没有焊盘的铜（删器件不删铜）："
                           + "、".join(f"{n} {c} 段" for n, c in top)
                           + " —— 删线或改接，别留在板上")
+    if plan["op"] == "swap":
+        sw = plan["swap"]
+        manual.append(f"在 EDA 里打开副本，确认 {sw['designator']} 显示的型号变成了 {sw['to']}"
+                      "（显示名是 ={Manufacturer Part} 公式，改的就是它引用的那一行）")
+        manual.append(f"符号没有换：{sw['designator']} 的引脚名仍是原型号的写法（符号属于源料）。"
+                      "要换成目标厂自己的符号，等于重画整片连线，不在这一步做")
+        manual.append("属性表里描述**旧料**的字段（内核/主频/容量/数据手册/立创分类）已清空 —— "
+                      "目标料的这些参数我们不知道，不编；需要就按手册填")
+        manual.append("3D 模型仍是源料的：同封装一般通用，要精确就在客户端重绑")
+        if not sw["lcsc"]:
+            manual.append("目标料的立创编号未知：BOM 这一行要手工补料号，别照旧料号下单")
     manual.append("在 EDA 里跑一次 DRC（这一版离线，DRC 标为未采集）")
     manual.append("保存落盘：编辑器默认不写盘，要人工 Ctrl+S")
 
@@ -423,7 +561,7 @@ def write_copy(run, dest: str | Path, allow_hold: bool = False,
     res = {
         "ok": ok, "label": plan["label"], "op": plan["op"], "verdict": verdict,
         "source": str(src), "dest": str(dst), "copied": mv,
-        "values": values_out, "removals": removals_out,
+        "values": values_out, "removals": removals_out, "swaps": swaps_out,
         "counts": {"changed": total_changed, "removed": total_removed, "added": total_added,
                    "files": len(file_rows)},
         "checks": {"sourceUntouched": untouched, "lines": {"ok": lines_ok,

@@ -1372,6 +1372,20 @@ class Run:
             self.verdict_why.insert(0, corecmp["note"])
         self.step("verdict", "判定", "PASS" if self.verdict == "GO" else "FAIL",
                   VERDICT_TEXT[self.verdict])
+        # 写回要用的"这次换哪一颗"。顺带算出**网络成员有没有变**：
+        # 换型能落地的唯一前提就是它为零 —— 连线画在符号脚位上，脚一挪就断。
+        nets_b = {n: sorted((p.get("designator"), str(p.get("pinNumber"))) for p in v)
+                  for n, v in (graph.get("nets") or {}).items()}
+        nets_a = {n: sorted((p.get("designator"), str(p.get("pinNumber"))) for p in v)
+                  for n, v in (after.get("nets") or {}).items()}
+        moved = sorted(n for n in set(nets_b) | set(nets_a)
+                       if nets_b.get(n) != nets_a.get(n))
+        self.ctx["netsMoved"] = moved
+        self.ctx["edit"] = {"op": "swap", "designator": mcu, "from": source_name,
+                            "to": tgt["name"], "lcsc": tgt.get("lcsc") or "",
+                            "footprint": tgt.get("footprint") or "",
+                            "pins": len(tgt.get("pins") or []),
+                            "netsMoved": moved}
         self.manual = list(MANUAL_STEPS)
         return self
 

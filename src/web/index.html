@@ -1225,6 +1225,7 @@ const COVER = {
     ["同型号换型", "源 == 目标 → 立刻说「本来就是」，不跑重映射", "TestFourLayer.test_swapping_to_the_same_part_is_a_noop"],
     ["频率 ≠ 型号", "目标写 16MHz → 按换时钟判 HOLD，PLL/波特率/负载电容重算", "TestFourLayer.test_frequency_target_is_understood_as_frequency"],
     ["写回副本", "只写副本：定点改行 + 复制器件定义 + 改指针；原工程哈希不变，回读与沙盘一致", "TestWritebackOnRealProject.test_revalue_touches_one_component_and_proves_it"],
+    ["同脚位换型写回", "先证网络成员一条不变；证不了就拒写且不建副本。符号/封装/3D/连线一概不动", "TestSwapWriteback.test_same_pinout_swap_keeps_every_net"],
   ],
   yellow: [
     ["晶振 / 复位功能脚", "脚名不同但用途对上，外围取值（负载电容 / RC）算不出来 → 判 HOLD"],
@@ -1242,7 +1243,7 @@ const COVER = {
     ["原地改原工程", "只写副本；原工程改前改后哈希必须相同"],
     ["批量换型号", "每颗映射都要单独确认，错了看不出是哪颗"],
     ["一次 > 40 颗", "表超过 40 行就不看了，不看就点确认等于没确认"],
-    ["换型号写回", "要目标器件的符号与器件定义，猜一份会让工程打不开"],
+    ["换脚位的写回", "脚位一挪，引线就悬空；重画连线属于重新布图。异脚位只出计划，改线由人做"],
     ["PCB 布线 / 移动器件", "副本上只删器件记录，铜不动；重布只出草稿"],
     ["跨器件比较", "「比 R1 大的」要全板排序，目前只支持和常数比"],
     ["多阶指代", "承接只认上一句，三句连着说会接错"],
