@@ -13,7 +13,7 @@
 
 | 判据 | 怎么算的 | 它真拦下过什么 | 钉住它的测试 |
 |---|---|---|---|
-| **封装闸** | 源/目标封装名不同 → 直接拒绝，不给计划（`src/decide/pinmap.py`） | 「把 J1 换成 CH32V203C8T6」：连接器换 MCU，封装不同，REFUSE，不给半成品清单 | `tests.test_agent.TestPipeline.test_footprint_gate_refuses` |
+| **封装闸** | 按**几何**比封装：族 / 脚数 / 体长 L / 体宽 W / 脚距 P / 跨距 LS（`src/decide/footprint.py`）。任一边解析不出这几个字段就退回字符串全等 —— 宁可错拒，不许错放 | 「把 J1 换成 CH32V203C8T6」：连接器换 MCU，族不同，REFUSE，不给半成品清单。**反向也修过一次假拒绝**：`LQFP-48_48P-L7.0-…` 与 `LQFP-48_L7.0-…` 其实是同一个封装，以前按字符串比把 CH32V103C8T6 挡在门外 | `tests.test_agent.TestPipeline.test_footprint_gate_refuses`<br>`tests.test_footprint.TestSame.test_the_48p_spelling_is_the_same_package` |
 | **引脚重映射** | 按信号名逐脚对应（同名保持 / 异名移位），电源脚按脚名重分配（`src/decide/remap.py`） | CH32V203 → GD32E230：5 个 VDD 脚重分配成 4 个、4 个 VSS 成 3 个，多出的 35/36 脚进 dropped 而不是悄悄丢掉 | `tests.test_agent.TestSandbox.test_power_pins_reallocated`<br>`tests.test_agent.TestSandbox.test_dropped_pins_recorded` |
 | **越界检查** | 沙盘合成后，除被换器件外网络成员一格都不许动（`sandbox.diff_outside`） | 任何一条网络多出/少了别人家的脚 → 直接 REFUSE，不出计划 | `tests.test_agent.TestSandbox.test_no_out_of_scope_change` |
 | **约束账本** | 差分对 / 调试口 / 晶振 / 电源域 / 锁定网，改前改后逐条对照（`src/constraints/ledger.py`） | 改完 N_RST 少了上拉、XTAL_IN 少了负载电容、调试网整条消失 —— 三种都报违反，不是「网表 diff 没变」就算过 | `tests.test_ledger.TestLedger.test_losing_a_reset_pullup_is_caught`<br>`tests.test_ledger.TestLedger.test_crystal_losing_its_cap_is_caught`<br>`tests.test_ledger.TestLedger.test_net_disappearing_is_caught` |
@@ -31,6 +31,7 @@
 | **同型号换型 = 空操作** | 源型号 == 目标型号 → 立刻停，判 HOLD「本来就是这颗」，不跑重映射（`src/agent/pipeline.py`） | 「把 U4 换成 ME6211C33M5G-N」以前会跑完 22 条网络重映射再报「换成了」，看着像做成了；现在 4 步内停住 | `tests.test_agent.TestFourLayer.test_swapping_to_the_same_part_is_a_noop` |
 | **写回副本** | 只写**副本**：复制工程 → 在原始行上定点改 `.esch2`（改值要复制器件定义并改指针；删除要连 PCB 记录一起删）→ 回读比对（`src/emit/`） | 四层样本「把 C13 改成 1uF」：改 2 行 / 删 2 行 / 增 4 行，**共用同一器件定义的另 8 颗 100nF 一动不动**；「删除 R7」：原理图 29 行 + PCB 4 行，引线与铜一行没动；两次原工程哈希都没变 | `tests.test_emit.TestWritebackOnRealProject.test_revalue_touches_one_component_and_proves_it` |
 | **同脚位换型写回** | 换型先证「网络成员一条不变」；证不了就**拒写且不建副本**。写回 = 复制一份器件定义、换成目标料、实例改指针与型号/料号/厂商三个字段；PCB 侧同时改 `Device` 属性与 `DeviceName`。符号 / 封装 / 3D / 连线一概不动（`src/emit/records.py` `clone_device_as_part`） | 四层样本「把 U1 换成 STM32F103C8T6」：74 条网络成员逐条不变、294 颗器件一颗不少，料号 C3001172→C8734；共用同一份定义的 U2/U3 仍是 HT16K33A-28SOP；原理图改 4 / 删 4 / 增 6 行，PCB 改 2 / 删 2 / 增 4 行，原工程哈希未变。「把 U1 换成 GD32E230C8T6」（少 2 个电源脚）直接拒写：`3V3`、`GND` 成员会变，连副本目录都不建 | `tests.test_emit.TestSwapWriteback.test_same_pinout_swap_keeps_every_net` |
+| **掉脚上的铜** | 换型有脚位被撤时，现读 PCB 算：贴着该焊盘的**同网走线段**（端点落在焊盘框内才算，从上方路过的不算）、每段长度与层，以及剪掉后远端是落在过孔 / 另一段走线 / 同层铜皮 / 认不出来（`src/verify/rewire.py`） | 「把 U1 换成 GD32E230C8T6」撤掉 36、35 两脚：`U1.36`（3V3）上 1 段 80.7 mil，远端接着一个还有 4 段 3V3 的过孔 → 剪完不留孤孔；`U1.35`（GND）上 1 段 37.4 mil，远端接另一段同网走线 → 剪到焊盘为止 | `tests.test_rewire.TestOnRealProject.test_the_3v3_pad_has_exactly_one_stub_going_to_a_via` |
 | **频率 ≠ 型号** | 换型目标写成频率（`16MHz` / `8MHz`）→ 按「换时钟」判 HOLD，说清 PLL 分频 / 波特率 / 定时器时基 / 负载电容都要重算（同上） | 「把 Y1 换成 16MHz」以前回 NEED_INFO「换成哪个型号没写」—— 用户明明说清了规格，是我们的解析器只认型号 | `tests.test_agent.TestFourLayer.test_frequency_target_is_understood_as_frequency` |
 
 **这一档的共同点**：输入全在工程文件里（网络、引脚、坐标、封装名），结论可以拿同样的数据复算一遍。
@@ -61,7 +62,7 @@
 | 不做 | 为什么 |
 |---|---|
 | **原地改原工程** | 写操作只发生在副本里。原工程改前改后哈希必须相同——这是"这次改动随时可以整份删掉"的唯一保证 |
-| **换脚位的写回** | 脚位一挪，画在符号脚位上的引线就悬空；重画连线属于重新布图，不是换料。同脚位换料能写（见绿档），异脚位只出重映射计划，改线由人做 |
+| **换脚位的写回** | 脚位一挪，画在符号脚位上的引线就悬空；重画连线属于重新布图，不是换料。同脚位换料能写（见绿档）；异脚位**不写**，只给重映射计划、逐脚对照表，和板上要剪的那几段铜（见绿档「掉脚上的铜」），改线由人做 |
 | **批量换型号** | 一批里每颗的引脚映射都要单独确认，错了看不出是哪一颗错的 |
 | **一次动超过 40 颗** | 认知限制不是性能限制：表超过 40 行就不看了，不看就点确认等于没确认 |
 | **PCB 布线 / 移动器件** | 副本上只删器件记录（COMPONENT / ATTR / PAD_NET），铜一格不动；重布只出草稿（`tools/draft-route.py`），落盘由人做 |

@@ -169,7 +169,8 @@ def make_plan(graph: dict, mcu: str, target_pins: list[dict], *,
         "verdict": "足够" if caps >= len(vdd_pins) else f"少 {len(vdd_pins)-caps} 颗",
     }
 
-    footprint_same = source_footprint == target_footprint
+    from src.decide import footprint as fp_mod
+    footprint_same = fp_mod.same(source_footprint, target_footprint)
     return {
         "mcu": mcu,
         "target_footprint": target_footprint,

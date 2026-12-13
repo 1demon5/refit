@@ -25,6 +25,7 @@ from src.agent import intent as intent_mod
 from src.agent import parts as parts_mod
 from src.agent import sandbox as sandbox_mod
 from src.constraints import ledger as ledger_mod
+from src.decide import footprint as fp_mod
 from src.decide import pinmap as pinmap_mod
 from src.decide import remap as remap_mod
 from src.health import inspect as health_mod
@@ -1217,10 +1218,20 @@ class Run:
                               "如果是要重画这块电路，那属于改版，不是换型"],
                              "noop", "同型号", f"{source_name} == {tgt.get('name')}")
 
-        # 5. 封装闸：换封装等于换板，超出范围，直接拒
-        if tgt["footprint"] and source_fp and tgt["footprint"] != source_fp:
+        # 5. 封装闸：换封装等于换板，超出范围，直接拒。
+        #    比对按**几何字段**而不是字符串 —— 同一个 LQFP-48 会写成
+        #    `LQFP-48_L7.0-…` 和 `LQFP-48_48P-L7.0-…` 两种，只差一个 `48P`。
+        #    按字符串比会把能换的型号当成"换封装"拒掉（实测 CH32V103C8T6 就这样被挡）。
+        fp_same = True
+        fp_note = ""
+        if tgt["footprint"] and source_fp:
+            fp_same = fp_mod.same(source_fp, tgt["footprint"])
+            if fp_same and tgt["footprint"] != source_fp:
+                fp_note = f"（名字不同但几何相同：{fp_mod.describe(source_fp, tgt['footprint'])}）"
+        if not fp_same:
             return self.stop("REFUSE",
                              [f"封装不同：{source_fp} ≠ {tgt['footprint']}",
+                              f"差在：{fp_mod.describe(source_fp, tgt['footprint'])}",
                               "换封装等于重做 PCB，不在改版范围"],
                              "gate", "封装闸", "封装不同")
         if len(src_graph_pins) != len(tgt["pins"]):
@@ -1228,7 +1239,8 @@ class Run:
                              [f"引脚数不同：工程 {len(src_graph_pins)} ≠ 目标 {len(tgt['pins'])}",
                               "脚数不同必然有网络无处可去"],
                              "gate", "封装闸", "脚数不同")
-        self.step("gate", "封装闸", "PASS", f"同封装 {source_fp}，同 {len(tgt['pins'])} 脚")
+        self.step("gate", "封装闸", "PASS",
+                  f"同封装 {source_fp}，同 {len(tgt['pins'])} 脚{fp_note}")
 
         # 6. 引脚踏勘（不是闸，是让人先看清差多少）
         src_cmp = {
@@ -1285,6 +1297,17 @@ class Run:
         self.ctx["diff"] = dif
         dang = sandbox_mod.dangling(graph, after)
         self.ctx["dangling"] = dang
+
+        # 9.5 板上要动哪几根线。
+        # 「脚位变了、连线会悬空」对人不构成可执行信息 —— 他要知道剪哪几段、多长、
+        # 剪完会不会留孤孔。这里现读 PCB 算一遍；算不了就明写算不了，不返回空表。
+        if planres.get("dropped"):
+            try:
+                from src.verify import rewire as rewire_mod
+                self.ctx["rewire"] = rewire_mod.cut_report(self.project, mcu,
+                                                           planres["dropped"])
+            except Exception as e:  # noqa: BLE001
+                self.ctx["rewire"] = {"available": False, "why": f"读不到 PCB：{e}"}
         if dif["ok"]:
             self.step("diff", "越界检查", "PASS",
                       f"{dif['nets_checked']} 个网络，非 {mcu} 成员零变化")
@@ -1387,6 +1410,16 @@ class Run:
                             "pins": len(tgt.get("pins") or []),
                             "netsMoved": moved}
         self.manual = list(MANUAL_STEPS)
+        # 掉脚那几段铜必须**排在第 2 步之前**：换了芯片、导入了变更之后再想剪，
+        # 板上已经分不清哪段是原来的哪段了。有掉脚就插到最前面。
+        rew = self.ctx.get("rewire") or {}
+        cut = [r for r in (rew.get("rows") or []) if r.get("segments")]
+        if cut:
+            detail = "；".join(
+                f"{r['pad']} 剪 {len(r['segments'])} 段 / {r['lengthMil']} mil"
+                + ("（剪完会留孤孔，孔一起删）" if r.get("orphanRisk") else "")
+                for r in cut)
+            self.manual.insert(0, ("先剪掉掉脚上的铜", detail))
         return self
 
     # ---- 只体检 ----
@@ -1477,6 +1510,10 @@ def pin_rows(before_graph: dict, after_graph: dict, mcu: str) -> list[dict]:
         rows.append({
             "n": n,
             "name": aa.get("name") or bb.get("name") or "",
+            # 两边的脚名分开留：同一个脚号上「PB0/ADC8」变「PB0」是**改名**，
+            # 「VDD_2」变「PF7」是**换功能**。合成一个字段就分不出来了。
+            "beforeName": bb.get("name") or "",
+            "afterName": aa.get("name") or "",
             "before": bb.get("net") or "",
             "after": aa.get("net") or "",
             "changed": (bb.get("net") or "") != (aa.get("net") or ""),

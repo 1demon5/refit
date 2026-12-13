@@ -105,6 +105,99 @@ def _rule(ch: str = "-") -> str:
     return ch * W
 
 
+_PIN_FATE = {
+    "keep": "保持", "rename": "更名", "drop": "**断开**",
+    "add": "**新增**", "switch": "**换网**", "idle": "空闲",
+}
+
+
+def _fate(r: dict) -> str:
+    b, a = r.get("before") or "", r.get("after") or ""
+    if b and a and b == a:
+        return _PIN_FATE["rename" if r.get("beforeName") != r.get("afterName") else "keep"]
+    if b and not a:
+        return _PIN_FATE["drop"]
+    if a and not b:
+        return _PIN_FATE["add"]
+    if b != a:
+        return _PIN_FATE["switch"]
+    return _PIN_FATE["idle"]
+
+
+def _pin_table(rows: list[dict]) -> list[str]:
+    """逐脚对照表。只在这颗器件真有脚位变化时才会被调用。"""
+    L = [f"## 逐脚对照（{len(rows)} 脚）", ""]
+    L.append("改前 / 改后逐脚摆在一起。**「断开」那几行就是板上要剪的线**，"
+             "「更名」只是脚名写法不同、连接没动。")
+    L.append("")
+    L.append("| 脚号 | 源脚名 | 目标脚名 | 源网络 | 目标网络 | 结论 |")
+    L.append("|---|---|---|---|---|---|")
+    for r in rows:
+        L.append(f"| {r['n']} | {r.get('beforeName') or '—'} | {r.get('afterName') or '—'} "
+                 f"| {r.get('before') or '—'} | {r.get('after') or '—'} | {_fate(r)} |")
+    L.append("")
+    cnt: dict[str, int] = {}
+    for r in rows:
+        k = _fate(r).strip("*")
+        cnt[k] = cnt.get(k, 0) + 1
+    L.append("合计：" + " · ".join(f"{k} {v}" for k, v in cnt.items()))
+    L.append("")
+    return L
+
+
+def _rewire_section(rew: dict) -> list[str]:
+    """板上要动的线：剪哪几段、多长、剪完会不会留孤孔。"""
+    L = ["## 板上要动的线", ""]
+    if not rew.get("available"):
+        L.append(f"> 这一节没算出来：{rew.get('why')}　**这不代表板上不用动**，"
+                 "只是本工具没读到那块 PCB。")
+        L.append("")
+        return L
+    rows = rew.get("rows") or []
+    if not rows:
+        L.append("这次换型没有掉脚，板上没有要剪的段。")
+        L.append("")
+        return L
+    L.append(f"板 `{rew.get('board')}`，共 {rew.get('tracks')} 段带网络的走线。"
+             "下面只算**贴着掉脚焊盘的那几段**（走线的端点落在焊盘框内才算，"
+             "从焊盘上方路过的不算——剪了会断别处的路）：")
+    L.append("")
+    for r in rows:
+        head = f"- `{r['pad']}`（{r.get('net')} → 目标该脚 {r.get('targetThatPin')}）"
+        segs = r.get("segments")
+        if segs is None:
+            L.append(f"{head}：{r.get('note')}")
+            continue
+        if not segs:
+            L.append(f"{head}：**焊盘上没有贴着本网络的走线**，剪都不用剪"
+                     "（可能靠铜皮接着，你看一眼）")
+            continue
+        L.append(f"{head}：剪 **{len(segs)} 段 / {r['lengthMil']} mil**"
+                 f"（层 {'、'.join(str(x) for x in r['layers'])}）")
+        for s in segs:
+            fs = s.get("farSupport") or {}
+            if fs.get("kind") == "via":
+                after = ("该孔上另有 %d 段同网走线 → 剪完不留孤孔" % fs["otherSegments"]
+                         if not fs.get("orphanRisk")
+                         else "该孔上**没有别的同网走线** → 剪完这个孔就成孤孔，孔要一起删")
+                L.append(f"    - {s['lengthMil']} mil（宽 {s['w']}）远端接到过孔 "
+                         f"{fs['at']}；{after}")
+            elif fs.get("kind") == "trace":
+                L.append(f"    - {s['lengthMil']} mil（宽 {s['w']}）远端接另一段同网走线 "
+                         f"{fs['at']}，剪到焊盘这一段就停")
+            elif fs.get("kind") == "pour":
+                L.append(f"    - {s['lengthMil']} mil（宽 {s['w']}）远端靠 L{fs['layer']} 铜皮接着，"
+                         "剪完铜皮回流要人看一眼")
+            else:
+                L.append(f"    - {s['lengthMil']} mil（宽 {s['w']}）远端 {s['far']} "
+                         "**没有过孔、也没接到别的走线——未判**，要看图")
+    L.append("")
+    if rew.get("note"):
+        L.append(f"> {rew['note']}。")
+        L.append("")
+    return L
+
+
 def render_terminal(run) -> str:
     out: list[str] = []
     out.append(_rule("="))
@@ -171,9 +264,25 @@ def render_terminal(run) -> str:
         if planres.get("dropped"):
             out.append("")
             out.append("撤销的源电源脚（目标该脚位是 GPIO）：")
-            for d in planres["dropped"]:
+            # 只说"连接要撤掉"人不落地：每颗掉脚后面紧跟板上那几段要剪的铜。
+            # rewire 的 rows 与 dropped 同序（同一次循环生成），按下标对。
+            rew_rows = (run.ctx.get("rewire") or {}).get("rows") or []
+            for i, d in enumerate(planres["dropped"]):
                 out.append(f"  · {d['net']} 的 {d['pin']}({d['name']})　"
                            f"目标该脚是 {d['targetThatPin']}")
+                r = rew_rows[i] if i < len(rew_rows) else None
+                if not r:
+                    continue
+                segs = r.get("segments")
+                if segs:
+                    out.append(f"    板上 {r['pad']}：剪 {len(segs)} 段 / "
+                               f"{r['lengthMil']} mil（层 "
+                               f"{'、'.join(str(x) for x in r['layers'])}）"
+                               + ("　**剪完会留孤孔**" if r.get("orphanRisk") else ""))
+                elif segs == []:
+                    out.append(f"    板上 {r['pad']}：没有贴着本网络的走线，不用剪")
+                elif segs is None:
+                    out.append(f"    板上 {r['pad']}：判不了 —— {r.get('note')}")
         out.append("")
 
     # 需要人做的事
@@ -301,6 +410,17 @@ def render_md(run, art_dir: Path | None = None) -> str:
             for d in planres["dropped"]:
                 L.append(f"- `{d['net']}` 的 {d['pin']}({d['name']})　目标该脚是 `{d['targetThatPin']}`")
             L.append("")
+
+        rew = run.ctx.get("rewire")
+        if rew is not None:
+            L.extend(_rewire_section(rew))
+
+        # 逐脚对照：只在**脚位真有变化**时出表。同脚位换料 48 行全是「保持」，
+        # 那是噪音，不是证据 —— 出表反而把该看的 2 行埋掉。
+        pin_rows_ = run.ctx.get("mcuPins") or []
+        if pin_rows_ and any(r.get("changed") for r in pin_rows_):
+            L.extend(_pin_table(pin_rows_))
+
         pf = planres.get("peripheral") or {}
         if pf:
             L.append(f"**外围核对**：目标 VDD 脚 {len(pf.get('target_vdd_pins') or [])} 个，"

@@ -199,7 +199,8 @@ def compare(a: dict, b: dict) -> dict:
             verdict = "SAME_SIGNAL"
         rows.append({"pin": n, "a": na, "b": nb, "a_main": ma, "b_main": mb,
                      "a_af": af_hint(na), "b_af": af_hint(nb), "verdict": verdict})
-    same_fp = a["footprint"] == b["footprint"]
+    from src.decide import footprint as fp_mod
+    same_fp = fp_mod.same(a["footprint"], b["footprint"])
     return {
         "a": {"name": a["name"], "footprint": a["footprint"], "lcsc": a["lcsc"]},
         "b": {"name": b["name"], "footprint": b["footprint"], "lcsc": b["lcsc"]},
@@ -207,7 +208,7 @@ def compare(a: dict, b: dict) -> dict:
         "pin_count": {"a": len(pa), "b": len(pb)},
         # 第一道闸：封装不同 → 直接拒绝，不做逐脚比对（换封装等于换板，超出 Refit 范围）
         "refused": (not same_fp) or len(pa) != len(pb),
-        "refuse_reason": ("封装不同：" + a["footprint"] + " vs " + b["footprint"]) if not same_fp
+        "refuse_reason": ("封装不同：" + fp_mod.describe(a["footprint"], b["footprint"])) if not same_fp
                          else ("引脚数不同：%d vs %d" % (len(pa), len(pb)) if len(pa) != len(pb) else ""),
         "rows": rows,
     }
