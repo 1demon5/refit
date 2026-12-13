@@ -1227,6 +1227,7 @@ const COVER = {
     ["频率 ≠ 型号", "目标写 16MHz → 按换时钟判 HOLD，PLL/波特率/负载电容重算", "TestFourLayer.test_frequency_target_is_understood_as_frequency"],
     ["写回副本", "只写副本：定点改行 + 复制器件定义 + 改指针；原工程哈希不变，回读与沙盘一致", "TestWritebackOnRealProject.test_revalue_touches_one_component_and_proves_it"],
     ["同脚位换型写回", "先证网络成员一条不变；证不了就拒写且不建副本。符号/封装/3D/连线一概不动", "TestSwapWriteback.test_same_pinout_swap_keeps_every_net"],
+    ["掉脚上的铜", "换型撤掉脚时现读 PCB：贴着该焊盘的哪几段铜要剪、多长、剪完会不会留孤孔", "TestOnRealProject.test_the_3v3_pad_has_exactly_one_stub_going_to_a_via"],
   ],
   yellow: [
     ["晶振 / 复位功能脚", "脚名不同但用途对上，外围取值（负载电容 / RC）算不出来 → 判 HOLD"],
