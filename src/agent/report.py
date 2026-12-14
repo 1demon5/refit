@@ -198,6 +198,44 @@ def _rewire_section(rew: dict) -> list[str]:
     return L
 
 
+def _draft_section(dsum: dict) -> list[str]:
+    """换脚后的重连草稿：新脚怎么接回原来的铜、多长、会不会压线、布不通时谁挡着。"""
+    L = ["## 换脚后的重连草稿", ""]
+    if not dsum.get("available"):
+        L.append(f"> 这一节没算出来：{dsum.get('why')}　**这不代表不用重连**，"
+                 "只是本工具没读到那块 PCB。")
+        L.append("")
+        return L
+    L.append(f"{dsum['count']} 条挪动的网络，两套规则各布一次："
+             f"**8/8 补出 {dsum['ok8']} 条，6/6 补出 {dsum['ok6']} 条**。"
+             "两套规则都是本工具自己假设的，不是板厂 DRU、也不是 DRC 结果。")
+    L.append("")
+    L.append("| 网络 | 从 | 到 | 8/8 | 6/6 |")
+    L.append("|---|---|---|---|---|")
+
+    def cell(x: dict) -> str:
+        if x.get("ok"):
+            return f"通 {x.get('lengthMil')} mil"
+        if x.get("why") == "压线":
+            v = (x.get("violations") or [{}])[0]
+            who = v.get("at") or v.get("net") or "?"
+            return f"压线（离 {who} 差 {abs(v.get('gapMil') or 0)} mil）"
+        bs = "、".join(x.get("blockers") or [])
+        return "布不通" + (f"（{bs} 挡着）" if bs else "")
+
+    for r in dsum["rows"]:
+        L.append(f"| `{r['net']}` | {r['from']} | {r['to']} "
+                 f"| {cell(r.get('8') or {})} | {cell(r.get('6') or {})} |")
+    L.append("")
+    L.append("**怎么读这张表**：8/8 通、6/6 也通 → 按常规规则就能补；只有 6/6 通 → "
+             "这片得按 6 mil 做扇出，先问板厂；两列都不通 → 这块板补不了线，"
+             "要挪旁边的铜或加层，不是\"再想想办法\"能解决的。")
+    L.append("")
+    L.append(f"> {dsum.get('note')}。")
+    L.append("")
+    return L
+
+
 def render_terminal(run) -> str:
     out: list[str] = []
     out.append(_rule("="))
@@ -414,6 +452,17 @@ def render_md(run, art_dir: Path | None = None) -> str:
         rew = run.ctx.get("rewire")
         if rew is not None:
             L.extend(_rewire_section(rew))
+
+        # 抢脚：目标把两个功能并到一个脚上，计划里这两条网络都撤出（不挑赢家）
+        for c in (planres.get("pinClash") or []):
+            L.append(f"**{c['pin']} 脚（{c['targetPinName']}）被 "
+                     f"{len(c['nets'])} 条网络争用**：{'、'.join(c['nets'])}。"
+                     f"{c.get('why')}。这一处**计划里没给答案**，不能说它通了。")
+            L.append("")
+
+        drafts = run.ctx.get("drafts")
+        if drafts is not None:
+            L.extend(_draft_section(drafts))
 
         # 逐脚对照：只在**脚位真有变化**时出表。同脚位换料 48 行全是「保持」，
         # 那是噪音，不是证据 —— 出表反而把该看的 2 行埋掉。

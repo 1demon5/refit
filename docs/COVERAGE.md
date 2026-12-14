@@ -32,6 +32,10 @@
 | **写回副本** | 只写**副本**：复制工程 → 在原始行上定点改 `.esch2`（改值要复制器件定义并改指针；删除要连 PCB 记录一起删）→ 回读比对（`src/emit/`） | 四层样本「把 C13 改成 1uF」：改 2 行 / 删 2 行 / 增 4 行，**共用同一器件定义的另 8 颗 100nF 一动不动**；「删除 R7」：原理图 29 行 + PCB 4 行，引线与铜一行没动；两次原工程哈希都没变 | `tests.test_emit.TestWritebackOnRealProject.test_revalue_touches_one_component_and_proves_it` |
 | **同脚位换型写回** | 换型先证「网络成员一条不变」；证不了就**拒写且不建副本**。写回 = 复制一份器件定义、换成目标料、实例改指针与型号/料号/厂商三个字段；PCB 侧同时改 `Device` 属性与 `DeviceName`。符号 / 封装 / 3D / 连线一概不动（`src/emit/records.py` `clone_device_as_part`） | 四层样本「把 U1 换成 STM32F103C8T6」：74 条网络成员逐条不变、294 颗器件一颗不少，料号 C3001172→C8734；共用同一份定义的 U2/U3 仍是 HT16K33A-28SOP；原理图改 4 / 删 4 / 增 6 行，PCB 改 2 / 删 2 / 增 4 行，原工程哈希未变。「把 U1 换成 GD32E230C8T6」（少 2 个电源脚）直接拒写：`3V3`、`GND` 成员会变，连副本目录都不建 | `tests.test_emit.TestSwapWriteback.test_same_pinout_swap_keeps_every_net` |
 | **掉脚上的铜** | 换型有脚位被撤时，现读 PCB 算：贴着该焊盘的**同网走线段**（端点落在焊盘框内才算，从上方路过的不算）、每段长度与层，以及剪掉后远端是落在过孔 / 另一段走线 / 同层铜皮 / 认不出来（`src/verify/rewire.py`） | 「把 U1 换成 GD32E230C8T6」撤掉 36、35 两脚：`U1.36`（3V3）上 1 段 80.7 mil，远端接着一个还有 4 段 3V3 的过孔 → 剪完不留孤孔；`U1.35`（GND）上 1 段 37.4 mil，远端接另一段同网走线 → 剪到焊盘为止 | `tests.test_rewire.TestOnRealProject.test_the_3v3_pad_has_exactly_one_stub_going_to_a_via` |
+| **换脚后的重连草稿** | 换脚的网络，从**新焊盘**接回原来的铜：原铜当「已经连好的那一半」，旧焊盘封上不许抄近路，被占焊盘上的铜单独列进剪线清单；8/8 与 6/6 各布一遍，布不通/压线都要说出是谁挡的（`src/draft/router.py`） | 「把 U1 换成 STM32G0B1CBT6」（真引脚表）：15 条挪动网络，**8/8 补出 10 条、6/6 补出 12 条**；3 条两列都不通，逐条给出挡路网络（`SDA1` 被 `U1.45` 挡、`SCL1` 被 `U1.44` 挡） | `tests.test_swap_pins.TestReconnectDrafts.test_b_segment_judge_at_least_five_drafts` |
+| **草稿不许穿过旧焊盘** | 换芯之后旧焊盘归别的网络；草稿若从它身上抄近路，落到板上就是短路。旧焊盘整块封上，路径只能接到它**外面**的铜（`src/draft/router.py`） | `IMU_SCK` 从 26 接到 25：草稿 16.8 mil、0 违规，端点全在 U1.26 焊盘框外；若放开这条，16 mil 的线会直接压过换主控后归 NRST 的 U1.26 | `tests.test_swap_pins.TestRerouteRule.test_the_draft_never_cuts_across_the_old_pad` |
+| **晶振按用途对，不按名字对** | 脚名带复用时（`OSC_IN/PD0`），先按功能角色找目标的晶振脚，再退回信号名（`src/decide/remap.py` 的 `FIXED_ROLES`） | CH32V203 → STM32G0B1：按名字会把晶振接到 **38 脚的 PD0**（那里只是普通 GPIO，没有振荡器），计划看着成立、板子一定是死的；改后接到 8 脚 `PF0-OSC_IN` / 9 脚 `PF1-OSC_OUT` | `tests.test_swap_pins.TestRealPinTable.test_oscillator_goes_to_an_oscillator_pin_not_a_gpio` |
+| **抢脚检测** | 两条不同网络被排到同一个目标脚 → 两条一起撤出计划、标「未定」，不替人挑赢家；判定直接 REFUSE（`src/decide/remap.py`） | STM32G0B1 的 36 脚是 `PA14-BOOT0`：SWCLK 按名字对上、BOOT0 按功能对上，两条都要它。改前计划把两条都塞进去、沙盘还「越界零变化」；现在报抢脚 + 约束账本 K02（SWD 少一条）→ REFUSE | `tests.test_swap_pins.TestRealPinTable.test_two_nets_cannot_take_the_same_pin` |
 | **频率 ≠ 型号** | 换型目标写成频率（`16MHz` / `8MHz`）→ 按「换时钟」判 HOLD，说清 PLL 分频 / 波特率 / 定时器时基 / 负载电容都要重算（同上） | 「把 Y1 换成 16MHz」以前回 NEED_INFO「换成哪个型号没写」—— 用户明明说清了规格，是我们的解析器只认型号 | `tests.test_agent.TestFourLayer.test_frequency_target_is_understood_as_frequency` |
 
 **这一档的共同点**：输入全在工程文件里（网络、引脚、坐标、封装名），结论可以拿同样的数据复算一遍。
@@ -65,7 +69,7 @@
 | **换脚位的写回** | 脚位一挪，画在符号脚位上的引线就悬空；重画连线属于重新布图，不是换料。同脚位换料能写（见绿档）；异脚位**不写**，只给重映射计划、逐脚对照表，和板上要剪的那几段铜（见绿档「掉脚上的铜」），改线由人做 |
 | **批量换型号** | 一批里每颗的引脚映射都要单独确认，错了看不出是哪一颗错的 |
 | **一次动超过 40 颗** | 认知限制不是性能限制：表超过 40 行就不看了，不看就点确认等于没确认 |
-| **PCB 布线 / 移动器件** | 副本上只删器件记录（COMPONENT / ATTR / PAD_NET），铜一格不动；重布只出草稿（`tools/draft-route.py`），落盘由人做 |
+| **PCB 布线 / 移动器件** | 副本上只删器件记录（COMPONENT / ATTR / PAD_NET），铜一格不动；重布只出草稿（`src/draft/router.py`，命令行壳在 `tools/draft-route.py`），落盘由人做 |
 | **跨器件比较** | 「比 R1 大的」要全板值排序，目前只支持和常数比 |
 | **多阶指代** | 承接只认上一句；三句连着说「这几颗」会接错 |
 | **信号完整性 / 电源完整性 / 时序 / 热仿真** | 需要叠层参数、器件模型、实际负载，不在工程文件里 |

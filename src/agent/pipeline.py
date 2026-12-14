@@ -1315,6 +1315,21 @@ class Run:
             self.step("diff", "越界检查", "FAIL",
                       f"{len(dif['changed'])} 个网络被计划外的改动波及")
 
+        # 9.6 换脚后的重连草稿。
+        # 「这条网络的脚变了」还不算可执行信息 —— 要有人告诉你新脚怎么接回原来的铜、
+        # 多长、会不会压线、布不出来时是谁挡着。这里对每条挪动的网络现布一遍。
+        moves = [e for e in (planres.get("eco") or []) if e.get("action") == "move"]
+        if moves:
+            self.ctx["drafts"] = self._draft_moves(moves, mcu)
+            dsum = self.ctx["drafts"]
+            if dsum.get("available"):
+                self.step("draft", "重连草稿",
+                          "PASS" if dsum["ok8"] else "FAIL",
+                          f"{dsum['count']} 条挪动网络：8/8 补出 {dsum['ok8']} 条 / "
+                          f"6/6 补出 {dsum['ok6']} 条；压线或布不通的给出挡路的网络")
+            else:
+                self.step("draft", "重连草稿", "SKIP", dsum.get("why") or "没有 PCB，布不了")
+
         # 10. 约束账本
         locks = intent_mod.resolve_locks(it["locks"], list(graph["nets"]))
         ledger = ledger_mod.build(graph, lock=locks or None)
@@ -1364,6 +1379,12 @@ class Run:
             blockers.append(f"越界检查失败：{len(dif['changed'])} 个网络被波及")
         if vios:
             blockers.append(f"约束账本违反 {len(vios)} 条")
+        # 抢脚是最硬的冲突：两条网络要同一根铜。目标把功能并到一个脚上（如 PA14 与
+        # BOOT0），这不是"计划有瑕疵"，是"这块板这么换就不成立"。
+        for c in (planres.get("pinClash") or []):
+            blockers.append(f"{c['pin']} 脚（{c['targetPinName']}）被 "
+                            f"{len(c['nets'])} 条网络争用：{'、'.join(c['nets'])}"
+                            "　目标把这两个功能并到一个脚上，不替人挑赢家")
         if blockers:
             self.verdict = "REFUSE"
             self.verdict_why = blockers
@@ -1421,6 +1442,63 @@ class Run:
                 for r in cut)
             self.manual.insert(0, ("先剪掉掉脚上的铜", detail))
         return self
+
+    def _draft_moves(self, moves: list[dict], mcu: str) -> dict:
+        """给每条挪脚的网络布一次草稿，两套规则各跑一遍。
+
+        两套规则不是"多试几次碰运气"，是要把结论分开：
+        8/8 补不出来、6/6 补得出来 —— 那是"这块板得按 6/6 做扇出"，
+        6/6 还补不出来 —— 那是"这块板补不了线，得挪铜或加层"。
+        """
+        from src.draft import router
+
+        try:
+            boards = __import__("src.ingest.epcb", fromlist=["project_boards"]).project_boards(
+                __import__("pathlib").Path(self.project))
+        except Exception as e:  # noqa: BLE001
+            return {"available": False, "why": f"读不到 PCB：{e}"}
+        if not boards:
+            return {"available": False, "why": "这个工程没有 PCB（只有原理图），没有可布的铜"}
+
+        rows: list[dict] = []
+        ok8 = ok6 = 0
+        for e in moves:
+            try:
+                src_pin = int(str(e["from"]).split("(")[0])
+                dst_pin = int(str(e["to"]).split("(")[0])
+            except (ValueError, KeyError):
+                continue
+            a = f"{mcu}.{src_pin}"
+            b = f"{mcu}.{dst_pin}"
+            row = {"net": e.get("net"), "from": a, "to": b}
+            for tag, (w, c) in (("8", (8.0, 8.0)), ("6", (6.0, 6.0))):
+                try:
+                    d = router.draft(self.project, str(e.get("net")), width=w, clearance=c,
+                                     reroute={"from": a, "to": b})
+                except Exception as ex:  # noqa: BLE001
+                    row[tag] = {"ok": False, "why": f"布不了：{ex}"}
+                    continue
+                if d.get("ok") and (d.get("check") or {}).get("violationCount", 0) == 0:
+                    row[tag] = {"ok": True, "lengthMil": d.get("lengthMil"),
+                                "vias": d.get("viaCount"), "reused": d.get("reusedCopperPoints")}
+                elif d.get("ok"):
+                    v = (d.get("check") or {}).get("violations") or []
+                    row[tag] = {"ok": False, "why": "压线", "violations": v[:3],
+                                "lengthMil": d.get("lengthMil")}
+                else:
+                    row[tag] = {"ok": False, "why": d.get("error") or "布不通",
+                                "blockers": (d.get("blockers") or [])[:3]}
+            ok8 += 1 if row["8"].get("ok") else 0
+            ok6 += 1 if row["6"].get("ok") else 0
+            rows.append(row)
+
+        if ok8 or ok6:
+            self.step  # noqa: B018  （步骤由调用方记，这里只返回数）
+        return {"available": True, "count": len(rows), "rows": rows,
+                "ok8": ok8, "ok6": ok6,
+                "assumed": {"widthMil": 8.0, "clearanceMil": 8.0,
+                            "note": "8/8 与 6/6 都是本工具假设的规则，不是板厂 DRU、也不是 DRC"},
+                "note": "草稿只算“接得回去”，不算过 DRC；旧焊盘上的那段铜要剪，见上一节"}
 
     # ---- 只体检 ----
     def _audit(self) -> "Run":

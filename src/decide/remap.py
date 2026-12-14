@@ -40,6 +40,11 @@ from src.health.inspect import infer_rails, is_gnd  # noqa: E402
 VDD_FAMILY = ("VDD", "VDDA", "VDDIO", "IOVDD")
 VSS_FAMILY = ("VSS", "VSSA")
 
+# 这几个功能的脚位是**唯一**的：一个脚只能干这件事，换了就是另一颗器件。
+# 所以对它们先按功能对、再看名字 —— 名字里那些 `PD0` / `PF2` 只是同一脚上的
+# 第二功能，不是这块板真正用的那个信号。
+FIXED_ROLES = ("OSC_IN", "OSC_OUT", "OSC32_IN", "OSC32_OUT", "NRST", "BOOT0")
+
 
 def role_of(name: str) -> str:
     m, kind = canon(name)
@@ -117,13 +122,28 @@ def make_plan(graph: dict, mcu: str, target_pins: list[dict], *,
         else:
             for p in pins:
                 m, _ = canon(p["pinName"])
-                tn = tgt_sig.get(m)
-                by_func = False
+                fr = func_role(p["pinName"])
+                tn, by_func = None, False
+                # 晶振脚这类「功能固定」的脚，**必须先按功能对**，再按名字对。
+                # 实测踩过：源脚名 `OSC_IN/PD0`，canon 认的是 PD0；目标 STM32G0B1
+                # 的 PD0 在 38 脚、那里只是普通 GPIO，真正的晶振脚是 8 脚的
+                # `PF0-OSC_IN`。按名字配会把晶振接到一个没有振荡器的脚上 ——
+                # 计划看起来成立，板子一定是死的。
+                if fr in FIXED_ROLES:
+                    cand = tgt_by_func.get(fr, [])
+                    if len(cand) == 1:
+                        tn = cand[0]
+                        # 名字对不上才算「按用途将就」。同一个脚位、同一个主信号
+                        # （如源 `OSC_IN/PD0` 对目标 `PD0-OSC_IN`）就是原样不动，
+                        # 不该报成「需人工确认外围」—— 那会把同脚位换料误判成 HOLD。
+                        m_tgt, _ = canon(tgt_name.get(tn, ""))
+                        by_func = m_tgt != m
                 if tn is None:
+                    tn = tgt_sig.get(m)
+                if tn is None and fr:
                     # 名字对不上，退一步按功能角色对（晶振/复位/调试口）。
                     # 目标同功能脚**必须唯一**，否则不猜——宁可拒绝。
-                    fr = func_role(p["pinName"])
-                    cand = tgt_by_func.get(fr or "", [])
+                    cand = tgt_by_func.get(fr, [])
                     if len(cand) == 1:
                         tn, by_func = cand[0], True
                 if tn is None:
@@ -148,6 +168,32 @@ def make_plan(graph: dict, mcu: str, target_pins: list[dict], *,
                     dropped.append({"net": net, "pin": p["pinNumber"], "name": p["pinName"],
                                     "targetThatPin": tgt_name.get(p["pinNumber"], "?"),
                                     "why": "目标该脚位不是电源脚，连接撤销后由其它电源脚承接"})
+
+    # 目标脚占用：两条不同的网络被排到同一个脚上 → 计划不成立。
+    # 实测：G0B1 的 36 脚是 `PA14-BOOT0`，SWCLK 按名字对上、BOOT0 按功能对上，
+    # 两条网络同时要 36 脚。以前的计划会把两条都塞进去，沙盘照样「越界零变化」，
+    # 一直到焊盘上才炸。这里不替人挑赢家：两条都撤出计划，标「未定」交给人。
+    pin_clash: list[dict] = []
+    used: dict[str, list[str]] = {}
+    for net, items in plan.items():
+        for x in items:
+            used.setdefault(str(x["number"]), []).append(net)
+    for num, owners in sorted(used.items(), key=lambda t: int(t[0]) if t[0].isdigit() else 9999):
+        if len(owners) < 2:
+            continue
+        pin_clash.append({"pin": num, "nets": sorted(owners),
+                          "targetPinName": tgt_name.get(num, "?"),
+                          "why": (f"目标把 {tgt_name.get(num, '?')} 上的几个功能并到一个脚上，"
+                                  f"{len(owners)} 条网络要抢这一个脚；"
+                                  "要么改电路（去掉其中一条，如 strapping 脚改由电阻固定），"
+                                  "要么换一个把这些功能分开的型号")})
+        for net in owners:
+            plan.pop(net, None)
+            for e in eco:
+                if e["net"] == net:
+                    e["action"] = "pin_clash"
+                    e["note"] = (f"与 {'、'.join(x for x in owners if x != net)} "
+                                 f"抢 {num} 脚（{tgt_name.get(num, '?')}），未定")
 
     # 外围核对：每颗 VDD 脚一颗 ≥100nF 去耦
     vdd_pins = [n for n, nm in tgt_by_role["vdd"] if role_of(nm) == "vdd" and canon(nm)[0] in VDD_FAMILY]
@@ -177,6 +223,7 @@ def make_plan(graph: dict, mcu: str, target_pins: list[dict], *,
         "footprint_same": footprint_same,
         "plan": plan,
         "eco": eco, "dropped": dropped, "conflicts": conflicts,
+        "pinClash": pin_clash,
         "peripheral": peripheral,
         "refused": bool(conflicts) or not footprint_same,
     }

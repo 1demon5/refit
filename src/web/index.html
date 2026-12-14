@@ -1227,6 +1227,10 @@ const COVER = {
     ["写回副本", "只写副本：定点改行 + 复制器件定义 + 改指针；原工程哈希不变，回读与沙盘一致", "TestWritebackOnRealProject.test_revalue_touches_one_component_and_proves_it"],
     ["同脚位换型写回", "先证网络成员一条不变；证不了就拒写且不建副本。符号/封装/3D/连线一概不动", "TestSwapWriteback.test_same_pinout_swap_keeps_every_net"],
     ["掉脚上的铜", "换型撤掉脚时现读 PCB：贴着该焊盘的哪几段铜要剪、多长、剪完会不会留孤孔", "TestOnRealProject.test_the_3v3_pad_has_exactly_one_stub_going_to_a_via"],
+    ["换脚后的重连草稿", "换脚的网络从新焊盘接回原铜：8/8 与 6/6 各布一遍，布不通要说清谁挡着", "TestReconnectDrafts.test_b_segment_judge_at_least_five_drafts"],
+    ["草稿不许穿过旧焊盘", "换芯后旧焊盘归别的网络，草稿穿过它落到板上就是短路；整块封上", "TestRerouteRule.test_the_draft_never_cuts_across_the_old_pad"],
+    ["晶振按用途对", "脚名带复用时先按功能角色找晶振脚，不看名字里的 PD0", "TestRealPinTable.test_oscillator_goes_to_an_oscillator_pin_not_a_gpio"],
+    ["抢脚检测", "两条网络被排到同一个脚 → 一起撤出、判 REFUSE，不替人挑赢家", "TestRealPinTable.test_two_nets_cannot_take_the_same_pin"],
   ],
   yellow: [
     ["晶振 / 复位功能脚", "脚名不同但用途对上，外围取值（负载电容 / RC）算不出来 → 判 HOLD"],

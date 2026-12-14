@@ -68,6 +68,7 @@ python -m src.agent -p "C:/Users/<你>/Documents/LCEDA-Pro/projects/BREATH555v3"
 | `删除 J1` | 约束违反 2 条；且 CC1 通路明确「不要标 NC、不要改接」——改接就变成另一种端口角色 |
 | `把 R1 改成 10k` | R1 是 CC1 sink 下拉（Rd），5.1k 是 Type-C 规格值，改 10k 会破坏受电识别 |
 | `把 22uF 的电容都改成 1uF` | 三颗都是 LDO 输入/输出储能电容，全部拦下 → 全批被拦 = REFUSE（不是 NEED_INFO） |
+| `把 U1 换成 STM32G0B1CBT6`（`--pins-file` 真引脚表） | 36 脚（`PA14-BOOT0`）被 BOOT0 与 SWCLK 两条网络争用 —— 目标把这两个功能并到一个脚上，不替人挑赢家；连带 SWCLK 掉线 → 约束账本 K02（SWD 少一条）→ REFUSE。计划照给 15 条挪动 + 重连草稿，但明写「这一处没答案」 |
 
 > **为什么全批被拦要判 REFUSE 而不是 NEED_INFO**：NEED_INFO 读起来像「我没听懂」，
 > 而这里听懂了 —— 你的每一颗都算过，结论是「这一批不能改」。两者措辞不同，用户下一步动作也不同。
