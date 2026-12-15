@@ -312,7 +312,10 @@ def parse_board(path: Path) -> dict[str, Any]:
                          "pinName": pin_name, "net": net, "x": ax, "y": ay,
                          "w": pad.get("w"), "h": pad.get("h"),
                          "layer": pad.get("layer"),
-                         "through": (pad.get("layer") == MULTI_LAYER) or bool(pad.get("plated"))}
+                         # 通孔 = layerId 是 MULTI(12) 或焊盘带孔（hole.width > 0）。
+                         # 以前写的是 `plated` —— 实测**所有**焊盘都是 plated=True（贴片也是），
+                         # 于是贴片焊盘被当成"贯穿所有层"，铜间距复核会拿底层走线去撞顶层焊盘。
+                         "through": (pad.get("layer") == MULTI_LAYER) or bool(pad.get("hole"))}
         if net:
             nets[net].append({"designator": des, "pinNumber": str(pin_num),
                               "pinName": pin_name})

@@ -33,16 +33,19 @@ class TestDraftRoute(unittest.TestCase):
         self.assertGreaterEqual(r["check"]["minGapMil"], r["check"]["clearanceMil"] - 0.01)
 
     def test_it_says_blocked_instead_of_drawing_a_violating_line(self):
-        # IMU_CS 出线被 VBUS 与隔壁过孔挡住：8/8 规则下这条**布不通**。
+        # IMU_CS 出线口被过孔和 VBUS 挤着：8/8 勉强走得通；把规则放到 20/20
+        # （线宽 20 mil、间距 20 mil）就**布不通**。
         # 宁可报布不通，也不许画一条压着别家铜的线交差。
-        r = dr.draft(str(FOUR), "IMU_CS", width=8.0, clearance=8.0)
+        # 注：以前这条用的是 8/8 —— 那时焊盘的通孔判定有错（见 tests/test_geom 与
+        # ingest 的 through 注释），把贴片焊盘当成贯穿所有层，8/8 才"布不通"。
+        r = dr.draft(str(FOUR), "IMU_CS", width=20.0, clearance=20.0)
         self.assertFalse(r["ok"])
         self.assertIn("布不通", r["error"])
         self.assertTrue(r.get("blockers"), "布不通要说清是谁挡路，不能只报一个失败")
 
     def test_relaxing_the_rule_makes_the_same_net_routable(self):
-        # 同一颗 QFN，0.5mm 间距，8/8 出不来；6/6 能出来。
-        # 这条钉住的是：规则是我们假设的，所以「布不通」要能被有依据地放宽，而不是死结论。
+        # 同一颗 QFN，0.5mm 间距：6/6 能出来（8/8 现在也能）。
+        # 这条钉住的是：规则是可以被有依据地放宽的，而不是一条死结论。
         r = dr.draft(str(FOUR), "IMU_CS", width=6.0, clearance=6.0)
         self.assertTrue(r["ok"], r.get("error"))
         self.assertEqual(r["check"]["violationCount"], 0, r["check"])

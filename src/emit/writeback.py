@@ -139,7 +139,7 @@ def _md(res: dict) -> str:
                  "沿用源料的 —— 所以引脚位置一格未变，网络一条未动。")
         L.append("")
     L.append("")
-    L.append("## 2. 核对（四层，逐层给数字）")
+    L.append("## 2. 核对（四层 + 几何复核，逐层给数字）")
     L.append("")
     L.append("| 层 | 查什么 | 结果 |")
     L.append("|---|---|---|")
@@ -152,6 +152,13 @@ def _md(res: dict) -> str:
              f"{'PASS' if c['semantic']['ok'] else 'FAIL'} |")
     L.append(f"| PCB | 器件数 {c['pcb'].get('before')} → {c['pcb'].get('after')}，"
              f"计划删 {len(res['removals'])} 颗 | {'PASS' if c['pcb']['ok'] else 'FAIL'} |")
+    g = c.get("geom") or {}
+    if g.get("applicable"):
+        L.append(f"| 几何 | 副本相对源板新增低于规则（{g['clearance']:g} mil）的铜间距 | "
+                 f"{'PASS' if g['ok'] else 'FAIL'}（源板 {g['source']} 处 → 副本 {g['copy']} 处，"
+                 f"新增 {g['new']}） |")
+    else:
+        L.append(f"| 几何 | 铜间距复核 | 未采集（{g.get('note') or '没量'}） |")
     if res.get("orphanCopper"):
         L.append("")
         L.append(f"孤儿铜（有走线、焊盘不足 2 个）：{len(res['orphanCopper'])} 条网络，"
@@ -503,6 +510,30 @@ def write_copy(run, dest: str | Path, allow_hold: bool = False,
         pcb_check["ok"] = False
         issues.append(f"PCB 回读失败：{e}")
 
+    # ---- 几何复核：副本相对源板，有没有新增「低于规则」的铜间距 ----
+    # 这是 C 段的离线那一半：活会话 DRC 跑不了时，至少还量得出一条硬结论 ——
+    # 「源板原本 16 处，副本还是 16 处，新增 0」。源板原有的不赖这次改动。
+    geom_check: dict = {"ok": True, "applicable": False}
+    try:
+        from src.verify import geom as geom_mod
+        gs = geom_mod.check(src)
+        gc = geom_mod.check(dst)
+        if gs.get("available") and gc.get("available"):
+            new_items = geom_mod.new_findings(gs, gc)
+            geom_check = {"ok": not new_items, "applicable": True,
+                          "clearance": gs.get("clearance"),
+                          "source": gs.get("count"), "copy": gc.get("count"),
+                          "new": len(new_items), "newItems": new_items[:5],
+                          "minGapMil": gc.get("minGapMil")}
+            if new_items:
+                issues.append(f"几何复核：副本新增 {len(new_items)} 处低于规则"
+                              f"（{gs.get('clearance'):g} mil）的铜间距")
+        else:
+            geom_check = {"ok": True, "applicable": False,
+                          "note": gs.get("why") or gc.get("why") or "没有可量的铜"}
+    except Exception as e:  # noqa: BLE001
+        geom_check = {"ok": True, "applicable": False, "note": f"没量成：{e}"}
+
     # ---- 孤儿铜：器件删了，铜还在 ----
     # 这不是错误：器件记录归器件，走线归板。但必须数出来，否则"删完了"会让人
     # 以为板上已经干净。判据：某网络的焊盘剩不到 2 个，而它还有走线。
@@ -566,7 +597,7 @@ def write_copy(run, dest: str | Path, allow_hold: bool = False,
                    "files": len(file_rows)},
         "checks": {"sourceUntouched": untouched, "lines": {"ok": lines_ok,
                                                            "files": file_rows},
-                   "semantic": sem, "pcb": pcb_check},
+                   "semantic": sem, "pcb": pcb_check, "geom": geom_check},
         "issues": issues, "manual": manual, "orphanCopper": orphan,
         "sourceDigest": s0["digest"][:16],
     }

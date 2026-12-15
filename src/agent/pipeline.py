@@ -1330,6 +1330,25 @@ class Run:
             else:
                 self.step("draft", "重连草稿", "SKIP", dsum.get("why") or "没有 PCB，布不了")
 
+        # 9.7 DRC 复核：活会话一份、自算一份，两份并列。
+        # 跑不了就写「未采集」+ 为什么 —— 空表长得跟「0 条错误」一模一样，不许混。
+        try:
+            from src.verify import review as review_mod
+            self.ctx["drc"] = review_mod.band(self.project)
+            dv = self.ctx["drc"]
+            lv = dv.get("live") or {}
+            sf = dv.get("self") or {}
+            self.step("drc", "DRC 复核", "PASS" if dv.get("agree") is not False else "FAIL",
+                      (f"活会话 {lv.get('status')}"
+                       + (f"（错误 {lv.get('errors')}）" if lv.get("status") == "已采集"
+                          else f"：{str(lv.get('why'))[:60]}")
+                       + "；自算 " + (f"{sf.get('count')} 处低于规则（最小 {sf.get('minGapMil')} mil）"
+                                    if sf.get("available") else f"未采集：{sf.get('why')}")))
+        except Exception as e:  # noqa: BLE001
+            self.ctx["drc"] = {"live": {"status": "未采集", "why": f"复核模块出错：{e}"},
+                              "self": {"available": False, "why": f"复核模块出错：{e}"}}
+            self.step("drc", "DRC 复核", "SKIP", f"没跑成：{e}")
+
         # 10. 约束账本
         locks = intent_mod.resolve_locks(it["locks"], list(graph["nets"]))
         ledger = ledger_mod.build(graph, lock=locks or None)
@@ -1460,6 +1479,14 @@ class Run:
         if not boards:
             return {"available": False, "why": "这个工程没有 PCB（只有原理图），没有可布的铜"}
 
+        # 顺手把工程文件里的设计规则读出来：6/6 那一列是不是"贴着本板规则"，看了才知道
+        board_rules = {}
+        try:
+            from src.verify import rules as rules_mod
+            board_rules = rules_mod.read_rules(Path(boards[0]["source"]["path"]))
+        except Exception:  # noqa: BLE001
+            board_rules = {}
+
         rows: list[dict] = []
         ok8 = ok6 = 0
         for e in moves:
@@ -1481,6 +1508,7 @@ class Run:
                 if d.get("ok") and (d.get("check") or {}).get("violationCount", 0) == 0:
                     row[tag] = {"ok": True, "lengthMil": d.get("lengthMil"),
                                 "vias": d.get("viaCount"), "reused": d.get("reusedCopperPoints")}
+                    row[f"_res{tag}"] = d      # 留完整结果，产物里要落 SVG
                 elif d.get("ok"):
                     v = (d.get("check") or {}).get("violations") or []
                     row[tag] = {"ok": False, "why": "压线", "violations": v[:3],
@@ -1496,6 +1524,8 @@ class Run:
             self.step  # noqa: B018  （步骤由调用方记，这里只返回数）
         return {"available": True, "count": len(rows), "rows": rows,
                 "ok8": ok8, "ok6": ok6,
+                "boardClearance": board_rules.get("clearance"),
+                "boardRules": (rules_mod.summary(board_rules) if board_rules else ""),
                 "assumed": {"widthMil": 8.0, "clearanceMil": 8.0,
                             "note": "8/8 与 6/6 都是本工具假设的规则，不是板厂 DRU、也不是 DRC"},
                 "note": "草稿只算“接得回去”，不算过 DRC；旧焊盘上的那段铜要剪，见上一节"}

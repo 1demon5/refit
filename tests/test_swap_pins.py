@@ -97,6 +97,28 @@ class TestReconnectDrafts(unittest.TestCase):
             self.assertGreater(x["8"]["lengthMil"], 0)
             self.assertNotEqual(x["from"], x["to"])
 
+    def test_drafts_land_in_the_run_dir_as_svg_with_links(self):
+        # B 段的「SVG + 明细进 RUN」：图落到 drafts/<网络>.svg，RUN.md 里点得开
+        import json
+        import tempfile
+
+        from src.agent import report
+        tmp = Path(tempfile.mkdtemp(prefix="refit-drafts-"))
+        d = report.write_artifacts(self.r, tmp)
+        svgs = sorted((d / "drafts").glob("*.svg"))
+        self.assertGreaterEqual(len(svgs), 5, "至少 5 张草稿图 —— 和 B 段判据同一个数")
+        for f in svgs:
+            head = f.read_text(encoding="utf-8")[:80]
+            self.assertIn("<svg", head, f"{f.name} 不像 SVG")
+        meta = json.loads((d / "drafts.json").read_text(encoding="utf-8"))
+        listed = [r for r in meta["rows"] if r.get("svg")]
+        self.assertGreaterEqual(len(listed), 5)
+        for r in listed:
+            self.assertTrue((d / r["svg"]).is_file(), r)
+        md = (d / "RUN.md").read_text(encoding="utf-8")
+        self.assertIn("drafts/", md)
+        self.assertIn("## 换脚后的重连草稿", md)
+
     def test_a_failed_draft_names_who_blocks_it(self):
         # 布不通/压线都必须说清是谁 —— 只报"失败"等于没说
         for x in self.rows.values():

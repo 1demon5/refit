@@ -155,6 +155,17 @@ U1 旁边的电容都改成 1uF             ← 按物理位置（8mm 内）
 | PCB 布线 / 移动器件 | 副本上只删器件记录，铜一格不动；重布只出草稿（`tools/draft-route.py`），落盘由人做 |
 | 跨器件比较 | 「比 R1 大的」需要全板值排序，目前只支持和常数比 |
 
+复核单跑（不跑整条管线）：
+
+```bash
+python -m src.verify.rules samples/official-4layer/board/rev3-4layer/pcb/PCB1.epcb2   # 读本板规则：6 mil / 线宽 5-10
+python -m src.verify.geom  samples/official-4layer/board/rev3-4layer              # 自算几何：16 处低于规则
+```
+
+活会话 DRC 要开客户端（`python -m src.verify.drc <工程.eprj3>`）；起不来就写「未采集 + 为什么」，
+绝不拿空表冒充「0 条错误」。
+
+
 ---
 
 ## 五之二、想把改动真落地：只写副本

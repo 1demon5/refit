@@ -198,7 +198,7 @@ def _rewire_section(rew: dict) -> list[str]:
     return L
 
 
-def _draft_section(dsum: dict) -> list[str]:
+def _draft_section(dsum: dict, art_dir: Path | None = None) -> list[str]:
     """换脚后的重连草稿：新脚怎么接回原来的铜、多长、会不会压线、布不通时谁挡着。"""
     L = ["## 换脚后的重连草稿", ""]
     if not dsum.get("available"):
@@ -208,7 +208,10 @@ def _draft_section(dsum: dict) -> list[str]:
         return L
     L.append(f"{dsum['count']} 条挪动的网络，两套规则各布一次："
              f"**8/8 补出 {dsum['ok8']} 条，6/6 补出 {dsum['ok6']} 条**。"
-             "两套规则都是本工具自己假设的，不是板厂 DRU、也不是 DRC 结果。")
+             "两套规则不是「多试几次碰运气」：8/8 是我们惯用的保守值，"
+             "6/6 是**贴着这块板自己的规则**跑的"
+             + (f"（{dsum['boardRules']}）" if dsum.get("boardRules") else "（工程文件里没读到规则，6/6 仍只是假设）")
+             + "。都不是板厂 DRU，也不是 EDA 的 DRC 结果。")
     L.append("")
     L.append("| 网络 | 从 | 到 | 8/8 | 6/6 |")
     L.append("|---|---|---|---|---|")
@@ -224,9 +227,19 @@ def _draft_section(dsum: dict) -> list[str]:
         return "布不通" + (f"（{bs} 挡着）" if bs else "")
 
     for r in dsum["rows"]:
+        pic = ""
+        if art_dir and (art_dir / "drafts" / f"{r['net']}.svg").is_file():
+            pic = f" [图](drafts/{r['net']}.svg)"
+        # 图是哪套规则布出来的，就挂在那一列：8/8 过了挂 8/8，否则挂 6/6
+        p8 = pic if (r.get("8") or {}).get("ok") else ""
+        p6 = pic if (not p8 and (r.get("6") or {}).get("ok")) else ""
         L.append(f"| `{r['net']}` | {r['from']} | {r['to']} "
-                 f"| {cell(r.get('8') or {})} | {cell(r.get('6') or {})} |")
+                 f"| {cell(r.get('8') or {})}{p8} | {cell(r.get('6') or {})}{p6} |")
     L.append("")
+    if art_dir and (art_dir / "drafts").is_dir():
+        L.append("每条的草稿图在 `drafts/<网络>.svg`，明细在 `drafts.json`。"
+                 "图是草图：线宽/间距按规则文字画，不是 EDA 的渲染。")
+        L.append("")
     L.append("**怎么读这张表**：8/8 通、6/6 也通 → 按常规规则就能补；只有 6/6 通 → "
              "这片得按 6 mil 做扇出，先问板厂；两列都不通 → 这块板补不了线，"
              "要挪旁边的铜或加层，不是\"再想想办法\"能解决的。")
@@ -462,7 +475,12 @@ def render_md(run, art_dir: Path | None = None) -> str:
 
         drafts = run.ctx.get("drafts")
         if drafts is not None:
-            L.extend(_draft_section(drafts))
+            L.extend(_draft_section(drafts, art_dir))
+
+        drc = run.ctx.get("drc")
+        if drc is not None:
+            from src.verify import review as review_mod
+            L.extend(review_mod.report(drc))
 
         # 逐脚对照：只在**脚位真有变化**时出表。同脚位换料 48 行全是「保持」，
         # 那是噪音，不是证据 —— 出表反而把该看的 2 行埋掉。
@@ -589,5 +607,41 @@ def write_artifacts(run, out_root: Path) -> Path:
     })
     if run.ctx.get("after"):
         dump("after.graph.json", run.ctx["after"])
+    # 草稿图 + 明细：有几条挪动网络补得出，就出几张 SVG
+    drafts = run.ctx.get("drafts") or {}
+    if drafts.get("available"):
+        dd = d / "drafts"
+        dd.mkdir(exist_ok=True)
+        try:
+            from src.draft import router
+            rows_out = []
+            for r in drafts.get("rows") or []:
+                wrote = ""
+                for tag, rule in (("8", "8/8"), ("6", "6/6")):
+                    res = r.get(f"_res{tag}")
+                    if not res:
+                        continue
+                    svg = router.svg_of(res, str(run.project))
+                    (dd / f"{r['net']}.svg").write_text(svg, encoding="utf-8")
+                    wrote = rule
+                    break
+                rows_out.append({
+                    "net": r["net"], "from": r["from"], "to": r["to"],
+                    "svg": f"drafts/{r['net']}.svg" if wrote else None,
+                    "by": wrote or None,
+                    "ok8": (r.get("8") or {}).get("ok"),
+                    "ok6": (r.get("6") or {}).get("ok"),
+                    "detail": {k: v for k, v in r.items() if k in ("8", "6")},
+                })
+            dump("drafts.json", {"ok8": drafts.get("ok8"), "ok6": drafts.get("ok6"),
+                                 "assumed": drafts.get("assumed"), "rows": rows_out})
+        except Exception as e:  # noqa: BLE001
+            (d / "drafts").mkdir(exist_ok=True)
+            (dd / "ERROR.txt").write_text(f"草稿图没画出来：{e}", encoding="utf-8")
+
+    drc = run.ctx.get("drc")
+    if drc is not None:
+        dump("drc.json", drc)
+
     (d / "RUN.md").write_text(render_md(run, d), encoding="utf-8")
     return d
