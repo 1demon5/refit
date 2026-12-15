@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>REFIT · 换芯不换板 — 约束保全式工程改版 Agent</title>
-<meta name="description" content="在已锁定的约束下换芯，自证除预期改动外零差异。真实 EDA 工程在环验证，46 项判据全绿。">
+<meta name="description" content="在已锁定的约束下换芯，自证除预期改动外零差异。真实 EDA 工程在环验证，48 项已判判据全绿 + 2 项现场项，399 条单测全过。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -400,7 +400,8 @@ footer a:hover{color:var(--orange)}
       </h1>
       <p class="hero-desc">
         给一个已有的 <b>.eprj3 工程</b>和一句改版意图，自动完成器件换型、引脚重映射、三端联动与 ECO 输出，
-        并<b>自证「除预期改动外零差异」</b>。真实 .eprj3/.epcb2 工程在环、真 DRC、真 PCB 布线，不是演示界面。
+        并<b>自证「除预期改动外零差异」</b>。原工程只读，改动只写副本（四层回读证明）；换脚位给<b>重连草稿</b>；
+        DRC 活会话与自算几何两份并列。真实 .eprj3/.epcb2 工程在环，不是演示界面。
       </p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="#demo">看实证</a>
@@ -444,14 +445,38 @@ footer a:hover{color:var(--orange)}
     </div>
     <div class="weapon w2">
       <div class="idx">02</div>
-      <h3>零差异自证</h3>
-      <p>每次改版产出 ECO 变更单：拓扑 / 物料 / 语法 / 语义四类证据合一。</p>
+      <h3>零差异自证 · 写回副本</h3>
+      <p>每次改版产出 ECO 变更单：拓扑 / 物料 / 语法 / 语义四类证据合一；落地只写副本，写完四层回读。</p>
       <ul>
-        <li>未采集项显式标注，不用空表充通过</li>
-        <li>拓扑对拍：改前改后网表逐脚 diff</li>
-        <li>像素级 diff：原理图「除预期外零差异」</li>
-        <li>硬冲突拒绝执行，而不是硬改蒙混</li>
-        <li>判据不为让数字变绿而放宽阈值</li>
+        <li>原工程只读 —— 改动只进副本，原工程哈希未变</li>
+        <li>改值要复制器件定义 + 改指针，共用定义的其它位号一颗不动</li>
+        <li>删除连 PCB 记录一起删；换型同步 PCB 双端</li>
+        <li>换脚位换型拒写 —— 给逐脚对照 + 要剪的铜段</li>
+        <li>未采集项显式标注，不用空表充通过；判据不放宽</li>
+      </ul>
+    </div>
+    <div class="weapon">
+      <div class="idx">03</div>
+      <h3>换脚重连草稿</h3>
+      <p>换芯后旧焊盘归了别的网络：剪掉旧铜、从新焊盘把每条挪动网络接回原铜。</p>
+      <ul>
+        <li>旧焊盘整块封上 —— 不封就是抄近路、落地短路</li>
+        <li>真引脚表 15 条挪动网络：8/8 布出 12/15、6/6 布出 14/15</li>
+        <li>布不通逐条点名谁挡着；压线的不算通过</li>
+        <li>12 张草稿 SVG 落 RUN 目录 drafts/，表里点得开</li>
+        <li>三种模式：整条重布 / 增量重连 / 换脚重连</li>
+      </ul>
+    </div>
+    <div class="weapon w2">
+      <div class="idx">04</div>
+      <h3>规则读文件 · 几何复核</h3>
+      <p>设计规则不拍脑袋 —— 读工程文件里 .epcb2 的 RULE 记录（只认 ruleState=DEFAULT）。</p>
+      <ul>
+        <li>四层样本：间距 6 mil / 线宽 5–10 / 过孔 Ø24</li>
+        <li>自算几何：同层不同网络铜间距 → 16 处低于规则，最小 4.34 mil</li>
+        <li>写回副本 vs 源板比差集 → 新增 0</li>
+        <li>活会话 sch_Drc 与自算几何两份并列</li>
+        <li>活会话起不来就写「未采集 + 为什么」，不冒充</li>
       </ul>
     </div>
   </div>
@@ -521,13 +546,13 @@ footer a:hover{color:var(--orange)}
 <section id="matrix">
   <div class="sec-head">
     <div class="sec-tag">// 验证矩阵</div>
-    <h2>46 项已判全绿 + 2 项现场项 · 从 GitHub 克隆可复跑</h2>
+    <h2>48 项已判全绿 + 2 项现场项 · 从 GitHub 克隆可复跑</h2>
     <p>判据必须二值可判（「DRC=0」优于「DRC 良好」）。悬停查看每一项。</p>
   </div>
   <div class="matrix" id="matrixGrid"></div>
   <div class="matrix-foot">
-    <div class="big">46/46</div>
-    <div class="sub">已判 46 项全绿 · 失败 0 · 2 项现场项离线不判<br>
+    <div class="big">48/48</div>
+    <div class="sub">已判 48 项全绿 · 失败 0 · 2 项现场项离线不判<br>
     <span class="mono" style="color:var(--txt3)">python -m src.demo</span></div>
   </div>
 </section>
@@ -536,7 +561,7 @@ footer a:hover{color:var(--orange)}
 <section id="cases">
   <div class="sec-head">
     <div class="sec-tag">// 测试案例</div>
-    <h2>六个案例 · 六种改版形态</h2>
+    <h2>六个官方案例 · 26 个可复跑用例</h2>
     <p>每个案例含 VERIFY.md（怎么做、怎么判）与 ECO.md（四类证据合一）。</p>
   </div>
   <div class="cases">
@@ -609,7 +634,7 @@ footer a:hover{color:var(--orange)}
 <!-- ========== CTA ========== -->
 <div class="cta-band">
   <h2>真实改版，真实验证</h2>
-  <p>全研发流程开源 · 48 项判据可复跑 · 欢迎提改进意见</p>
+  <p>全研发流程开源 · 50 项判据可复跑（48 已判 + 2 现场项）· 欢迎提改进意见</p>
   <div class="cta-actions">
     <a class="btn btn-primary" href="https://github.com/1demon5/refit" target="_blank">GitHub 源码</a>
     <a class="btn btn-ghost" href="https://github.com/1demon5/refit/issues" target="_blank">提 Issue</a>
@@ -621,6 +646,13 @@ footer a:hover{color:var(--orange)}
   <div class="tags">
     <span>#嘉立创EDA AI生态热身赛</span>
     <span>#嘉立创EDA CLI API AI硬件开发工具生态热身赛</span>
+  </div>
+  <div style="margin-bottom:10px">
+    文档：<a href="https://github.com/1demon5/refit/blob/main/docs/USAGE.md" target="_blank">改版怎么用</a> ·
+    <a href="https://github.com/1demon5/refit/blob/main/docs/TRY-IT.md" target="_blank">五分钟验一遍</a> ·
+    <a href="https://github.com/1demon5/refit/blob/main/docs/WRITEBACK.md" target="_blank">写回副本</a> ·
+    <a href="https://github.com/1demon5/refit/blob/main/docs/COMPETITION.md" target="_blank">参赛与目标对照</a> ·
+    <a href="https://github.com/1demon5/refit/blob/main/docs/COVERAGE.md" target="_blank">覆盖地图（绿/黄/红）</a>
   </div>
   <div>
     REFIT · 约束保全式工程改版 Agent · <a href="https://github.com/1demon5/refit" target="_blank">github.com/1demon5/refit</a>
