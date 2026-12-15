@@ -71,9 +71,15 @@ say "3/4　同步到 $GH"
 if [ ! -d "$GH" ]; then
   bad "目标目录不存在：$GH （Pages 仓库还没 clone？）"
 else
-  rm -rf "$GH/app" && cp -r "$OUT" "$GH/app" && ok "app/（$n_cases 个用例）"
-  cp "$ROOT/site/index.html" "$GH/index.html" && ok "index.html"
-  cp "$OUT/stats.json" "$GH/stats.json" && ok "stats.json"
+  # 同步失败必须计数：以前写成 `rm && cp && ok`，cp 挂了只少打一行 ✓，
+  # FAIL 还是 0，脚本照样往下 commit —— 线上就停在上一版而且看不出来（实测：磁盘满时 app/ 没换成）。
+  if rm -rf "$GH/app" && cp -r "$OUT" "$GH/app"; then
+    ok "app/（$n_cases 个用例）"
+  else
+    bad "同步 app/ 失败（磁盘满 / 权限）—— 不能提交"
+  fi
+  if cp "$ROOT/site/index.html" "$GH/index.html"; then ok "index.html"; else bad "同步 index.html 失败"; fi
+  if cp "$OUT/stats.json" "$GH/stats.json"; then ok "stats.json"; else bad "同步 stats.json 失败"; fi
 fi
 
 say "4/4　同步结果"
